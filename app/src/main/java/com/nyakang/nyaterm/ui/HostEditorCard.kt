@@ -25,6 +25,7 @@ import java.util.UUID
 
 @Composable
 internal fun HostEditorCard(
+    initialHost: HostProfile? = null,
     selectedCategory: String?,
     savedAccounts: List<SavedAccount>,
     sshKeys: List<SshKey>,
@@ -32,31 +33,65 @@ internal fun HostEditorCard(
     onSaveHost: (HostProfile) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var hostName by rememberSaveable { mutableStateOf("") }
-    var hostname by rememberSaveable { mutableStateOf("") }
-    var username by rememberSaveable { mutableStateOf("") }
-    var portText by rememberSaveable { mutableStateOf("22") }
-    var authModeName by rememberSaveable { mutableStateOf(SshAuthMode.PASSWORD.name) }
-    var selectedAccountId by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedKeyId by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedOtpId by rememberSaveable { mutableStateOf<String?>(null) }
-    var showAuthModeDialog by rememberSaveable { mutableStateOf(false) }
-    var showAuthSourceDialog by rememberSaveable { mutableStateOf(false) }
-    var showOtpDialog by rememberSaveable { mutableStateOf(false) }
+    val editorKey = initialHost?.id ?: "new"
+    val initialPasswordSource = initialHost?.auth?.let { auth ->
+        if (auth.passwordSource == PasswordSource.CONNECTION &&
+            auth.connectionPasswordSecretId == null
+        ) {
+            PasswordSource.PROMPT
+        } else {
+            auth.passwordSource
+        }
+    } ?: PasswordSource.PROMPT
+    var hostName by rememberSaveable(editorKey) { mutableStateOf(initialHost?.name.orEmpty()) }
+    var hostname by rememberSaveable(editorKey) { mutableStateOf(initialHost?.hostname.orEmpty()) }
+    var username by rememberSaveable(editorKey) { mutableStateOf(initialHost?.username.orEmpty()) }
+    var portText by rememberSaveable(editorKey) {
+        mutableStateOf(initialHost?.port?.toString() ?: "22")
+    }
+    var authModeName by rememberSaveable(editorKey) {
+        mutableStateOf(initialHost?.auth?.mode?.name ?: SshAuthMode.PASSWORD.name)
+    }
+    var selectedPasswordSourceName by rememberSaveable(editorKey) {
+        mutableStateOf(initialPasswordSource.name)
+    }
+    var selectedAccountId by rememberSaveable(editorKey) {
+        mutableStateOf(initialHost?.auth?.accountId)
+    }
+    var selectedKeyId by rememberSaveable(editorKey) { mutableStateOf(initialHost?.auth?.keyId) }
+    var selectedOtpId by rememberSaveable(editorKey) { mutableStateOf(initialHost?.auth?.otpId) }
+    var showAuthModeDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
+    var showAuthSourceDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
+    var showOtpDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
 
-    val authModes = listOf(
-        SshAuthMode.PASSWORD,
-        SshAuthMode.PUBLIC_KEY,
-        SshAuthMode.NONE,
-    )
+    val authModes = buildList {
+        add(SshAuthMode.PASSWORD)
+        add(SshAuthMode.PUBLIC_KEY)
+        add(SshAuthMode.NONE)
+        if (initialHost?.auth?.mode == SshAuthMode.AGENT) {
+            add(SshAuthMode.AGENT)
+        }
+    }
     val authMode = runCatching {
         SshAuthMode.valueOf(authModeName)
     }.getOrDefault(SshAuthMode.PASSWORD)
-    val authModeLabels = listOf(
-        stringResource(R.string.hosts_auth_password),
-        stringResource(R.string.hosts_auth_key),
-        stringResource(R.string.hosts_auth_none),
-    )
+    val selectedPasswordSource = runCatching {
+        PasswordSource.valueOf(selectedPasswordSourceName)
+    }.getOrDefault(PasswordSource.PROMPT)
+    val authModeLabels = authModes.map { mode ->
+        when (mode) {
+            SshAuthMode.PASSWORD -> stringResource(R.string.hosts_auth_password)
+            SshAuthMode.PUBLIC_KEY -> stringResource(R.string.hosts_auth_key)
+            SshAuthMode.NONE -> stringResource(R.string.hosts_auth_none)
+            SshAuthMode.AGENT -> stringResource(R.string.hosts_auth_agent)
+        }
+    }
+    val authModeLabel = when (authMode) {
+        SshAuthMode.PASSWORD -> stringResource(R.string.hosts_auth_password)
+        SshAuthMode.PUBLIC_KEY -> stringResource(R.string.hosts_auth_key)
+        SshAuthMode.NONE -> stringResource(R.string.hosts_auth_none)
+        SshAuthMode.AGENT -> stringResource(R.string.hosts_auth_agent)
+    }
 
     NyaTermSingleChoiceDialog(
         show = showAuthModeDialog,
@@ -66,7 +101,10 @@ internal fun HostEditorCard(
         onSelected = { index ->
             val mode = authModes[index]
             authModeName = mode.name
-            if (mode != SshAuthMode.PASSWORD) selectedAccountId = null
+            if (mode != SshAuthMode.PASSWORD) {
+                selectedAccountId = null
+                selectedPasswordSourceName = PasswordSource.PROMPT.name
+            }
             if (mode != SshAuthMode.PUBLIC_KEY) selectedKeyId = null
             showAuthModeDialog = false
         },
@@ -74,17 +112,35 @@ internal fun HostEditorCard(
         dismissLabel = stringResource(R.string.close),
     )
 
+    val hasStoredConnectionPassword = initialHost?.auth?.let { auth ->
+        auth.mode == SshAuthMode.PASSWORD &&
+            auth.passwordSource == PasswordSource.CONNECTION &&
+            auth.connectionPasswordSecretId != null
+    } == true
     val authSourceItems = when (authMode) {
-        SshAuthMode.PASSWORD -> listOf(stringResource(R.string.hosts_auth_prompt)) +
-            savedAccounts.map { it.name }
+        SshAuthMode.PASSWORD -> buildList {
+            add(stringResource(R.string.hosts_auth_prompt))
+            if (hasStoredConnectionPassword) {
+                add(stringResource(R.string.hosts_auth_connection_password))
+            }
+            addAll(savedAccounts.map { it.name })
+        }
         SshAuthMode.PUBLIC_KEY -> sshKeys.map { it.name }
         else -> emptyList()
     }
     val authSourceSelectedIndex = when (authMode) {
-        SshAuthMode.PASSWORD -> selectedAccountId
-            ?.let { id -> savedAccounts.indexOfFirst { it.id == id } + 1 }
-            ?.takeIf { it > 0 }
-            ?: 0
+        SshAuthMode.PASSWORD -> when (selectedPasswordSource) {
+            PasswordSource.PROMPT -> 0
+            PasswordSource.CONNECTION -> if (hasStoredConnectionPassword) 1 else 0
+            PasswordSource.ACCOUNT -> {
+                val accountOffset = if (hasStoredConnectionPassword) 2 else 1
+                selectedAccountId
+                    ?.let { id -> savedAccounts.indexOfFirst { it.id == id } }
+                    ?.takeIf { it >= 0 }
+                    ?.plus(accountOffset)
+                    ?: 0
+            }
+        }
         SshAuthMode.PUBLIC_KEY -> selectedKeyId
             ?.let { id -> sshKeys.indexOfFirst { it.id == id } }
             ?.takeIf { it >= 0 }
@@ -104,8 +160,25 @@ internal fun HostEditorCard(
         selectedIndex = authSourceSelectedIndex,
         onSelected = { index ->
             when (authMode) {
-                SshAuthMode.PASSWORD -> selectedAccountId =
-                    if (index == 0) null else savedAccounts[index - 1].id
+                SshAuthMode.PASSWORD -> {
+                    when {
+                        index == 0 -> {
+                            selectedPasswordSourceName = PasswordSource.PROMPT.name
+                            selectedAccountId = null
+                        }
+
+                        hasStoredConnectionPassword && index == 1 -> {
+                            selectedPasswordSourceName = PasswordSource.CONNECTION.name
+                            selectedAccountId = null
+                        }
+
+                        else -> {
+                            val accountOffset = if (hasStoredConnectionPassword) 2 else 1
+                            selectedPasswordSourceName = PasswordSource.ACCOUNT.name
+                            selectedAccountId = savedAccounts[index - accountOffset].id
+                        }
+                    }
+                }
                 SshAuthMode.PUBLIC_KEY -> selectedKeyId = sshKeys[index].id
                 else -> Unit
             }
@@ -144,7 +217,13 @@ internal fun HostEditorCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             NyaTermText(
-                text = stringResource(R.string.hosts_add_title),
+                text = stringResource(
+                    if (initialHost == null) {
+                        R.string.hosts_add_title
+                    } else {
+                        R.string.hosts_edit_title
+                    }
+                ),
                 role = NyaTermTextRole.TITLE,
             )
             NyaTermTextField(
@@ -173,18 +252,22 @@ internal fun HostEditorCard(
             )
             NyaTermListItem(
                 title = stringResource(R.string.hosts_auth_method),
-                trailingText = authModeLabels[
-                    authModes.indexOf(authMode).coerceAtLeast(0)
-                ],
+                trailingText = authModeLabel,
                 onClick = { showAuthModeDialog = true },
             )
             when (authMode) {
                 SshAuthMode.PASSWORD -> NyaTermListItem(
                     title = stringResource(R.string.hosts_auth_account),
-                    trailingText = savedAccounts
-                        .firstOrNull { it.id == selectedAccountId }
-                        ?.name
-                        ?: stringResource(R.string.hosts_auth_prompt),
+                    trailingText = when (selectedPasswordSource) {
+                        PasswordSource.CONNECTION -> stringResource(
+                            R.string.hosts_auth_connection_password
+                        )
+                        PasswordSource.ACCOUNT -> savedAccounts
+                            .firstOrNull { it.id == selectedAccountId }
+                            ?.name
+                            ?: stringResource(R.string.hosts_auth_prompt)
+                        PasswordSource.PROMPT -> stringResource(R.string.hosts_auth_prompt)
+                    },
                     onClick = { showAuthSourceDialog = true },
                 )
 
@@ -223,25 +306,29 @@ internal fun HostEditorCard(
                         (portText.toIntOrNull() in 1..65535) &&
                         (authMode != SshAuthMode.PUBLIC_KEY || selectedKeyId != null),
                     onClick = {
+                        val existingAuth = initialHost?.auth
                         onSaveHost(
                             HostProfile(
-                                id = UUID.randomUUID().toString(),
+                                id = initialHost?.id ?: UUID.randomUUID().toString(),
                                 name = hostName.trim(),
                                 hostname = hostname.trim(),
                                 port = portText.toInt(),
                                 username = username.trim(),
-                                category = selectedCategory,
+                                category = initialHost?.category ?: selectedCategory,
                                 auth = when (authMode) {
                                     SshAuthMode.PASSWORD -> SshAuthConfig(
                                         mode = SshAuthMode.PASSWORD,
-                                        accountId = selectedAccountId,
+                                        accountId = selectedAccountId
+                                            .takeIf { selectedPasswordSource == PasswordSource.ACCOUNT },
                                         otpId = selectedOtpId,
                                         autoFillOtp = selectedOtpId != null,
-                                        passwordSource = if (selectedAccountId == null) {
-                                            PasswordSource.PROMPT
-                                        } else {
-                                            PasswordSource.ACCOUNT
-                                        },
+                                        passwordSource = selectedPasswordSource,
+                                        connectionPasswordSecretId = existingAuth
+                                            ?.connectionPasswordSecretId
+                                            ?.takeIf {
+                                                selectedPasswordSource == PasswordSource.CONNECTION
+                                            },
+                                        allowRuntimePrompt = existingAuth?.allowRuntimePrompt ?: true,
                                     )
 
                                     SshAuthMode.PUBLIC_KEY -> SshAuthConfig(
@@ -249,19 +336,27 @@ internal fun HostEditorCard(
                                         keyId = selectedKeyId,
                                         otpId = selectedOtpId,
                                         autoFillOtp = selectedOtpId != null,
+                                        allowRuntimePrompt = existingAuth?.allowRuntimePrompt ?: true,
                                     )
 
                                     SshAuthMode.NONE -> SshAuthConfig(
                                         mode = SshAuthMode.NONE,
                                         otpId = selectedOtpId,
                                         autoFillOtp = selectedOtpId != null,
+                                        allowRuntimePrompt = existingAuth?.allowRuntimePrompt ?: true,
                                     )
 
-                                    SshAuthMode.AGENT -> SshAuthConfig(
-                                        mode = SshAuthMode.AGENT,
-                                        otpId = selectedOtpId,
-                                        autoFillOtp = selectedOtpId != null,
-                                    )
+                                    SshAuthMode.AGENT -> existingAuth
+                                        ?.takeIf { it.mode == SshAuthMode.AGENT }
+                                        ?.copy(
+                                            otpId = selectedOtpId,
+                                            autoFillOtp = selectedOtpId != null,
+                                        )
+                                        ?: SshAuthConfig(
+                                            mode = SshAuthMode.AGENT,
+                                            otpId = selectedOtpId,
+                                            autoFillOtp = selectedOtpId != null,
+                                        )
                                 },
                             ),
                         )

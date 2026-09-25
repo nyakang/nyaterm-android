@@ -223,6 +223,61 @@ internal fun ClearHostsDialog(
 }
 
 @Composable
+internal fun DeleteHostDialog(
+    host: HostProfile?,
+    onDismiss: () -> Unit,
+    onConfirm: (HostProfile) -> Unit,
+) {
+    NyaTermDialog(
+        show = host != null,
+        title = stringResource(R.string.hosts_delete_title),
+        confirmLabel = stringResource(R.string.hosts_delete),
+        dismissLabel = stringResource(R.string.close),
+        onDismiss = onDismiss,
+        onConfirm = {
+            host?.let(onConfirm)
+        },
+    ) {
+        NyaTermText(
+            text = stringResource(
+                R.string.hosts_delete_summary,
+                host?.name.orEmpty(),
+            ),
+            role = NyaTermTextRole.BODY_SMALL,
+            tone = NyaTermTextTone.SECONDARY,
+        )
+    }
+}
+
+@Composable
+internal fun MoveHostCategoryDialog(
+    host: HostProfile?,
+    categories: List<String>,
+    onDismiss: () -> Unit,
+    onMove: (HostProfile, String?) -> Unit,
+) {
+    val items = listOf(stringResource(R.string.hosts_uncategorized)) + categories
+    val selectedIndex = host?.category
+        ?.let { category -> categories.indexOf(category) + 1 }
+        ?.takeIf { it > 0 }
+        ?: 0
+
+    NyaTermSingleChoiceDialog(
+        show = host != null,
+        title = stringResource(R.string.hosts_move_category),
+        items = items,
+        selectedIndex = selectedIndex,
+        onSelected = { index ->
+            host?.let { target ->
+                onMove(target, if (index == 0) null else categories[index - 1])
+            }
+        },
+        onDismiss = onDismiss,
+        dismissLabel = stringResource(R.string.close),
+    )
+}
+
+@Composable
 internal fun HostCategoryManagerDialog(
     show: Boolean,
     initialCategory: String?,

@@ -3,6 +3,7 @@ package com.nyakang.nyaterm.ui
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -798,14 +799,28 @@ fun NyaTermListItem(
     trailingText: String? = null,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
+    val interactionModifier = when {
+        onLongClick != null -> Modifier.combinedClickable(
+            enabled = enabled,
+            onClick = onClick ?: {},
+            onLongClick = onLongClick,
+        )
+
+        onClick != null -> Modifier.clickable(enabled = enabled, onClick = onClick)
+        else -> Modifier
+    }
+    val componentOnClick = if (onLongClick == null) onClick else null
+
     if (LocalUiStyle.current == UiStyle.MIUIX) {
         MiuixBasicComponent(
-            modifier = modifier,
+            modifier = modifier.then(interactionModifier),
             title = title,
             summary = summary,
             enabled = enabled,
-            onClick = onClick,
+            onClick = componentOnClick,
             startAction = {
                 icon?.let {
                     MiuixIcon(
@@ -817,22 +832,21 @@ fun NyaTermListItem(
                 }
             },
             endActions = {
-                trailingText?.let {
-                    MiuixText(
-                        text = it,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
+                if (trailingContent != null) {
+                    trailingContent()
+                } else {
+                    trailingText?.let {
+                        MiuixText(
+                            text = it,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
                 }
             },
         )
     } else {
-        val clickModifier = if (onClick != null) {
-            Modifier.clickable(enabled = enabled, onClick = onClick)
-        } else {
-            Modifier
-        }
         MaterialListItem(
-            modifier = modifier.then(clickModifier),
+            modifier = modifier.then(interactionModifier),
             headlineContent = { MaterialText(title) },
             supportingContent = summary?.let { value -> { MaterialText(value) } },
             leadingContent = if (icon != null) {
@@ -845,7 +859,7 @@ fun NyaTermListItem(
             } else {
                 null
             },
-            trailingContent = trailingText?.let { value -> { MaterialText(value) } },
+            trailingContent = trailingContent ?: trailingText?.let { value -> { MaterialText(value) } },
         )
     }
 }

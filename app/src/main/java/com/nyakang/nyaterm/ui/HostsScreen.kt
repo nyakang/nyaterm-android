@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -53,6 +55,7 @@ import com.nyakang.nyaterm.core.auth.SavedAccount
 import com.nyakang.nyaterm.core.auth.SshAuthMode
 import com.nyakang.nyaterm.core.auth.SshKey
 import com.nyakang.nyaterm.core.host.HostProfile
+import java.util.UUID
 import kotlinx.coroutines.launch
 
 @Composable
@@ -80,6 +83,9 @@ internal fun HostsScreen(
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     var pendingConnectionHost by remember { mutableStateOf<HostProfile?>(null) }
     var showClearHostsDialog by rememberSaveable { mutableStateOf(false) }
+    var editingHostId by rememberSaveable { mutableStateOf<String?>(null) }
+    var movingHost by remember { mutableStateOf<HostProfile?>(null) }
+    var deletingHost by remember { mutableStateOf<HostProfile?>(null) }
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -129,6 +135,37 @@ internal fun HostsScreen(
         }
     }
 
+    fun connectHost(host: HostProfile) {
+        scope.launch {
+            val identity = runCatching {
+                onResolveHostIdentity(host)
+            }.getOrNull()
+            val passwordAuth = identity?.auth as? ResolvedSshAuth.Password
+            if (host.auth.mode == SshAuthMode.PASSWORD &&
+                (identity == null || (passwordAuth != null && passwordAuth.secret == null))
+            ) {
+                pendingConnectionHost = host
+            } else if (identity != null) {
+                onOpenHost(host, identity)
+            } else {
+                Toast.makeText(
+                    context,
+                    resources.getString(R.string.hosts_auth_unavailable),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
+    }
+
+    fun copyConnectionInfo(host: HostProfile) {
+        val target = if (host.username.isBlank()) host.hostname else "${host.username}@${host.hostname}"
+        val command = "ssh -p ${host.port} $target"
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(
+            ClipData.newPlainText(host.name, command),
+        )
+        Toast.makeText(context, R.string.hosts_connection_copied, Toast.LENGTH_SHORT).show()
+    }
+
     HostConnectionDialog(
         host = pendingConnectionHost,
         onDismiss = { pendingConnectionHost = null },
@@ -149,9 +186,32 @@ internal fun HostsScreen(
         onConfirm = {
             onReplaceHosts(emptyList())
             showAddHost = false
+            editingHostId = null
             selectedCategory = null
             searchQuery = ""
             showClearHostsDialog = false
+        },
+    )
+
+    MoveHostCategoryDialog(
+        host = movingHost,
+        categories = categories,
+        onDismiss = { movingHost = null },
+        onMove = { host, category ->
+            onSaveHost(host.copy(category = category))
+            movingHost = null
+        },
+    )
+
+    DeleteHostDialog(
+        host = deletingHost,
+        onDismiss = { deletingHost = null },
+        onConfirm = { host ->
+            onReplaceHosts(hosts.filterNot { it.id == host.id })
+            if (editingHostId == host.id) {
+                editingHostId = null
+            }
+            deletingHost = null
         },
     )
 
@@ -191,6 +251,11 @@ internal fun HostsScreen(
     LaunchedEffect(categories, selectedCategory) {
         if (selectedCategory != null && selectedCategory !in categories) {
             selectedCategory = null
+        }
+    }
+    LaunchedEffect(hosts, editingHostId) {
+        if (editingHostId != null && hosts.none { it.id == editingHostId }) {
+            editingHostId = null
         }
     }
     val filteredHosts = remember(hosts, searchQuery, selectedCategory) {
@@ -286,37 +351,38 @@ internal fun HostsScreen(
                         key = { it.id },
                         contentType = { "ssh-host" },
                     ) { host ->
-                        NyaTermCard(modifier = Modifier.fillMaxWidth()) {
-                            NyaTermListItem(
-                                title = host.name,
-                                summary = buildString {
-                                    if (host.username.isNotBlank()) append(host.username).append('@')
-                                    append(host.hostname).append(':').append(host.port)
+                        if (editingHostId == host.id) {
+                            HostEditorCard(
+                                initialHost = host,
+                                selectedCategory = host.category,
+                                savedAccounts = savedAccounts,
+                                sshKeys = sshKeys,
+                                otpAccounts = otpAccounts,
+                                onSaveHost = onSaveHost,
+                                onDismiss = { editingHostId = null },
+                            )
+                        } else {
+                            HostListItem(
+                                host = host,
+                                onConnect = { connectHost(host) },
+                                onEdit = {
+                                    showAddHost = false
+                                    editingHostId = host.id
                                 },
-                                icon = Icons.Outlined.Computer,
-                                trailingText = host.protocol.name,
-                                onClick = {
-                                    scope.launch {
-                                        val identity = runCatching {
-                                            onResolveHostIdentity(host)
-                                        }.getOrNull()
-                                        val passwordAuth = identity?.auth as? ResolvedSshAuth.Password
-                                        if (host.auth.mode == SshAuthMode.PASSWORD &&
-                                            (identity == null ||
-                                                (passwordAuth != null && passwordAuth.secret == null))
-                                        ) {
-                                            pendingConnectionHost = host
-                                        } else if (identity != null) {
-                                            onOpenHost(host, identity)
-                                        } else {
-                                            Toast.makeText(
-                                                context,
-                                                resources.getString(R.string.hosts_auth_unavailable),
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
-                                        }
-                                    }
+                                onDuplicate = {
+                                    onSaveHost(
+                                        host.copy(
+                                            id = UUID.randomUUID().toString(),
+                                            name = resources.getString(
+                                                R.string.hosts_duplicate_name,
+                                                host.name,
+                                            ),
+                                        )
+                                    )
                                 },
+                                onMove = { movingHost = host },
+                                onCopyConnectionInfo = { copyConnectionInfo(host) },
+                                onDelete = { deletingHost = host },
                             )
                         }
                     }
@@ -345,7 +411,7 @@ internal fun HostsScreen(
             }
 
             AnimatedVisibility(
-                visible = addFabVisible && !showAddHost,
+                visible = addFabVisible && !showAddHost && editingHostId == null,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(
@@ -361,6 +427,7 @@ internal fun HostsScreen(
             ) {
                 HostsQuickActionsFab(
                     onAddHost = {
+                        editingHostId = null
                         showAddHost = true
                         scope.launch { listState.animateScrollToItem(0) }
                     },

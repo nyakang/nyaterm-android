@@ -19,6 +19,17 @@
     <string name="hosts_more_actions">更多操作</string>
     <string name="hosts_add">添加 SSH 主机</string>
     <string name="hosts_add_title">新建 SSH 主机</string>
+    <string name="hosts_edit_title">编辑 SSH 主机</string>
+    <string name="hosts_edit">编辑</string>
+    <string name="hosts_duplicate">复制主机</string>
+    <string name="hosts_duplicate_name">%1$s 副本</string>
+    <string name="hosts_move_category">移动到分类</string>
+    <string name="hosts_uncategorized">未分类</string>
+    <string name="hosts_copy_connection">复制 SSH 命令</string>
+    <string name="hosts_connection_copied">SSH 命令已复制</string>
+    <string name="hosts_delete">删除主机</string>
+    <string name="hosts_delete_title">删除主机？</string>
+    <string name="hosts_delete_summary">确定删除“%1$s”吗？认证资料和已信任的主机密钥会保留。</string>
     <string name="hosts_name">名称</string>
     <string name="hosts_hostname">主机名</string>
     <string name="hosts_username">用户名</string>
@@ -27,6 +38,8 @@
     <string name="hosts_auth_password">密码</string>
     <string name="hosts_auth_key">SSH 密钥</string>
     <string name="hosts_auth_none">无认证</string>
+    <string name="hosts_auth_agent">SSH Agent</string>
+    <string name="hosts_auth_connection_password">随主机保存</string>
     <string name="hosts_auth_account">密码来源</string>
     <string name="hosts_auth_prompt">每次询问</string>
     <string name="hosts_auth_key_select">SSH 密钥</string>

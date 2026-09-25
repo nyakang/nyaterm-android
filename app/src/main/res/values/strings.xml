@@ -21,6 +21,17 @@
     <string name="hosts_more_actions">More actions</string>
     <string name="hosts_add">Add SSH host</string>
     <string name="hosts_add_title">New SSH host</string>
+    <string name="hosts_edit_title">Edit SSH host</string>
+    <string name="hosts_edit">Edit</string>
+    <string name="hosts_duplicate">Duplicate</string>
+    <string name="hosts_duplicate_name">%1$s copy</string>
+    <string name="hosts_move_category">Move to category</string>
+    <string name="hosts_uncategorized">No category</string>
+    <string name="hosts_copy_connection">Copy SSH command</string>
+    <string name="hosts_connection_copied">SSH command copied</string>
+    <string name="hosts_delete">Delete host</string>
+    <string name="hosts_delete_title">Delete host?</string>
+    <string name="hosts_delete_summary">Delete “%1$s”? Authentication data and trusted host keys are kept.</string>
     <string name="hosts_name">Name</string>
     <string name="hosts_hostname">Hostname</string>
     <string name="hosts_username">Username</string>
@@ -29,6 +40,8 @@
     <string name="hosts_auth_password">Password</string>
     <string name="hosts_auth_key">SSH key</string>
     <string name="hosts_auth_none">None</string>
+    <string name="hosts_auth_agent">SSH Agent</string>
+    <string name="hosts_auth_connection_password">Saved with host</string>
     <string name="hosts_auth_account">Password source</string>
     <string name="hosts_auth_prompt">Ask every time</string>
     <string name="hosts_auth_key_select">SSH key</string>
