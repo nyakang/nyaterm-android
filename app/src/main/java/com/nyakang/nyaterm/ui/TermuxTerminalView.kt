@@ -25,10 +25,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Scroller
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.viewinterop.AndroidView
+import com.nyakang.nyaterm.core.terminal.TerminalKeySequences
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.WcWidth
@@ -37,58 +34,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
-@Composable
-internal fun NyaTermTerminalView(
-    controller: TerminalSession,
-    textSize: Int,
-    onTextSizeChange: (Int) -> Unit = {},
-    onScrolledAwayFromBottomChanged: (Boolean) -> Unit = {},
-    scrollToBottomRequest: Int = 0,
-    modifier: Modifier = Modifier,
-    ctrlModifierActive: Boolean = false,
-    altModifierActive: Boolean = false,
-    onSoftModifierConsumed: () -> Unit = {},
-) {
-    AndroidView(
-        modifier = modifier,
-        factory = { context ->
-            NyaRemoteTerminalView(context).apply {
-                setOnTextSizeChange(onTextSizeChange)
-                setOnScrolledAwayFromBottomChanged(onScrolledAwayFromBottomChanged)
-                attach(controller)
-                setTerminalTextSize(textSize)
-                setSoftModifiers(
-                    ctrlActive = ctrlModifierActive,
-                    altActive = altModifierActive,
-                    onConsumed = onSoftModifierConsumed,
-                )
-                requestScrollToBottom(scrollToBottomRequest)
-            }
-        },
-        update = { view ->
-            view.setOnTextSizeChange(onTextSizeChange)
-            view.setOnScrolledAwayFromBottomChanged(onScrolledAwayFromBottomChanged)
-            view.attach(controller)
-            view.setTerminalTextSize(textSize)
-            view.requestScrollToBottom(scrollToBottomRequest)
-            view.setSoftModifiers(
-                ctrlActive = ctrlModifierActive,
-                altActive = altModifierActive,
-                onConsumed = onSoftModifierConsumed,
-            )
-            controller.refreshView()
-        },
-    )
-
-    DisposableEffect(controller) {
-        onDispose {
-            // AndroidView owns the concrete view lifecycle; stale weak references
-            // are harmless and are replaced on the next attach.
-        }
-    }
-}
-
-private class NyaRemoteTerminalView(
+internal class NyaRemoteTerminalView(
     context: Context,
 ) : View(context) {
     private var controller: TerminalSession? = null
@@ -262,6 +208,7 @@ private class NyaRemoteTerminalView(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        controller?.attachToView(this)
         requestFocus()
         post {
             context.getSystemService(InputMethodManager::class.java)
@@ -375,7 +322,6 @@ private class NyaRemoteTerminalView(
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val session = controller ?: return super.onKeyDown(keyCode, event)
         val emulator = session.emulator
-        val cursorPrefix = if (emulator.isCursorKeysApplicationMode) "\u001bO" else "\u001b["
 
         val sequence = when (keyCode) {
             KeyEvent.KEYCODE_ENTER -> "\r"
@@ -383,14 +329,14 @@ private class NyaRemoteTerminalView(
             KeyEvent.KEYCODE_FORWARD_DEL -> "\u001b[3~"
             KeyEvent.KEYCODE_TAB -> "\t"
             KeyEvent.KEYCODE_ESCAPE -> "\u001b"
-            KeyEvent.KEYCODE_DPAD_UP -> cursorPrefix + "A"
-            KeyEvent.KEYCODE_DPAD_DOWN -> cursorPrefix + "B"
-            KeyEvent.KEYCODE_DPAD_RIGHT -> cursorPrefix + "C"
-            KeyEvent.KEYCODE_DPAD_LEFT -> cursorPrefix + "D"
-            KeyEvent.KEYCODE_MOVE_HOME -> "\u001b[H"
-            KeyEvent.KEYCODE_MOVE_END -> "\u001b[F"
-            KeyEvent.KEYCODE_PAGE_UP -> "\u001b[5~"
-            KeyEvent.KEYCODE_PAGE_DOWN -> "\u001b[6~"
+            KeyEvent.KEYCODE_DPAD_UP -> TerminalKeySequences.cursor('A', emulator.isCursorKeysApplicationMode)
+            KeyEvent.KEYCODE_DPAD_DOWN -> TerminalKeySequences.cursor('B', emulator.isCursorKeysApplicationMode)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> TerminalKeySequences.cursor('C', emulator.isCursorKeysApplicationMode)
+            KeyEvent.KEYCODE_DPAD_LEFT -> TerminalKeySequences.cursor('D', emulator.isCursorKeysApplicationMode)
+            KeyEvent.KEYCODE_MOVE_HOME -> TerminalKeySequences.homeEnd('H')
+            KeyEvent.KEYCODE_MOVE_END -> TerminalKeySequences.homeEnd('F')
+            KeyEvent.KEYCODE_PAGE_UP -> TerminalKeySequences.page(5)
+            KeyEvent.KEYCODE_PAGE_DOWN -> TerminalKeySequences.page(6)
             else -> null
         }
         if (sequence != null) {
@@ -400,9 +346,12 @@ private class NyaRemoteTerminalView(
         }
 
         if (event.isCtrlPressed && keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) {
-            scrollToBottom()
-            session.write(byteArrayOf((keyCode - KeyEvent.KEYCODE_A + 1).toByte()))
-            return true
+            val letter = 'A'.code + (keyCode - KeyEvent.KEYCODE_A)
+            TerminalKeySequences.controlCodePoint(letter)?.let { controlCode ->
+                scrollToBottom()
+                session.write(byteArrayOf(controlCode.toByte()))
+                return true
+            }
         }
 
         val codePoint = event.unicodeChar
@@ -428,18 +377,7 @@ private class NyaRemoteTerminalView(
             return
         }
 
-        val firstCodePoint = text.codePointAt(0)
-        val firstLength = Character.charCount(firstCodePoint)
-        val firstText = controlCodePoint(firstCodePoint)
-            ?.takeIf { softCtrlActive }
-            ?.let { it.toChar().toString() }
-            ?: text.substring(0, firstLength)
-        val modifiedFirst = if (softAltActive) "\u001b$firstText" else firstText
-        session.write(modifiedFirst)
-
-        if (firstLength < text.length) {
-            session.write(text.substring(firstLength))
-        }
+        session.write(TerminalKeySequences.applyModifiers(text, softCtrlActive, softAltActive))
         consumeSoftModifiers()
     }
 
@@ -448,18 +386,6 @@ private class NyaRemoteTerminalView(
         softCtrlActive = false
         softAltActive = false
         onSoftModifierConsumed()
-    }
-
-    private fun controlCodePoint(codePoint: Int): Int? {
-        val normalized = when (codePoint) {
-            in 'a'.code..'z'.code -> codePoint - 'a'.code + 'A'.code
-            else -> codePoint
-        }
-        return when (normalized) {
-            in '@'.code..'_'.code -> normalized xor 0x40
-            '?'.code -> 0x7f
-            else -> null
-        }
     }
 
     private fun startTextSelection(event: MotionEvent) {
@@ -930,8 +856,12 @@ private class NyaRemoteTerminalView(
                 }
 
                 emulator.isAlternateBufferActive -> {
-                    val prefix = if (emulator.isCursorKeysApplicationMode) "\u001bO" else "\u001b["
-                    session.write(prefix + if (up) "A" else "B")
+                    session.write(
+                        TerminalKeySequences.cursor(
+                            suffix = if (up) 'A' else 'B',
+                            applicationMode = emulator.isCursorKeysApplicationMode,
+                        )
+                    )
                 }
             }
         }

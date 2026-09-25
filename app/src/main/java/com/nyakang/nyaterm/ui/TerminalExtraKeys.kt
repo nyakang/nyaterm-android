@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
+import com.nyakang.nyaterm.core.terminal.TerminalKeySequences
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 
 @Composable
@@ -34,59 +35,35 @@ internal fun TerminalExtraKeysBar(
     onModifierConsumed: () -> Unit,
     onTerminalInput: () -> Unit,
 ) {
-    val modifierCode = when {
-        ctrlActive && altActive -> 7
-        ctrlActive -> 5
-        altActive -> 3
-        else -> null
-    }
     val sendRaw: (String) -> Unit = { text ->
         onTerminalInput()
         controller.write(text)
         onModifierConsumed()
     }
     val sendLiteral: (String) -> Unit = { text ->
-        var output = text
-        if (ctrlActive && text.isNotEmpty()) {
-            val codePoint = text.codePointAt(0)
-            val controlCodePoint = when (codePoint) {
-                '/'.code, '_'.code -> 0x1f
-                '?'.code -> 0x7f
-                in 'a'.code..'z'.code -> (codePoint - 'a'.code + 'A'.code) xor 0x40
-                in '@'.code..'_'.code -> codePoint xor 0x40
-                else -> null
-            }
-            if (controlCodePoint != null) {
-                output = controlCodePoint.toChar().toString()
-            }
-        }
-        if (altActive) output = "\u001b$output"
-        sendRaw(output)
+        sendRaw(TerminalKeySequences.applyModifiers(text, ctrlActive, altActive))
     }
     val sendCursorKey: (String) -> Unit = { suffix ->
-        val sequence = if (modifierCode != null) {
-            "\u001b[1;${modifierCode}$suffix"
-        } else {
-            val prefix = if (controller.emulator.isCursorKeysApplicationMode) "\u001bO" else "\u001b["
-            prefix + suffix
-        }
-        sendRaw(sequence)
+        sendRaw(
+            TerminalKeySequences.cursor(
+                suffix = suffix.single(),
+                applicationMode = controller.emulator.isCursorKeysApplicationMode,
+                ctrl = ctrlActive,
+                alt = altActive,
+            )
+        )
     }
     val sendHomeEnd: (String) -> Unit = { suffix ->
-        val sequence = if (modifierCode != null) {
-            "\u001b[1;${modifierCode}$suffix"
-        } else {
-            "\u001b[$suffix"
-        }
-        sendRaw(sequence)
+        sendRaw(
+            TerminalKeySequences.homeEnd(
+                suffix = suffix.single(),
+                ctrl = ctrlActive,
+                alt = altActive,
+            )
+        )
     }
     val sendPage: (Int) -> Unit = { pageCode ->
-        val sequence = if (modifierCode != null) {
-            "\u001b[$pageCode;${modifierCode}~"
-        } else {
-            "\u001b[$pageCode~"
-        }
-        sendRaw(sequence)
+        sendRaw(TerminalKeySequences.page(pageCode, ctrlActive, altActive))
     }
 
     // Match Termux's default extra-keys matrix:
