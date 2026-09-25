@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Terminal
@@ -63,7 +62,7 @@ private enum class MainSection(
     val icon: ImageVector,
 ) {
     HOSTS(R.string.nav_hosts, Icons.Outlined.Computer),
-    SESSIONS(R.string.nav_sessions, Icons.Outlined.History),
+    SESSIONS(R.string.nav_sessions, Icons.Outlined.Terminal),
     FILES(R.string.nav_files, Icons.Outlined.Folder),
     AGENT(R.string.nav_agent, Icons.Outlined.AutoAwesome),
     SETTINGS(R.string.nav_settings, Icons.Outlined.Settings),

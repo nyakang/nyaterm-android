@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,7 +34,7 @@ internal fun SessionsScreen(
             pageTitle = stringResource(R.string.sessions_title),
             title = stringResource(R.string.no_sessions),
             summary = stringResource(R.string.no_sessions_summary),
-            icon = Icons.Outlined.History,
+            icon = Icons.Outlined.Terminal,
         )
         return
     }
