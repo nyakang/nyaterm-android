@@ -1,0 +1,307 @@
+package com.nyakang.nyaterm.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.nyakang.nyaterm.R
+import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
+import com.nyakang.nyaterm.core.terminal.HostKeyVerificationRequest
+import com.nyakang.nyaterm.core.terminal.TerminalLaunchSpec
+import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
+import kotlinx.serialization.Serializable
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.core.NavKey
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+
+@Serializable
+private sealed interface NyaTermRoute : NavKey {
+    @Serializable data object Main : NyaTermRoute
+    @Serializable data object Theme : NyaTermRoute
+    @Serializable data object Security : NyaTermRoute
+    @Serializable data class Terminal(val sessionId: String) : NyaTermRoute
+}
+
+private enum class MainSection(
+    val labelRes: Int,
+    val icon: ImageVector,
+) {
+    HOSTS(R.string.nav_hosts, Icons.Outlined.Computer),
+    SESSIONS(R.string.nav_sessions, Icons.Outlined.History),
+    FILES(R.string.nav_files, Icons.Outlined.Folder),
+    AGENT(R.string.nav_agent, Icons.Outlined.AutoAwesome),
+    SETTINGS(R.string.nav_settings, Icons.Outlined.Settings),
+}
+
+@Composable
+internal fun NyaTermScaffold(
+    sessions: List<TerminalSessionSnapshot>,
+    hostKeyVerificationRequest: HostKeyVerificationRequest?,
+    sessionViewModel: TerminalSessionViewModel,
+    workspaceState: NyaTermWorkspaceState,
+    workspaceViewModel: NyaTermWorkspaceViewModel,
+    appearanceState: AppearanceSettingsState,
+    terminalSettingsState: TerminalSettingsState,
+) {
+    var selectedSectionName by rememberSaveable { mutableStateOf(MainSection.HOSTS.name) }
+    val initialPage = MainSection.entries
+        .indexOfFirst { it.name == selectedSectionName }
+        .coerceAtLeast(0)
+    val pagerState = rememberPagerState(
+        initialPage = initialPage,
+        pageCount = { MainSection.entries.size },
+    )
+    val mainPagerState = rememberMainPagerState(pagerState)
+    val navBackStack = rememberNavBackStack<NyaTermRoute>(NyaTermRoute.Main)
+    val detailPadding = WindowInsets.systemBars.asPaddingValues()
+
+    fun push(route: NyaTermRoute) {
+        if (navBackStack.lastOrNull() != route) {
+            navBackStack.add(route)
+        }
+    }
+
+    fun pop() {
+        if (navBackStack.size > 1) {
+            navBackStack.removeLastOrNull()
+        }
+    }
+
+    LaunchedEffect(pagerState.settledPage) {
+        // Do not switch page-dependent scaffold chrome while a gesture is only
+        // halfway between pages. Changing the top bar changes the pager's
+        // available bounds and can leave a drag visually stranded mid-page.
+        mainPagerState.syncPage(pagerState.settledPage)
+    }
+    LaunchedEffect(mainPagerState.selectedPage) {
+        val section = MainSection.entries[mainPagerState.selectedPage]
+        selectedSectionName = section.name
+    }
+
+    suspend fun createSession(spec: TerminalLaunchSpec, identity: ResolvedSshIdentity) {
+        val sessionId = sessionViewModel.createSession(spec, identity)
+        mainPagerState.animateToPage(MainSection.SESSIONS.ordinal)
+        push(NyaTermRoute.Terminal(sessionId))
+    }
+
+    @Composable
+    fun MainContent(section: MainSection, innerPadding: PaddingValues) {
+        when (section) {
+            MainSection.HOSTS -> HostsScreen(
+                padding = innerPadding,
+                hosts = workspaceState.hosts,
+                categories = workspaceState.categories,
+                savedAccounts = workspaceState.savedAccounts,
+                sshKeys = workspaceState.sshKeys,
+                otpAccounts = workspaceState.otpAccounts,
+                hostsReady = workspaceState.hostsReady,
+                onOpenHost = { host, identity -> createSession(host.launchSpec(), identity) },
+                onSaveHost = workspaceViewModel::saveHost,
+                onReplaceHosts = workspaceViewModel::replaceHosts,
+                onImportBackup = workspaceViewModel::importBackup,
+                onReplaceCategories = workspaceViewModel::replaceCategories,
+                onResolveHostIdentity = workspaceViewModel::resolveHostIdentity,
+                onOpenSecurity = { push(NyaTermRoute.Security) },
+            )
+
+            MainSection.SESSIONS -> SessionsScreen(
+                padding = innerPadding,
+                sessions = sessions,
+                onOpen = { push(NyaTermRoute.Terminal(it)) },
+                onCloseSession = sessionViewModel::closeSession,
+                onRemoveSession = sessionViewModel::removeSession,
+            )
+
+            MainSection.FILES -> FilesScreen(innerPadding)
+            MainSection.AGENT -> AgentScreen(innerPadding)
+            MainSection.SETTINGS -> NyaTermSettingsScreen(
+                padding = innerPadding,
+                appearanceState = appearanceState,
+                terminalSettingsState = terminalSettingsState,
+                onOpenTheme = { push(NyaTermRoute.Theme) },
+                onOpenSecurity = { push(NyaTermRoute.Security) },
+            )
+        }
+    }
+
+    val navigationItems = MainSection.entries.map { section ->
+        NyaTermNavigationItem(
+            label = stringResource(section.labelRes),
+            icon = section.icon,
+        )
+    }
+
+    val mainBackEventState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = mainBackEventState,
+        isBackEnabled = navBackStack.size == 1 &&
+            mainPagerState.selectedPage != MainSection.HOSTS.ordinal,
+        onBackCompleted = {
+            mainPagerState.animateToPage(MainSection.HOSTS.ordinal)
+        },
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+    ) {
+        NavDisplay(
+            backStack = navBackStack,
+            effects = NavDisplayEffects(
+                cornerClipRadius = rememberNavSystemCornerRadius(),
+            ),
+            onBack = ::pop,
+        ) {
+            entry<NyaTermRoute.Main> {
+                NyaTermAppShell(
+                    title = stringResource(R.string.app_name),
+                    navigationItems = navigationItems,
+                    selectedIndex = mainPagerState.selectedPage,
+                    // Root pages own compact headers so pager geometry never changes mid-transition.
+                    showTopBar = false,
+                    showBottomBar = true,
+                    floatingBottomBar = appearanceState.value.enableFloatingBottomBar,
+                    enableFloatingBottomBarBlur = appearanceState.value.enableFloatingBottomBarBlur,
+                    enableBlur = appearanceState.value.enableBlur,
+                    onSelectedIndexChange = mainPagerState::animateToPage,
+                ) { innerPadding ->
+                    HorizontalPager(
+                        modifier = Modifier.fillMaxSize(),
+                        state = pagerState,
+                        beyondViewportPageCount = 0,
+                        overscrollEffect = null,
+                    ) { page ->
+                        MainContent(
+                            section = MainSection.entries[page],
+                            innerPadding = innerPadding,
+                        )
+                    }
+                }
+            }
+
+            entry<NyaTermRoute.Security> {
+                NyaTermSecuritySettingsScreen(
+                    padding = detailPadding,
+                    accounts = workspaceState.savedAccounts,
+                    sshKeys = workspaceState.sshKeys,
+                    otpAccounts = workspaceState.otpAccounts,
+                    knownHosts = workspaceState.knownHosts,
+                    onBack = ::pop,
+                    onSaveAccount = workspaceViewModel::saveAccount,
+                    onDeleteAccount = workspaceViewModel::deleteAccount,
+                    onAddKey = workspaceViewModel::addKey,
+                    onDeleteKey = workspaceViewModel::deleteKey,
+                    onSaveOtp = workspaceViewModel::saveOtp,
+                    onDeleteOtp = workspaceViewModel::deleteOtp,
+                    onDeleteKnownHost = workspaceViewModel::deleteKnownHost,
+                    onClearKnownHosts = workspaceViewModel::clearKnownHosts,
+                )
+            }
+
+            entry<NyaTermRoute.Theme> {
+                NyaTermThemeSettingsScreen(
+                    appearanceState = appearanceState,
+                    onBack = ::pop,
+                )
+            }
+
+            entry<NyaTermRoute.Terminal> { route ->
+                val session = sessions.firstOrNull { it.id == route.sessionId }
+                val controller = session?.let { sessionViewModel.controller(it.id) }
+                if (session != null && controller != null) {
+                    TerminalScreen(
+                        padding = detailPadding,
+                        session = session,
+                        controller = controller,
+                        onBack = ::pop,
+                        terminalSettings = terminalSettingsState.value,
+                        onTerminalTextSizeChange = terminalSettingsState::setTextSize,
+                        onClose = sessionViewModel::closeSession,
+                        onRemove = {
+                            sessionViewModel.removeSession(it)
+                            pop()
+                        },
+                    )
+                } else {
+                    LaunchedEffect(route.sessionId) {
+                        pop()
+                    }
+                }
+            }
+        }
+
+        hostKeyVerificationRequest?.let { request ->
+            AlertDialog(
+                onDismissRequest = {
+                    sessionViewModel.respondHostKeyVerification(request.requestId, false)
+                },
+                title = {
+                    Text(stringResource(R.string.host_key_verify_title))
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.host_key_verify_summary))
+                        Text(request.hostIdentifier)
+                        Text(request.keyType)
+                        Text(request.fingerprintSha256)
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            sessionViewModel.respondHostKeyVerification(request.requestId, true)
+                        },
+                    ) {
+                        Text(stringResource(R.string.host_key_trust_connect))
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            sessionViewModel.respondHostKeyVerification(request.requestId, false)
+                        },
+                    ) {
+                        Text(stringResource(R.string.close))
+                    }
+                },
+            )
+        }
+    }
+}

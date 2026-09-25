@@ -1,0 +1,98 @@
+package com.nyakang.nyaterm.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.nyakang.nyaterm.R
+import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
+import com.nyakang.nyaterm.core.terminal.TerminalSessionStatus
+
+@Composable
+internal fun SessionsScreen(
+    padding: PaddingValues,
+    sessions: List<TerminalSessionSnapshot>,
+    onOpen: (String) -> Unit,
+    onCloseSession: (String) -> Unit,
+    onRemoveSession: (String) -> Unit,
+) {
+    if (sessions.isEmpty()) {
+        EmptyPage(
+            padding = padding,
+            pageTitle = stringResource(R.string.sessions_title),
+            title = stringResource(R.string.no_sessions),
+            summary = stringResource(R.string.no_sessions_summary),
+            icon = Icons.Outlined.History,
+        )
+        return
+    }
+
+    NyaTermPageFrame(
+        padding = padding,
+        header = {
+            NyaTermPageHeader(title = stringResource(R.string.sessions_title))
+        },
+    ) { contentPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = contentPadding.calculateTopPadding() + 16.dp,
+                end = 16.dp,
+                bottom = contentPadding.calculateBottomPadding() + 16.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(sessions, key = { it.id }) { session ->
+                NyaTermCard(modifier = Modifier.fillMaxWidth()) {
+                    NyaTermListItem(
+                        title = session.title,
+                        summary = buildString {
+                            append(session.launchSpec.displayCommand)
+                            append(" · ")
+                            append(sessionStatusText(session))
+                        },
+                        icon = Icons.Outlined.Terminal,
+                    )
+                    NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        NyaTermPrimaryButton(
+                            text = stringResource(R.string.session_open),
+                            onClick = { onOpen(session.id) },
+                        )
+                        if (session.status == TerminalSessionStatus.EXITED ||
+                            session.status == TerminalSessionStatus.FAILED ||
+                            session.status == TerminalSessionStatus.CLOSED
+                        ) {
+                            NyaTermSecondaryButton(
+                                text = stringResource(R.string.session_remove),
+                                onClick = { onRemoveSession(session.id) },
+                            )
+                        } else {
+                            NyaTermSecondaryButton(
+                                text = stringResource(R.string.session_close),
+                                onClick = { onCloseSession(session.id) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
