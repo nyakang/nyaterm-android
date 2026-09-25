@@ -1,0 +1,63 @@
+package com.nyakang.nyaterm.ui
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+
+data class TerminalSettings(
+    val textSize: Int = DEFAULT_TERMINAL_TEXT_SIZE,
+    val showExtraKeys: Boolean = true,
+)
+
+@Stable
+class TerminalSettingsState internal constructor(
+    private val preferences: SharedPreferences,
+) {
+    var value by mutableStateOf(
+        TerminalSettings(
+            textSize = preferences.getInt(KEY_TEXT_SIZE, DEFAULT_TERMINAL_TEXT_SIZE)
+                .coerceIn(MIN_TERMINAL_TEXT_SIZE, MAX_TERMINAL_TEXT_SIZE),
+            showExtraKeys = preferences.getBoolean(KEY_SHOW_EXTRA_KEYS, true),
+        ),
+    )
+        private set
+
+    fun setTextSize(textSize: Int) {
+        val normalized = textSize.coerceIn(MIN_TERMINAL_TEXT_SIZE, MAX_TERMINAL_TEXT_SIZE)
+        if (normalized == value.textSize) return
+        preferences.edit().putInt(KEY_TEXT_SIZE, normalized).apply()
+        value = value.copy(textSize = normalized)
+    }
+
+    fun setShowExtraKeys(show: Boolean) {
+        if (show == value.showExtraKeys) return
+        preferences.edit().putBoolean(KEY_SHOW_EXTRA_KEYS, show).apply()
+        value = value.copy(showExtraKeys = show)
+    }
+
+    private companion object {
+        const val KEY_TEXT_SIZE = "text_size"
+        const val KEY_SHOW_EXTRA_KEYS = "show_extra_keys"
+    }
+}
+
+@Composable
+fun rememberTerminalSettingsState(): TerminalSettingsState {
+    val context = LocalContext.current.applicationContext
+    return remember(context) {
+        TerminalSettingsState(
+            context.getSharedPreferences("nyaterm_terminal", Context.MODE_PRIVATE),
+        )
+    }
+}
+
+internal const val DEFAULT_TERMINAL_TEXT_SIZE = 14
+internal const val MIN_TERMINAL_TEXT_SIZE = 8
+internal const val MAX_TERMINAL_TEXT_SIZE = 32
+internal val TERMINAL_TEXT_SIZE_STEPS = (MIN_TERMINAL_TEXT_SIZE..MAX_TERMINAL_TEXT_SIZE step 2).toList()
