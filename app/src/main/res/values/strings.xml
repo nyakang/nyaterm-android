@@ -247,6 +247,8 @@
     <string name="agent_command_completed">Command completed</string>
     <string name="agent_command_rejected">Command rejected</string>
     <string name="agent_command_failed">Command failed</string>
+    <string name="agent_error_provider_protocol">Provider response format is incompatible. Check the Base URL and API type (OpenAI Chat Completions).</string>
+    <string name="agent_error_model_protocol">The model response does not match the Agent JSON protocol. Try again or use a model that follows strict JSON instructions.</string>
 
     <string name="appearance">Appearance</string>
     <string name="interface_style">Interface style</string>

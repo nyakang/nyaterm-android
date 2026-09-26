@@ -8,6 +8,14 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
+internal class AgentProviderProtocolException(
+    cause: Throwable? = null,
+) : IllegalStateException("Provider returned an incompatible Chat Completions response", cause)
+
+internal class AgentModelProtocolException(
+    cause: Throwable? = null,
+) : IllegalStateException("Model returned an invalid Agent response", cause)
+
 class OpenAiCompatibleAgentClient {
     suspend fun complete(
         settings: AgentProviderSettings,
@@ -59,13 +67,28 @@ class OpenAiCompatibleAgentClient {
                 )
             }
 
-            val content = JSONObject(responseText)
-                .getJSONArray("choices")
-                .getJSONObject(0)
-                .getJSONObject("message")
-                .optString("content")
-                .trim()
-            parseReply(content)
+            val content = try {
+                val payload = JSONObject(responseText)
+                val choices = payload.getJSONArray("choices")
+                require(choices.length() > 0)
+                val firstChoice = choices.getJSONObject(0)
+                val message = firstChoice.getJSONObject("message")
+                val rawContent = message.get("content")
+                require(rawContent is String)
+                rawContent.trim().also {
+                    require(it.isNotBlank())
+                }
+            } catch (error: Throwable) {
+                throw AgentProviderProtocolException(error)
+            }
+
+            try {
+                parseReply(content)
+            } catch (error: AgentModelProtocolException) {
+                throw error
+            } catch (error: Throwable) {
+                throw AgentModelProtocolException(error)
+            }
         } finally {
             connection.disconnect()
         }
@@ -144,18 +167,26 @@ class OpenAiCompatibleAgentClient {
     private fun parseReply(raw: String): AgentModelReply {
         val payload = JSONObject(raw.trim())
         val reply = payload.optString("reply").trim()
-        val commandObject = payload.optJSONObject("command")
-        val command = commandObject
-            ?.optString("shell")
+        val commandValue = payload.opt("command")
+        val commandObject = when {
+            commandValue == null || commandValue === JSONObject.NULL -> null
+            commandValue is JSONObject -> commandValue
+            else -> throw AgentModelProtocolException()
+        }
+        val command = commandObject?.optString("shell")
             ?.trim()
             ?.takeIf(String::isNotEmpty)
-        val reason = commandObject
-            ?.optString("reason")
+        val reason = commandObject?.optString("reason")
             ?.trim()
             ?.takeIf(String::isNotEmpty)
 
         require(reply.isNotBlank() || command != null) {
             "AI response did not contain a reply or command"
+        }
+        if (commandObject != null) {
+            require(command != null) {
+                "AI command response did not contain shell"
+            }
         }
         return AgentModelReply(
             reply = reply,

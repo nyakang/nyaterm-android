@@ -3,6 +3,7 @@ package com.nyakang.nyaterm.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.agent.AgentCommandClassifier
 import com.nyakang.nyaterm.core.agent.AgentCommandProposal
 import com.nyakang.nyaterm.core.agent.AgentCommandStatus
@@ -11,6 +12,8 @@ import com.nyakang.nyaterm.core.agent.AgentMessageRole
 import com.nyakang.nyaterm.core.agent.AgentProviderSettings
 import com.nyakang.nyaterm.core.agent.AgentSettingsRepository
 import com.nyakang.nyaterm.core.agent.AgentTerminalContext
+import com.nyakang.nyaterm.core.agent.AgentModelProtocolException
+import com.nyakang.nyaterm.core.agent.AgentProviderProtocolException
 import com.nyakang.nyaterm.core.agent.OpenAiCompatibleAgentClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -192,16 +195,17 @@ class AgentViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
+                val message = userFacingError(error)
                 updateCommand(proposalId) {
                     it.copy(
                         status = AgentCommandStatus.FAILED,
-                        output = error.message ?: error.javaClass.simpleName,
+                        output = message,
                     )
                 }
                 _state.update {
                     it.copy(
                         activity = null,
-                        errorMessage = error.message ?: error.javaClass.simpleName,
+                        errorMessage = message,
                     )
                 }
             } finally {
@@ -248,10 +252,11 @@ class AgentViewModel(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
+                val message = userFacingError(error)
                 _state.update {
                     it.copy(
                         activity = null,
-                        errorMessage = error.message ?: error.javaClass.simpleName,
+                        errorMessage = message,
                     )
                 }
             } finally {
@@ -311,6 +316,17 @@ class AgentViewModel(
                     }
                 }
             )
+        }
+    }
+
+    private fun userFacingError(error: Throwable): String {
+        val application = getApplication<Application>()
+        return when (error) {
+            is AgentProviderProtocolException ->
+                application.getString(R.string.agent_error_provider_protocol)
+            is AgentModelProtocolException ->
+                application.getString(R.string.agent_error_model_protocol)
+            else -> error.message ?: error.javaClass.simpleName
         }
     }
 

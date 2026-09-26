@@ -243,6 +243,8 @@
     <string name="agent_command_completed">指令已完成</string>
     <string name="agent_command_rejected">已拒絕執行</string>
     <string name="agent_command_failed">指令執行失敗</string>
+    <string name="agent_error_provider_protocol">Provider 回傳格式不相容，請檢查 Base URL 與 API 類型是否為 OpenAI Chat Completions。</string>
+    <string name="agent_error_model_protocol">模型回傳格式不符合 Agent JSON 協定，請重試或使用能嚴格遵循 JSON 指令的模型。</string>
     <string name="appearance">外观</string>
     <string name="interface_style">介面風格</string>
     <string name="interface_style_summary">選擇 NyaTerm 使用的介面風格。</string>
