@@ -1,5 +1,6 @@
 package com.nyakang.nyaterm.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -8,6 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,17 +22,49 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.AudioFile
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.CoPresent
+import androidx.compose.material.icons.outlined.DataObject
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderZip
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.PictureAsPdf
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.TableChart
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.files.RemoteFileEntry
@@ -212,8 +248,37 @@ internal fun FilesPathBar(
     path: String,
     canNavigateUp: Boolean,
     onNavigateUp: () -> Unit,
-    onEditPath: () -> Unit,
+    onNavigatePath: (String) -> Unit,
 ) {
+    var isEditing by rememberSaveable { mutableStateOf(false) }
+    var input by remember(path) { mutableStateOf(TextFieldValue(path)) }
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    fun finishEditing(navigate: Boolean) {
+        val target = input.text.trim()
+        if (navigate && target.isNotEmpty()) {
+            onNavigatePath(target)
+        }
+        isEditing = false
+        keyboardController?.hide()
+    }
+
+    LaunchedEffect(isEditing) {
+        if (isEditing) {
+            input = TextFieldValue(
+                text = path,
+                selection = TextRange(0, path.length),
+            )
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
+
+    BackHandler(enabled = isEditing) {
+        finishEditing(navigate = false)
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -232,15 +297,40 @@ internal fun FilesPathBar(
             enabled = canNavigateUp,
             onClick = onNavigateUp,
         )
-        NyaTermText(
-            text = path,
-            modifier = Modifier
-                .weight(1f)
-                .horizontalScroll(rememberScrollState())
-                .clickable(onClick = onEditPath),
-            role = NyaTermTextRole.BODY_SMALL,
-            maxLines = 1,
-        )
+        if (isEditing) {
+            BasicTextField(
+                value = input,
+                onValueChange = { input = it },
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(focusRequester),
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodySmall.copy(
+                    color = nyaTermTextColor(NyaTermTextTone.PRIMARY),
+                ),
+                cursorBrush = SolidColor(nyaTermTextColor(NyaTermTextTone.ACCENT)),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Go,
+                ),
+                keyboardActions = KeyboardActions(
+                    onGo = { finishEditing(navigate = true) },
+                    onDone = { finishEditing(navigate = true) },
+                ),
+            )
+        } else {
+            NyaTermText(
+                text = path,
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState())
+                    .clickable { isEditing = true },
+                role = NyaTermTextRole.BODY_SMALL,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -331,13 +421,23 @@ internal fun FilesDirectoryContent(
             key = { it.path.value },
             contentType = { if (it.isDirectory) "directory" else "file" },
         ) { entry ->
+            val summary = remember(
+                entry.isDirectory,
+                entry.sizeBytes,
+                entry.modifiedTimeSeconds,
+            ) {
+                fileSummary(entry)
+            }
             NyaTermListItem(
                 title = entry.name,
-                summary = fileSummary(entry),
-                icon = if (entry.isDirectory) {
-                    Icons.Outlined.Folder
-                } else {
-                    Icons.AutoMirrored.Outlined.InsertDriveFile
+                summary = summary,
+                leadingContent = {
+                    NyaTermIcon(
+                        imageVector = remoteFileIcon(entry),
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tone = remoteFileIconTone(entry),
+                    )
                 },
                 onClick = { onEntryClick(entry) },
                 onLongClick = { onEntryLongClick(entry) },
@@ -400,3 +500,66 @@ internal fun formatBytes(bytes: Long): String {
 
 internal fun permissionString(permissions: Int): String =
     (permissions and 0x1FF).toString(8).padStart(3, '0')
+
+private fun remoteFileIcon(entry: RemoteFileEntry): ImageVector {
+    if (entry.isSymbolicLink) return Icons.Outlined.Link
+    if (entry.isDirectory) return Icons.Outlined.Folder
+
+    val baseName = entry.name.lowercase()
+    val extension = baseName
+        .takeIf { it.lastIndexOf('.') > 0 }
+        ?.substringAfterLast('.')
+        .orEmpty()
+
+    if (baseName in shellFileNames) return Icons.Outlined.Terminal
+
+    return when (extension) {
+        "js", "jsx", "ts", "tsx", "html", "htm", "css", "scss", "less",
+        "py", "pyc", "php", "rs", "go", "c", "h", "cpp", "hpp", "cc",
+        "java", "kt", "kts", "swift", "dart",
+        -> Icons.Outlined.Code
+
+        "sh", "bash", "zsh", "fish", "bat", "cmd", "ps1" -> Icons.Outlined.Terminal
+
+        "json", "jsonc", "yaml", "yml", "toml", "xml" -> Icons.Outlined.DataObject
+        "ini", "env", "conf", "config", "properties" -> Icons.Outlined.Settings
+        "sql", "db", "sqlite", "sqlite3" -> Icons.Outlined.Storage
+        "md", "mdx", "txt", "rtf", "log" -> Icons.AutoMirrored.Outlined.Article
+        "doc", "docx", "odt" -> Icons.Outlined.Description
+        "pdf" -> Icons.Outlined.PictureAsPdf
+        "xls", "xlsx", "ods", "csv", "tsv" -> Icons.Outlined.TableChart
+        "ppt", "pptx", "odp" -> Icons.Outlined.CoPresent
+
+        "png", "jpg", "jpeg", "gif", "webp", "svg", "ico", "bmp", "heic", "heif" ->
+            Icons.Outlined.Image
+
+        "mp4", "mkv", "avi", "mov", "webm", "m4v" -> Icons.Outlined.Movie
+        "mp3", "wav", "ogg", "flac", "m4a", "aac" -> Icons.Outlined.AudioFile
+        "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst" -> Icons.Outlined.FolderZip
+        "exe", "apk", "aab", "dmg", "iso", "appimage" -> Icons.Outlined.Apps
+        "lock" -> Icons.Outlined.Lock
+
+        else -> if (baseName.startsWith('.')) {
+            Icons.Outlined.Settings
+        } else {
+            Icons.AutoMirrored.Outlined.InsertDriveFile
+        }
+    }
+}
+
+private fun remoteFileIconTone(entry: RemoteFileEntry): NyaTermTextTone = when {
+    entry.isSymbolicLink -> NyaTermTextTone.ACCENT
+    entry.isDirectory -> NyaTermTextTone.ACCENT
+    entry.name.startsWith('.') -> NyaTermTextTone.SECONDARY
+    else -> NyaTermTextTone.PRIMARY
+}
+
+private val shellFileNames = setOf(
+    ".bashrc",
+    ".bash_profile",
+    ".profile",
+    ".zshrc",
+    ".zprofile",
+    ".zlogin",
+    ".zlogout",
+)

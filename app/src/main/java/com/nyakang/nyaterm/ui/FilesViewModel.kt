@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -63,6 +64,7 @@ class FilesViewModel(
     private var connectionJob: Job? = null
     private var navigationJob: Job? = null
     private val pendingHostKeyResponse = AtomicReference<CompletableDeferred<Boolean>?>(null)
+    private val transferRefreshJob = AtomicReference<Job?>(null)
 
     fun connect(
         host: HostProfile,
@@ -72,6 +74,7 @@ class FilesViewModel(
     ) {
         connectionJob?.cancel()
         navigationJob?.cancel()
+        transferRefreshJob.getAndSet(null)?.cancel()
         closeFileSystem()
         _state.value = FilesUiState(
             status = FilesConnectionStatus.CONNECTING,
@@ -132,6 +135,7 @@ class FilesViewModel(
         connectionJob?.cancel()
         navigationJob?.cancel()
         transferManager.cancelActive()
+        transferRefreshJob.getAndSet(null)?.cancel()
         pendingHostKeyResponse.getAndSet(null)?.complete(false)
         closeFileSystem()
         _state.value = FilesUiState()
@@ -248,7 +252,7 @@ class FilesViewModel(
                         onProgress = onProgress,
                     )
                 }
-                refreshDirectoryAfterTransfer(fs, targetDirectory)
+                scheduleDirectoryRefreshAfterTransfer(fs, targetDirectory)
             }
         }
     }
@@ -294,6 +298,7 @@ class FilesViewModel(
 
     override fun onCleared() {
         pendingHostKeyResponse.getAndSet(null)?.complete(false)
+        transferRefreshJob.getAndSet(null)?.cancel()
         transferManager.close()
         closeFileSystem()
         super.onCleared()
@@ -364,18 +369,22 @@ class FilesViewModel(
         }
     }
 
-    private suspend fun refreshDirectoryAfterTransfer(
+    private fun scheduleDirectoryRefreshAfterTransfer(
         fs: RemoteFileSystem,
         directory: RemotePath,
     ) {
-        val entries = runCatching { fs.list(directory) }.getOrNull() ?: return
-        _state.update { current ->
-            if (current.currentPath == directory) {
-                current.copy(entries = entries)
-            } else {
-                current
+        val job = viewModelScope.launch {
+            delay(TRANSFER_REFRESH_DEBOUNCE_MS)
+            val entries = runCatching { fs.list(directory) }.getOrNull() ?: return@launch
+            _state.update { current ->
+                if (current.currentPath == directory) {
+                    current.copy(entries = entries)
+                } else {
+                    current
+                }
             }
         }
+        transferRefreshJob.getAndSet(job)?.cancel()
     }
 
     private fun queryDocumentMetadata(uri: Uri): DocumentMetadata {
@@ -449,5 +458,6 @@ class FilesViewModel(
 
     private companion object {
         const val HOST_KEY_PROMPT_TIMEOUT_MS = 120_000L
+        const val TRANSFER_REFRESH_DEBOUNCE_MS = 250L
     }
 }

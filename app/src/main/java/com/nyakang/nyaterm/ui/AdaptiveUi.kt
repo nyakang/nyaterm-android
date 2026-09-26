@@ -566,7 +566,7 @@ private fun nyaTermTextStyle(role: NyaTermTextRole): TextStyle {
 }
 
 @Composable
-private fun nyaTermTextColor(tone: NyaTermTextTone): Color {
+internal fun nyaTermTextColor(tone: NyaTermTextTone): Color {
     return if (LocalUiStyle.current == UiStyle.MIUIX) {
         when (tone) {
             NyaTermTextTone.PRIMARY -> MiuixTheme.colorScheme.onBackground

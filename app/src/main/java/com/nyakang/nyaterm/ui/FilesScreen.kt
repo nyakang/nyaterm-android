@@ -77,9 +77,7 @@ internal fun RemoteFilesScreen(
     var createKind by rememberSaveable { mutableStateOf<FilesCreateKind?>(null) }
     var createName by rememberSaveable { mutableStateOf("") }
     var renameName by rememberSaveable { mutableStateOf("") }
-    var showPathDialog by rememberSaveable { mutableStateOf(false) }
     var showTransfers by rememberSaveable { mutableStateOf(false) }
-    var pathInput by rememberSaveable { mutableStateOf("") }
 
     val uploadLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
@@ -263,31 +261,6 @@ internal fun RemoteFilesScreen(
         )
     }
 
-    NyaTermDialog(
-        show = showPathDialog,
-        title = stringResource(R.string.files_go_to),
-        confirmLabel = stringResource(R.string.files_go_to),
-        dismissLabel = stringResource(R.string.close),
-        confirmEnabled = pathInput.isNotBlank(),
-        onConfirm = {
-            filesViewModel.navigateToInput(pathInput)
-            showPathDialog = false
-        },
-        onDismiss = { showPathDialog = false },
-    ) {
-        NyaTermTextField(
-            value = pathInput,
-            onValueChange = { pathInput = it },
-            label = stringResource(R.string.files_path),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        NyaTermText(
-            text = stringResource(R.string.files_path_hint),
-            role = NyaTermTextRole.BODY_SMALL,
-            tone = NyaTermTextTone.SECONDARY,
-        )
-    }
-
     val connected = state.status == FilesConnectionStatus.CONNECTED
     val headerHeight = if (connected) 112.dp else 64.dp
 
@@ -334,10 +307,7 @@ internal fun RemoteFilesScreen(
                         path = state.currentPath?.value.orEmpty(),
                         canNavigateUp = state.currentPath?.parentOrNull() != null,
                         onNavigateUp = filesViewModel::navigateUp,
-                        onEditPath = {
-                            pathInput = state.currentPath?.value.orEmpty()
-                            showPathDialog = true
-                        },
+                        onNavigatePath = filesViewModel::navigateToInput,
                     )
                 }
             }
