@@ -12,6 +12,7 @@ import android.view.View
 import com.jcraft.jsch.ChannelExec
 import com.jcraft.jsch.ChannelShell
 import com.jcraft.jsch.Session
+import com.nyakang.nyaterm.core.agent.AgentTerminalContext
 import com.nyakang.nyaterm.core.auth.KnownHostRecord
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
 import com.nyakang.nyaterm.core.auth.clearSensitiveData
@@ -31,6 +32,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -151,6 +153,67 @@ internal class TerminalSession(
         identity = identity.copySensitive(),
         currentRemoteDirectory = currentRemoteDirectory,
     )
+
+    internal suspend fun agentContext(
+        maxTranscriptChars: Int = AGENT_TRANSCRIPT_CHARS,
+    ): AgentTerminalContext = AgentTerminalContext(
+        sessionId = snapshot.id,
+        title = snapshot.title,
+        destination = snapshot.launchSpec.destination,
+        currentDirectory = currentRemoteDirectory,
+        transcript = recentTranscript(maxTranscriptChars),
+    )
+
+    internal suspend fun executeAgentCommand(
+        command: String,
+        timeoutMs: Long = AGENT_COMMAND_TIMEOUT_MS,
+    ): String {
+        val normalized = command.trim()
+        require(normalized.isNotBlank()) { "Command must not be blank" }
+        require(normalized.length <= AGENT_MAX_COMMAND_CHARS) { "Command is too long" }
+        require(normalized.none { it == '\r' || it == '\n' || (it.code < 0x20 && it != '\t') }) {
+            "Command contains unsupported control characters"
+        }
+        check(!closed.get()) { "Terminal session is closed" }
+
+        val before = recentTranscript()
+        write((normalized + "\r").toByteArray(Charsets.UTF_8))
+
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        var latest = before
+        var lastChangedAt = SystemClock.elapsedRealtime()
+        var hasChanged = false
+
+        while (!closed.get() && SystemClock.elapsedRealtime() < deadline) {
+            delay(AGENT_COMMAND_POLL_MS)
+            val current = recentTranscript()
+            if (current != latest) {
+                latest = current
+                lastChangedAt = SystemClock.elapsedRealtime()
+                hasChanged = true
+                continue
+            }
+            if (hasChanged && SystemClock.elapsedRealtime() - lastChangedAt >= AGENT_COMMAND_STABLE_MS) {
+                break
+            }
+        }
+
+        return agentCommandOutput(before, latest)
+    }
+
+    private suspend fun recentTranscript(maxChars: Int = AGENT_TRANSCRIPT_CHARS): String =
+        withContext(Dispatchers.Main.immediate) {
+            emulator.screen.getTranscriptText()
+                .trimEnd()
+                .takeLast(maxChars.coerceAtLeast(1))
+        }
+
+    private fun agentCommandOutput(before: String, after: String): String {
+        val delta = if (after.startsWith(before)) after.removePrefix(before) else after
+        return delta.trim().takeLast(AGENT_TRANSCRIPT_CHARS).ifBlank {
+            after.trim().takeLast(AGENT_TRANSCRIPT_CHARS)
+        }
+    }
 
     fun resize(
         newColumns: Int,
@@ -493,6 +556,11 @@ internal class TerminalSession(
         const val PROBE_POLL_INTERVAL_MS = 25L
         const val PROBE_READ_BUFFER_BYTES = 4 * 1024
         const val MAX_PROBE_OUTPUT_BYTES = 32 * 1024
+        const val AGENT_TRANSCRIPT_CHARS = 16 * 1024
+        const val AGENT_MAX_COMMAND_CHARS = 8 * 1024
+        const val AGENT_COMMAND_TIMEOUT_MS = 15_000L
+        const val AGENT_COMMAND_POLL_MS = 250L
+        const val AGENT_COMMAND_STABLE_MS = 900L
         const val PTY_TYPE = "xterm-256color"
         const val DEFAULT_SSH_USER = "root"
         const val UNIX_OS_MARKER = "__NYATERM_OS_RELEASE__"

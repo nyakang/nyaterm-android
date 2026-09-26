@@ -21,6 +21,7 @@ enum class SecretType {
     SSH_CERTIFICATE,
     OTP_SECRET,
     TERMINAL_CREDENTIAL_PASSWORD,
+    AGENT_API_KEY,
 }
 
 enum class OtpType {

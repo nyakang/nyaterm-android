@@ -9,10 +9,13 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import org.json.JSONObject
 
-class SecretStore(context: Context) : SecretReader {
+class SecretStore internal constructor(
+    context: Context,
+    preferencesName: String = PREFERENCES_NAME,
+) : SecretReader {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences(
-        PREFERENCES_NAME,
+        preferencesName,
         Context.MODE_PRIVATE,
     )
     private val masterKeyManager = AppMasterKeyManager(appContext)

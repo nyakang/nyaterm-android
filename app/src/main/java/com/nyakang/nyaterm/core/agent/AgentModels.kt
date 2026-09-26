@@ -1,0 +1,66 @@
+package com.nyakang.nyaterm.core.agent
+
+import java.util.UUID
+
+data class AgentProviderSettings(
+    val baseUrl: String = DEFAULT_BASE_URL,
+    val model: String = "",
+    val apiKeySecretId: String? = null,
+) {
+    val hasApiKey: Boolean
+        get() = apiKeySecretId != null
+
+    companion object {
+        const val DEFAULT_BASE_URL = "https://api.openai.com/v1"
+    }
+}
+
+enum class AgentMessageRole {
+    USER,
+    ASSISTANT,
+    TOOL,
+}
+
+enum class AgentCommandRisk {
+    READ_ONLY,
+    MUTATING,
+    DANGEROUS,
+}
+
+enum class AgentCommandStatus {
+    PENDING,
+    RUNNING,
+    COMPLETED,
+    REJECTED,
+    FAILED,
+}
+
+data class AgentCommandProposal(
+    val id: String = UUID.randomUUID().toString(),
+    val command: String,
+    val reason: String,
+    val risk: AgentCommandRisk,
+    val status: AgentCommandStatus = AgentCommandStatus.PENDING,
+    val output: String? = null,
+)
+
+data class AgentMessage(
+    val id: String = UUID.randomUUID().toString(),
+    val role: AgentMessageRole,
+    val text: String,
+    val command: AgentCommandProposal? = null,
+)
+
+data class AgentTerminalContext(
+    val sessionId: String,
+    val title: String,
+    val destination: String,
+    val currentDirectory: String?,
+    val transcript: String,
+)
+
+data class AgentModelReply(
+    val reply: String,
+    val command: String? = null,
+    val commandReason: String? = null,
+)

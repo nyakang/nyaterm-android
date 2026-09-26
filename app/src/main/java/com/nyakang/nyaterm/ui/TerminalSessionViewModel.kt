@@ -9,6 +9,7 @@ import android.os.IBinder
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
+import com.nyakang.nyaterm.core.agent.AgentTerminalContext
 import com.nyakang.nyaterm.core.terminal.HostKeyVerificationRequest
 import com.nyakang.nyaterm.core.terminal.RemoteSystemInfo
 import com.nyakang.nyaterm.core.terminal.TerminalFileContext
@@ -99,6 +100,15 @@ class TerminalSessionViewModel(
 
     internal fun fileContext(id: String): TerminalFileContext? =
         serviceState.value?.fileContext(id)
+
+    internal suspend fun agentContext(id: String): AgentTerminalContext? =
+        awaitService().controller(id)?.agentContext()
+
+    internal suspend fun executeAgentCommand(id: String, command: String): String {
+        val controller = awaitService().controller(id)
+            ?: throw IllegalStateException("Terminal session is unavailable")
+        return controller.executeAgentCommand(command)
+    }
 
     internal fun controller(id: String): TerminalSession? =
         serviceState.value?.controller(id)

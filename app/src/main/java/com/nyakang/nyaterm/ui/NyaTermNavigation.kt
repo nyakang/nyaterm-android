@@ -213,7 +213,11 @@ internal fun NyaTermScaffold(
                 onConnectSession = ::openFilesForSession,
                 onOpenSession = { push(NyaTermRoute.Terminal(it)) },
             )
-            MainSection.AGENT -> AgentScreen(innerPadding)
+            MainSection.AGENT -> AgentScreen(
+                padding = innerPadding,
+                sessions = sessions,
+                sessionViewModel = sessionViewModel,
+            )
             MainSection.SETTINGS -> NyaTermSettingsScreen(
                 padding = innerPadding,
                 appearanceState = appearanceState,
