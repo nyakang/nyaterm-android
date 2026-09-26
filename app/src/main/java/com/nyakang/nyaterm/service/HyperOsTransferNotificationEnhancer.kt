@@ -1,0 +1,133 @@
+package com.nyakang.nyaterm.service
+
+import android.app.Notification
+import android.content.Context
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import org.json.JSONObject
+
+/**
+ * Optional Xiaomi HyperOS enhancement for long-running transfer notifications.
+ *
+ * The regular Android notification remains the source of truth. HyperOS-specific
+ * metadata is attached only when the device reports a supported focus protocol
+ * and the user has granted focus-notification permission.
+ *
+ * OS3 Super Island templates are scenario-reviewed by Xiaomi. Keep the island
+ * payload provider nullable until NyaTerm has an approved transfer template;
+ * falling back to the standard notification is intentional.
+ */
+internal class HyperOsTransferNotificationEnhancer(
+    private val context: Context,
+    private val islandPayloadProvider: HyperOsIslandPayloadProvider? = null,
+) {
+    fun enhance(notification: Notification, content: TransferNotificationContent): Notification {
+        attachBridgeMetadata(notification, content)
+
+        val protocol = focusProtocolVersion()
+        if (protocol < PROTOCOL_OS2 || !hasFocusPermission()) return notification
+
+        val payload = when {
+            protocol >= PROTOCOL_OS3 -> islandPayloadProvider?.build(content)
+            else -> buildOs2FocusPayload(content)
+        } ?: return notification
+
+        notification.extras.putString(EXTRA_FOCUS_PARAM, payload)
+        return notification
+    }
+
+    /**
+     * Stable, vendor-neutral metadata contract for optional privileged adapters.
+     *
+     * A Root/LSPosed module can observe NyaTerm's normal notification and map
+     * these extras to the HyperOS SystemUI presentation without giving the app
+     * itself root access or coupling file-transfer code to SystemUI internals.
+     */
+    private fun attachBridgeMetadata(
+        notification: Notification,
+        content: TransferNotificationContent,
+    ) {
+        notification.extras.apply {
+            putInt(EXTRA_BRIDGE_VERSION, BRIDGE_VERSION)
+            putString(EXTRA_TRANSFER_KIND, TRANSFER_KIND_FILE)
+            putString(EXTRA_TRANSFER_TITLE, content.title)
+            putString(EXTRA_TRANSFER_FILE_NAME, content.fileName)
+            putLong(EXTRA_TRANSFER_BYTES, content.transferredBytes)
+            putInt(EXTRA_TRANSFER_ACTIVE_COUNT, content.activeTaskCount)
+            content.totalBytes?.let { putLong(EXTRA_TRANSFER_TOTAL_BYTES, it) }
+            content.progressPercent?.let { putInt(EXTRA_TRANSFER_PROGRESS, it) }
+        }
+    }
+
+    private fun focusProtocolVersion(): Int = runCatching {
+        Settings.System.getInt(
+            context.contentResolver,
+            SETTING_FOCUS_PROTOCOL,
+            PROTOCOL_UNSUPPORTED,
+        )
+    }.getOrDefault(PROTOCOL_UNSUPPORTED)
+
+    private fun hasFocusPermission(): Boolean = runCatching {
+        val extras = Bundle().apply {
+            putString(KEY_PACKAGE, context.packageName)
+        }
+        context.contentResolver.call(
+            Uri.parse(FOCUS_PERMISSION_URI),
+            METHOD_CAN_SHOW_FOCUS,
+            null,
+            extras,
+        )?.getBoolean(METHOD_CAN_SHOW_FOCUS, false) == true
+    }.getOrDefault(false)
+
+    private fun buildOs2FocusPayload(content: TransferNotificationContent): String {
+        val param = JSONObject()
+            .put(KEY_TICKER, content.compactText)
+        return JSONObject()
+            .put(KEY_PARAM_V2, param)
+            .toString()
+    }
+
+    private companion object {
+        const val PROTOCOL_UNSUPPORTED = 0
+        const val PROTOCOL_OS2 = 2
+        const val PROTOCOL_OS3 = 3
+
+        const val SETTING_FOCUS_PROTOCOL = "notification_focus_protocol"
+        const val FOCUS_PERMISSION_URI = "content://miui.statusbar.notification.public"
+        const val METHOD_CAN_SHOW_FOCUS = "canShowFocus"
+        const val KEY_PACKAGE = "package"
+        const val EXTRA_FOCUS_PARAM = "miui.focus.param"
+        const val KEY_PARAM_V2 = "param_v2"
+        const val KEY_TICKER = "ticker"
+
+        const val BRIDGE_VERSION = 1
+        const val TRANSFER_KIND_FILE = "file_transfer"
+        const val EXTRA_BRIDGE_VERSION = "com.nyakang.nyaterm.extra.BRIDGE_VERSION"
+        const val EXTRA_TRANSFER_KIND = "com.nyakang.nyaterm.extra.TRANSFER_KIND"
+        const val EXTRA_TRANSFER_TITLE = "com.nyakang.nyaterm.extra.TRANSFER_TITLE"
+        const val EXTRA_TRANSFER_FILE_NAME = "com.nyakang.nyaterm.extra.TRANSFER_FILE_NAME"
+        const val EXTRA_TRANSFER_BYTES = "com.nyakang.nyaterm.extra.TRANSFER_BYTES"
+        const val EXTRA_TRANSFER_TOTAL_BYTES = "com.nyakang.nyaterm.extra.TRANSFER_TOTAL_BYTES"
+        const val EXTRA_TRANSFER_PROGRESS = "com.nyakang.nyaterm.extra.TRANSFER_PROGRESS"
+        const val EXTRA_TRANSFER_ACTIVE_COUNT = "com.nyakang.nyaterm.extra.TRANSFER_ACTIVE_COUNT"
+    }
+}
+
+internal fun interface HyperOsIslandPayloadProvider {
+    fun build(content: TransferNotificationContent): String?
+}
+
+internal data class TransferNotificationContent(
+    val title: String,
+    val compactText: String,
+    val fileName: String,
+    val transferredBytes: Long,
+    val totalBytes: Long?,
+    val activeTaskCount: Int,
+) {
+    val progressPercent: Int?
+        get() = totalBytes
+            ?.takeIf { it > 0L }
+            ?.let { ((transferredBytes * 100L) / it).coerceIn(0L, 100L).toInt() }
+}

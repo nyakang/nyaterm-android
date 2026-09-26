@@ -29,9 +29,11 @@ class FileTransferService : Service() {
     private val transferManager
         get() = (application as NyaTermApplication).fileTransferManager
     private var foreground = false
+    private lateinit var hyperOsNotificationEnhancer: HyperOsTransferNotificationEnhancer
 
     override fun onCreate() {
         super.onCreate()
+        hyperOsNotificationEnhancer = HyperOsTransferNotificationEnhancer(this)
         createNotificationChannel()
         serviceScope.launch {
             transferManager.tasks.collectLatest(::handleTasks)
@@ -108,17 +110,17 @@ class FileTransferService : Service() {
         val text = if (active.size > 1) {
             getString(R.string.files_transfer_notification_multiple, active.size)
         } else {
-            val total = task.totalBytes
-            if (total != null && total > 0L) {
-                val percent = ((task.transferredBytes * 100L) / total).coerceIn(0L, 100L)
+            if (task.totalBytes != null && task.totalBytes > 0L) {
+                val percent = ((task.transferredBytes * 100L) / task.totalBytes).coerceIn(0L, 100L)
                 "${task.name} · $percent%"
             } else {
                 task.name
             }
         }
+        val title = getString(R.string.files_transfer_notification_title)
         val builder = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_splash_mark)
-            .setContentTitle(getString(R.string.files_transfer_notification_title))
+            .setContentTitle(title)
             .setContentText(text)
             .setContentIntent(openAppIntent)
             .setOngoing(true)
@@ -133,7 +135,18 @@ class FileTransferService : Service() {
         } else {
             builder.setProgress(0, 0, true)
         }
-        return builder.build()
+        val notification = builder.build()
+        return hyperOsNotificationEnhancer.enhance(
+            notification,
+            TransferNotificationContent(
+                title = title,
+                compactText = text,
+                fileName = task.name,
+                transferredBytes = task.transferredBytes,
+                totalBytes = task.totalBytes,
+                activeTaskCount = active.size,
+            ),
+        )
     }
 
     private fun activeTasks(): List<FileTransferTask> = transferManager.tasks.value.filter {
