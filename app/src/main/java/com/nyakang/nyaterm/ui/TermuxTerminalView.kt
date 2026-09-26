@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -25,9 +24,12 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Scroller
+import androidx.compose.ui.graphics.toArgb
 import com.nyakang.nyaterm.core.terminal.TerminalKeySequences
 import com.nyakang.nyaterm.core.terminal.TerminalSession
+import com.termux.terminal.TerminalColors
 import com.termux.terminal.TerminalEmulator
+import com.termux.terminal.TextStyle
 import com.termux.terminal.WcWidth
 import com.termux.view.TerminalRenderer
 import kotlin.math.abs
@@ -38,6 +40,8 @@ internal class NyaRemoteTerminalView(
     context: Context,
 ) : View(context) {
     private var controller: TerminalSession? = null
+    private var terminalPalette = DarkTerminalPalette
+    private var paletteController: TerminalSession? = null
     private var terminalTextSize = DEFAULT_TERMINAL_TEXT_SIZE
     private var renderer = TerminalRenderer(textSizePixels(terminalTextSize), Typeface.MONOSPACE)
     private val fontMetricsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -149,7 +153,7 @@ internal class NyaRemoteTerminalView(
     init {
         isFocusable = true
         isFocusableInTouchMode = true
-        setBackgroundColor(Color.BLACK)
+        setBackgroundColor(DarkTerminalPalette.background.toArgb())
         isVerticalScrollBarEnabled = true
         importantForAutofill = IMPORTANT_FOR_AUTOFILL_NO
     }
@@ -160,6 +164,8 @@ internal class NyaRemoteTerminalView(
         scroller.forceFinished(true)
         controller?.detachFromView(this)
         controller = newController
+        paletteController = null
+        applyTerminalPalette()
         newController.attachToView(this)
         topRow = 0
         scrollRemainder = 0f
@@ -180,6 +186,16 @@ internal class NyaRemoteTerminalView(
         fontMetricsPaint.textSize = textSizePixels.toFloat()
         updateTerminalSize()
         invalidate()
+    }
+
+    fun setTerminalPalette(palette: NyaTerminalPalette) {
+        val changed = terminalPalette != palette
+        terminalPalette = palette
+        setBackgroundColor(palette.background.toArgb())
+        if (changed || paletteController !== controller) {
+            applyTerminalPalette()
+            invalidate()
+        }
     }
 
     fun setOnTextSizeChange(onChange: (Int) -> Unit) {
@@ -204,6 +220,21 @@ internal class NyaRemoteTerminalView(
         softCtrlActive = ctrlActive
         softAltActive = altActive
         onSoftModifierConsumed = onConsumed
+    }
+
+    private fun applyTerminalPalette() {
+        val activeController = controller ?: return
+        val foreground = terminalPalette.foreground.toArgb()
+        val background = terminalPalette.background.toArgb()
+        val cursor = terminalPalette.cursor.toArgb()
+        val colors = activeController.emulator.mColors.mCurrentColors
+        colors[TextStyle.COLOR_INDEX_FOREGROUND] = foreground
+        colors[TextStyle.COLOR_INDEX_BACKGROUND] = background
+        colors[TextStyle.COLOR_INDEX_CURSOR] = cursor
+        TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND] = foreground
+        TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND] = background
+        TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_CURSOR] = cursor
+        paletteController = activeController
     }
 
     override fun onAttachedToWindow() {

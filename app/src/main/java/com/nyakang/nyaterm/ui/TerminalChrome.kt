@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -45,15 +46,15 @@ import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
 import com.nyakang.nyaterm.core.terminal.TerminalSessionStatus
 
 @Composable
-internal fun TerminalSystemBars() {
+internal fun TerminalSystemBars(palette: NyaTerminalPalette) {
     val context = LocalContext.current
     val restoreLightBars = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
-    DisposableEffect(context, restoreLightBars) {
+    DisposableEffect(context, restoreLightBars, palette.isDark) {
         val controller = (context as? Activity)?.window?.insetsController
         val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
             WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        controller?.setSystemBarsAppearance(0, mask)
+        controller?.setSystemBarsAppearance(if (palette.isDark) 0 else mask, mask)
         onDispose {
             controller?.setSystemBarsAppearance(if (restoreLightBars) mask else 0, mask)
         }
@@ -64,6 +65,7 @@ internal fun TerminalSystemBars() {
 internal fun TerminalToolbar(
     session: TerminalSessionSnapshot,
     terminalActive: Boolean,
+    palette: NyaTerminalPalette,
     onBack: () -> Unit,
     onOpenFiles: () -> Unit,
     onClose: () -> Unit,
@@ -73,35 +75,37 @@ internal fun TerminalToolbar(
         modifier = Modifier
             .fillMaxWidth()
             .height(50.dp)
-            .background(Color.Black),
+            .background(palette.background),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TerminalIconButton(
             icon = Icons.AutoMirrored.Rounded.ArrowBack,
             contentDescription = stringResource(R.string.session_back),
+            tint = palette.foreground,
             onClick = onBack,
         )
         NyaTermText(
             text = session.launchSpec.destination,
             modifier = Modifier.weight(1f),
             role = NyaTermTextRole.TITLE,
-            color = Color.White,
+            color = palette.foreground,
             maxLines = 1,
         )
         Box(
             modifier = Modifier
                 .size(7.dp)
-                .background(terminalStatusColor(session.status), CircleShape),
+                .background(terminalStatusColor(session.status, palette), CircleShape),
         )
         Spacer(modifier = Modifier.width(6.dp))
         NyaTermText(
             text = sessionStatusText(session),
             role = NyaTermTextRole.CAPTION,
-            color = Color.White.copy(alpha = 0.62f),
+            color = palette.foreground.copy(alpha = 0.62f),
             maxLines = 1,
         )
         TerminalOverflowMenu(
             terminalActive = terminalActive,
+            palette = palette,
             onOpenFiles = onOpenFiles,
             onClose = onClose,
             onRemove = onRemove,
@@ -113,6 +117,7 @@ internal fun TerminalToolbar(
 private fun TerminalIconButton(
     icon: ImageVector,
     contentDescription: String?,
+    tint: Color,
     onClick: () -> Unit,
 ) {
     Box(
@@ -124,7 +129,7 @@ private fun TerminalIconButton(
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            tint = Color.White,
+            tint = tint,
             modifier = Modifier.size(24.dp),
         )
     }
@@ -133,21 +138,23 @@ private fun TerminalIconButton(
 @Composable
 internal fun TerminalScrollToBottomButton(
     modifier: Modifier = Modifier,
+    palette: NyaTerminalPalette,
     onClick: () -> Unit,
 ) {
+    val background = palette.foreground.copy(alpha = 0.14f).compositeOver(palette.background)
     Box(
         modifier = modifier
             .size(42.dp)
             .shadow(4.dp, CircleShape)
             .clip(CircleShape)
-            .background(Color(0xE6222222))
+            .background(background)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = Icons.Rounded.KeyboardArrowDown,
             contentDescription = stringResource(R.string.terminal_scroll_to_bottom),
-            tint = Color.White,
+            tint = palette.foreground,
             modifier = Modifier.size(24.dp),
         )
     }
@@ -156,6 +163,7 @@ internal fun TerminalScrollToBottomButton(
 @Composable
 private fun TerminalOverflowMenu(
     terminalActive: Boolean,
+    palette: NyaTerminalPalette,
     onOpenFiles: () -> Unit,
     onClose: () -> Unit,
     onRemove: () -> Unit,
@@ -167,6 +175,7 @@ private fun TerminalOverflowMenu(
         TerminalIconButton(
             icon = Icons.Outlined.MoreVert,
             contentDescription = stringResource(R.string.terminal_more_actions),
+            tint = palette.foreground,
             onClick = { expanded = true },
         )
         if (expanded) {
@@ -209,11 +218,11 @@ private fun TerminalOverflowMenu(
     }
 }
 
-private fun terminalStatusColor(status: TerminalSessionStatus): Color = when (status) {
+private fun terminalStatusColor(status: TerminalSessionStatus, palette: NyaTerminalPalette): Color = when (status) {
     TerminalSessionStatus.RUNNING -> Color(0xFF64D681)
     TerminalSessionStatus.STARTING -> Color(0xFFFFC857)
     TerminalSessionStatus.FAILED -> Color(0xFFFF6B6B)
     TerminalSessionStatus.EXITED,
     TerminalSessionStatus.CLOSED,
-    -> Color.White.copy(alpha = 0.38f)
+    -> palette.foreground.copy(alpha = 0.38f)
 }

@@ -276,6 +276,11 @@
     <string name="back">Back</string>
     <string name="on">On</string>
     <string name="off">Off</string>
+    <string name="terminal_color_scheme">Color scheme</string>
+    <string name="terminal_color_scheme_summary">Follow the app theme or force a terminal light/dark palette</string>
+    <string name="terminal_color_follow_app">Follow app</string>
+    <string name="terminal_color_dark">Dark</string>
+    <string name="terminal_color_light">Light</string>
     <string name="terminal_font_size">Font size</string>
     <string name="terminal_font_size_summary">Terminal text size</string>
     <string name="terminal_extra_keys">Extra keys</string>

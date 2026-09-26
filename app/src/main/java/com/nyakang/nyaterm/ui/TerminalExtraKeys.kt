@@ -17,7 +17,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.core.terminal.TerminalKeySequences
@@ -26,6 +25,7 @@ import com.nyakang.nyaterm.core.terminal.TerminalSession
 @Composable
 internal fun TerminalExtraKeysBar(
     controller: TerminalSession,
+    palette: NyaTerminalPalette,
     ctrlActive: Boolean,
     altActive: Boolean,
     onCtrlClick: () -> Unit,
@@ -69,7 +69,8 @@ internal fun TerminalExtraKeysBar(
     // Match Termux's default extra-keys matrix:
     // [['ESC','/',{key:'-',popup:'|'},'HOME','UP','END','PGUP'],
     //  ['TAB','CTRL','ALT','LEFT','DOWN','RIGHT','PGDN']]
-    val separatorColor = Color.White.copy(alpha = 0.055f)
+    val separatorColor = palette.foreground.copy(alpha = 0.06f)
+        .compositeOver(palette.background)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -80,27 +81,29 @@ internal fun TerminalExtraKeysBar(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
         ) {
-            TerminalExtraKey("ESC", Modifier.weight(1f)) { sendRaw("\u001b") }
-            TerminalExtraKey("/", Modifier.weight(1f)) { sendLiteral("/") }
+            TerminalExtraKey("ESC", Modifier.weight(1f), palette = palette) { sendRaw("\u001b") }
+            TerminalExtraKey("/", Modifier.weight(1f), palette = palette) { sendLiteral("/") }
             TerminalExtraKey(
                 label = "―",
                 modifier = Modifier.weight(1f),
+                palette = palette,
                 onClick = { sendLiteral("-") },
                 onLongClick = { sendLiteral("|") },
             )
-            TerminalExtraKey("HOME", Modifier.weight(1f)) { sendHomeEnd("H") }
-            TerminalExtraKey("↑", Modifier.weight(1f)) { sendCursorKey("A") }
-            TerminalExtraKey("END", Modifier.weight(1f)) { sendHomeEnd("F") }
-            TerminalExtraKey("PGUP", Modifier.weight(1f)) { sendPage(5) }
+            TerminalExtraKey("HOME", Modifier.weight(1f), palette = palette) { sendHomeEnd("H") }
+            TerminalExtraKey("↑", Modifier.weight(1f), palette = palette) { sendCursorKey("A") }
+            TerminalExtraKey("END", Modifier.weight(1f), palette = palette) { sendHomeEnd("F") }
+            TerminalExtraKey("PGUP", Modifier.weight(1f), palette = palette) { sendPage(5) }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(1.dp),
         ) {
-            TerminalExtraKey("↹", Modifier.weight(1f)) { sendLiteral("\t") }
+            TerminalExtraKey("↹", Modifier.weight(1f), palette = palette) { sendLiteral("\t") }
             TerminalExtraKey(
                 label = "CTRL",
                 modifier = Modifier.weight(1f),
+                palette = palette,
                 selected = ctrlActive,
                 onClick = onCtrlClick,
                 onLongClick = onCtrlLongClick,
@@ -108,14 +111,15 @@ internal fun TerminalExtraKeysBar(
             TerminalExtraKey(
                 label = "ALT",
                 modifier = Modifier.weight(1f),
+                palette = palette,
                 selected = altActive,
                 onClick = onAltClick,
                 onLongClick = onAltLongClick,
             )
-            TerminalExtraKey("←", Modifier.weight(1f)) { sendCursorKey("D") }
-            TerminalExtraKey("↓", Modifier.weight(1f)) { sendCursorKey("B") }
-            TerminalExtraKey("→", Modifier.weight(1f)) { sendCursorKey("C") }
-            TerminalExtraKey("PGDN", Modifier.weight(1f)) { sendPage(6) }
+            TerminalExtraKey("←", Modifier.weight(1f), palette = palette) { sendCursorKey("D") }
+            TerminalExtraKey("↓", Modifier.weight(1f), palette = palette) { sendCursorKey("B") }
+            TerminalExtraKey("→", Modifier.weight(1f), palette = palette) { sendCursorKey("C") }
+            TerminalExtraKey("PGDN", Modifier.weight(1f), palette = palette) { sendPage(6) }
         }
     }
 }
@@ -124,6 +128,7 @@ internal fun TerminalExtraKeysBar(
 private fun TerminalExtraKey(
     label: String,
     modifier: Modifier = Modifier,
+    palette: NyaTerminalPalette,
     selected: Boolean = false,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
@@ -131,9 +136,10 @@ private fun TerminalExtraKey(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val background = when {
-        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f).compositeOver(Color.Black)
-        pressed -> Color.White.copy(alpha = 0.10f).compositeOver(Color.Black)
-        else -> Color.Black
+        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+            .compositeOver(palette.background)
+        pressed -> palette.foreground.copy(alpha = 0.10f).compositeOver(palette.background)
+        else -> palette.background
     }
     Box(
         modifier = modifier
@@ -152,7 +158,7 @@ private fun TerminalExtraKey(
             role = NyaTermTextRole.BODY_SMALL,
             color = when {
                 selected -> MaterialTheme.colorScheme.primary
-                else -> Color.White.copy(alpha = if (pressed) 1f else 0.92f)
+                else -> palette.foreground.copy(alpha = if (pressed) 1f else 0.92f)
             },
             maxLines = 1,
         )

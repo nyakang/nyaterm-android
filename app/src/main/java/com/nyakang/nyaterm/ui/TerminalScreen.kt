@@ -19,7 +19,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
@@ -37,6 +36,7 @@ internal fun TerminalScreen(
     onClose: (String) -> Unit,
     onRemove: (String) -> Unit,
 ) {
+    val terminalPalette = resolveTerminalPalette(terminalSettings.colorMode)
     val terminalActive = session.status == TerminalSessionStatus.STARTING ||
         session.status == TerminalSessionStatus.RUNNING
     var ctrlActive by rememberSaveable(session.id) { mutableStateOf(false) }
@@ -46,11 +46,11 @@ internal fun TerminalScreen(
     var scrolledAwayFromBottom by remember(session.id) { mutableStateOf(false) }
     var scrollToBottomRequest by rememberSaveable(session.id) { mutableStateOf(0) }
 
-    TerminalSystemBars()
+    TerminalSystemBars(terminalPalette)
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(terminalPalette.background)
             .padding(top = padding.calculateTopPadding())
             .navigationBarsPadding()
             .imePadding(),
@@ -58,6 +58,7 @@ internal fun TerminalScreen(
         TerminalToolbar(
             session = session,
             terminalActive = terminalActive,
+            palette = terminalPalette,
             onBack = onBack,
             onOpenFiles = onOpenFiles,
             onClose = { onClose(session.id) },
@@ -72,6 +73,7 @@ internal fun TerminalScreen(
             NyaTermTerminalView(
                 controller = controller,
                 textSize = terminalSettings.textSize,
+                palette = terminalPalette,
                 onTextSizeChange = onTerminalTextSizeChange,
                 onScrolledAwayFromBottomChanged = { scrolledAwayFromBottom = it },
                 scrollToBottomRequest = scrollToBottomRequest,
@@ -89,7 +91,7 @@ internal fun TerminalScreen(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .background(Color.Black.copy(alpha = 0.82f))
+                        .background(terminalPalette.background.copy(alpha = 0.88f))
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
@@ -97,7 +99,7 @@ internal fun TerminalScreen(
                         NyaTermText(
                             text = sessionStartupText(session.startupPhase),
                             role = NyaTermTextRole.BODY_SMALL,
-                            color = Color.White.copy(alpha = 0.72f),
+                            color = terminalPalette.foreground.copy(alpha = 0.72f),
                         )
                     }
                     session.errorMessage?.let { error ->
@@ -112,6 +114,7 @@ internal fun TerminalScreen(
 
             if (scrolledAwayFromBottom) {
                 TerminalScrollToBottomButton(
+                    palette = terminalPalette,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(12.dp),
@@ -123,6 +126,7 @@ internal fun TerminalScreen(
         if (terminalActive && terminalSettings.showExtraKeys) {
             TerminalExtraKeysBar(
                 controller = controller,
+                palette = terminalPalette,
                 ctrlActive = ctrlActive,
                 altActive = altActive,
                 onCtrlClick = {

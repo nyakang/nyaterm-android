@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 data class TerminalSettings(
     val textSize: Int = DEFAULT_TERMINAL_TEXT_SIZE,
     val showExtraKeys: Boolean = true,
+    val colorMode: TerminalColorMode = TerminalColorMode.FOLLOW_APP,
 )
 
 @Stable
@@ -24,6 +25,9 @@ class TerminalSettingsState internal constructor(
             textSize = preferences.getInt(KEY_TEXT_SIZE, DEFAULT_TERMINAL_TEXT_SIZE)
                 .coerceIn(MIN_TERMINAL_TEXT_SIZE, MAX_TERMINAL_TEXT_SIZE),
             showExtraKeys = preferences.getBoolean(KEY_SHOW_EXTRA_KEYS, true),
+            colorMode = TerminalColorMode.fromPersistedValue(
+                preferences.getString(KEY_COLOR_MODE, TerminalColorMode.FOLLOW_APP.persistedValue),
+            ),
         ),
     )
         private set
@@ -41,9 +45,16 @@ class TerminalSettingsState internal constructor(
         value = value.copy(showExtraKeys = show)
     }
 
+    fun setColorMode(mode: TerminalColorMode) {
+        if (mode == value.colorMode) return
+        preferences.edit().putString(KEY_COLOR_MODE, mode.persistedValue).apply()
+        value = value.copy(colorMode = mode)
+    }
+
     private companion object {
         const val KEY_TEXT_SIZE = "text_size"
         const val KEY_SHOW_EXTRA_KEYS = "show_extra_keys"
+        const val KEY_COLOR_MODE = "color_mode"
     }
 }
 

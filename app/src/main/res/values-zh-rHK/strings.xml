@@ -270,6 +270,11 @@
     <string name="back">返回</string>
     <string name="on">開啟</string>
     <string name="off">關閉</string>
+    <string name="terminal_color_scheme">終端配色</string>
+    <string name="terminal_color_scheme_summary">跟隨應用程式主題，或固定使用淺色/深色終端配色</string>
+    <string name="terminal_color_follow_app">跟隨應用程式</string>
+    <string name="terminal_color_dark">深色</string>
+    <string name="terminal_color_light">淺色</string>
     <string name="terminal_font_size">字型大小</string>
     <string name="terminal_font_size_summary">終端文字大小</string>
     <string name="terminal_extra_keys">擴充按鍵</string>

@@ -34,6 +34,11 @@ fun NyaTermSettingsScreen(
         stringResource(R.string.interface_style_material),
     )
     val terminalTextSizes = TERMINAL_TEXT_SIZE_STEPS
+    val terminalColorModeLabels = listOf(
+        stringResource(R.string.terminal_color_follow_app),
+        stringResource(R.string.terminal_color_dark),
+        stringResource(R.string.terminal_color_light),
+    )
     val themeSummary = when (settings.themeMode) {
         NyaTermThemeMode.SYSTEM -> stringResource(R.string.theme_system)
         NyaTermThemeMode.LIGHT -> stringResource(R.string.theme_light)
@@ -111,6 +116,18 @@ fun NyaTermSettingsScreen(
             )
 
             NyaTermCard(modifier = Modifier.fillMaxWidth()) {
+                NyaTermChoicePreference(
+                    title = stringResource(R.string.terminal_color_scheme),
+                    summary = stringResource(R.string.terminal_color_scheme_summary),
+                    items = terminalColorModeLabels,
+                    selectedIndex = TerminalColorMode.entries.indexOf(terminalSettings.colorMode)
+                        .coerceAtLeast(0),
+                    icon = Icons.Rounded.Palette,
+                    dismissLabel = stringResource(R.string.close),
+                    onSelectedIndexChange = { index ->
+                        TerminalColorMode.entries.getOrNull(index)?.let(terminalSettingsState::setColorMode)
+                    },
+                )
                 NyaTermChoicePreference(
                     title = stringResource(R.string.terminal_font_size),
                     summary = stringResource(R.string.terminal_font_size_summary),
