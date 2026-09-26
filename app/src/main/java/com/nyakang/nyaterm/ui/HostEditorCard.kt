@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.auth.OtpAccount
@@ -31,7 +33,7 @@ internal fun HostEditorCard(
     savedAccounts: List<SavedAccount>,
     sshKeys: List<SshKey>,
     otpAccounts: List<OtpAccount>,
-    onSaveHost: (HostProfile) -> Unit,
+    onSaveHost: (HostProfile, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val editorKey = initialHost?.id ?: "new"
@@ -43,7 +45,7 @@ internal fun HostEditorCard(
         } else {
             auth.passwordSource
         }
-    } ?: PasswordSource.PROMPT
+    } ?: PasswordSource.CONNECTION
     var hostName by rememberSaveable(editorKey) { mutableStateOf(initialHost?.name.orEmpty()) }
     var hostname by rememberSaveable(editorKey) { mutableStateOf(initialHost?.hostname.orEmpty()) }
     var username by rememberSaveable(editorKey) { mutableStateOf(initialHost?.username.orEmpty()) }
@@ -61,6 +63,7 @@ internal fun HostEditorCard(
     }
     var selectedKeyId by rememberSaveable(editorKey) { mutableStateOf(initialHost?.auth?.keyId) }
     var selectedOtpId by rememberSaveable(editorKey) { mutableStateOf(initialHost?.auth?.otpId) }
+    var connectionPassword by remember(editorKey) { mutableStateOf("") }
     var selectedIconKey by rememberSaveable(editorKey) { mutableStateOf(initialHost?.icon) }
     var iconAutoDetect by rememberSaveable(editorKey) {
         mutableStateOf(initialHost?.iconAutoDetect ?: true)
@@ -126,9 +129,7 @@ internal fun HostEditorCard(
     val authSourceItems = when (authMode) {
         SshAuthMode.PASSWORD -> buildList {
             add(stringResource(R.string.hosts_auth_prompt))
-            if (hasStoredConnectionPassword) {
-                add(stringResource(R.string.hosts_auth_connection_password))
-            }
+            add(stringResource(R.string.hosts_auth_connection_password))
             addAll(savedAccounts.map { it.name })
         }
         SshAuthMode.PUBLIC_KEY -> sshKeys.map { it.name }
@@ -137,13 +138,12 @@ internal fun HostEditorCard(
     val authSourceSelectedIndex = when (authMode) {
         SshAuthMode.PASSWORD -> when (selectedPasswordSource) {
             PasswordSource.PROMPT -> 0
-            PasswordSource.CONNECTION -> if (hasStoredConnectionPassword) 1 else 0
+            PasswordSource.CONNECTION -> 1
             PasswordSource.ACCOUNT -> {
-                val accountOffset = if (hasStoredConnectionPassword) 2 else 1
                 selectedAccountId
                     ?.let { id -> savedAccounts.indexOfFirst { it.id == id } }
                     ?.takeIf { it >= 0 }
-                    ?.plus(accountOffset)
+                    ?.plus(2)
                     ?: 0
             }
         }
@@ -173,15 +173,14 @@ internal fun HostEditorCard(
                             selectedAccountId = null
                         }
 
-                        hasStoredConnectionPassword && index == 1 -> {
+                        index == 1 -> {
                             selectedPasswordSourceName = PasswordSource.CONNECTION.name
                             selectedAccountId = null
                         }
 
                         else -> {
-                            val accountOffset = if (hasStoredConnectionPassword) 2 else 1
                             selectedPasswordSourceName = PasswordSource.ACCOUNT.name
-                            selectedAccountId = savedAccounts[index - accountOffset].id
+                            selectedAccountId = savedAccounts[index - 2].id
                         }
                     }
                 }
@@ -316,6 +315,23 @@ internal fun HostEditorCard(
 
                 else -> Unit
             }
+            if (authMode == SshAuthMode.PASSWORD &&
+                selectedPasswordSource == PasswordSource.CONNECTION
+            ) {
+                NyaTermTextField(
+                    value = connectionPassword,
+                    onValueChange = { connectionPassword = it },
+                    label = stringResource(
+                        if (hasStoredConnectionPassword) {
+                            R.string.security_password_keep_hint
+                        } else {
+                            R.string.hosts_connect_password
+                        }
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+            }
             NyaTermListItem(
                 title = stringResource(R.string.hosts_auth_otp),
                 trailingText = otpAccounts
@@ -336,7 +352,13 @@ internal fun HostEditorCard(
                     enabled = hostName.isNotBlank() &&
                         hostname.isNotBlank() &&
                         (portText.toIntOrNull() in 1..65535) &&
-                        (authMode != SshAuthMode.PUBLIC_KEY || selectedKeyId != null),
+                        (authMode != SshAuthMode.PUBLIC_KEY || selectedKeyId != null) &&
+                        (
+                            authMode != SshAuthMode.PASSWORD ||
+                                selectedPasswordSource != PasswordSource.CONNECTION ||
+                                hasStoredConnectionPassword ||
+                                connectionPassword.isNotEmpty()
+                            ),
                     onClick = {
                         val existingAuth = initialHost?.auth
                         onSaveHost(
@@ -393,7 +415,13 @@ internal fun HostEditorCard(
                                         )
                                 },
                             ),
+                            connectionPassword
+                                .takeIf {
+                                    selectedPasswordSource == PasswordSource.CONNECTION &&
+                                        it.isNotEmpty()
+                                },
                         )
+                        connectionPassword = ""
                         onDismiss()
                     },
                 )

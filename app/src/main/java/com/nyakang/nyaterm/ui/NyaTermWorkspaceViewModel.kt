@@ -89,6 +89,59 @@ class NyaTermWorkspaceViewModel(
         }
     }
 
+    fun saveHostFromEditor(host: HostProfile, connectionPassword: String?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val previousHost = _state.value.hosts.firstOrNull { it.id == host.id }
+            val previousSecretId = previousHost?.auth?.connectionPasswordSecretId
+            val usesConnectionPassword = host.auth.mode == SshAuthMode.PASSWORD &&
+                host.auth.passwordSource == PasswordSource.CONNECTION
+            var passwordBytes: ByteArray? = null
+
+            try {
+                val connectionPasswordSecretId = if (usesConnectionPassword) {
+                    if (!connectionPassword.isNullOrEmpty()) {
+                        val bytes = connectionPassword.toByteArray(Charsets.UTF_8)
+                        passwordBytes = bytes
+                        secretStore.put(
+                            SecretType.CONNECTION_PASSWORD,
+                            bytes,
+                        )
+                    } else {
+                        previousSecretId ?: host.auth.connectionPasswordSecretId
+                    }
+                } else {
+                    null
+                }
+
+                if (usesConnectionPassword && connectionPasswordSecretId == null) {
+                    return@launch
+                }
+
+                val securedHost = host.copy(
+                    auth = host.auth.copy(
+                        connectionPasswordSecretId = connectionPasswordSecretId,
+                    )
+                )
+                val updatedHosts = _state.value.hosts.filterNot { it.id == securedHost.id } +
+                    securedHost
+
+                _state.update { it.copy(hosts = updatedHosts, hostsReady = true) }
+                hostRepository.save(updatedHosts)
+
+                if (previousSecretId != null &&
+                    previousSecretId != connectionPasswordSecretId &&
+                    updatedHosts.none {
+                        it.auth.connectionPasswordSecretId == previousSecretId
+                    }
+                ) {
+                    secretStore.delete(previousSecretId)
+                }
+            } finally {
+                passwordBytes?.fill(0)
+            }
+        }
+    }
+
     fun applyAutoDetectedHostIcon(hostId: String, iconKey: String) {
         val currentHost = _state.value.hosts.firstOrNull { it.id == hostId } ?: return
         if (!currentHost.iconAutoDetect || currentHost.icon == iconKey) return

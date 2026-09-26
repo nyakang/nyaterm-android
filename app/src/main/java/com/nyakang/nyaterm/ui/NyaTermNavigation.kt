@@ -187,6 +187,7 @@ internal fun NyaTermScaffold(
                 hostsReady = workspaceState.hostsReady,
                 onOpenHost = { host, identity -> createSession(host, identity) },
                 onSaveHost = workspaceViewModel::saveHost,
+                onSaveHostFromEditor = workspaceViewModel::saveHostFromEditor,
                 onReplaceHosts = workspaceViewModel::replaceHosts,
                 onImportBackup = workspaceViewModel::importBackup,
                 onReplaceCategories = workspaceViewModel::replaceCategories,

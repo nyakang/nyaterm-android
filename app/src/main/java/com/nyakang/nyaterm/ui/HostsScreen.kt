@@ -69,6 +69,7 @@ internal fun HostsScreen(
     hostsReady: Boolean,
     onOpenHost: suspend (HostProfile, ResolvedSshIdentity) -> Unit,
     onSaveHost: (HostProfile) -> Unit,
+    onSaveHostFromEditor: (HostProfile, String?) -> Unit,
     onReplaceHosts: (List<HostProfile>) -> Unit,
     onImportBackup: suspend (Uri, String) -> NyaBackupImportResult,
     onReplaceCategories: (List<String>) -> Unit,
@@ -322,7 +323,7 @@ internal fun HostsScreen(
                             savedAccounts = savedAccounts,
                             sshKeys = sshKeys,
                             otpAccounts = otpAccounts,
-                            onSaveHost = onSaveHost,
+                            onSaveHost = onSaveHostFromEditor,
                             onDismiss = { showAddHost = false },
                         )
                     }
@@ -350,7 +351,7 @@ internal fun HostsScreen(
                                 savedAccounts = savedAccounts,
                                 sshKeys = sshKeys,
                                 otpAccounts = otpAccounts,
-                                onSaveHost = onSaveHost,
+                                onSaveHost = onSaveHostFromEditor,
                                 onDismiss = { editingHostId = null },
                             )
                         } else {
