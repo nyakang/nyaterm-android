@@ -40,7 +40,7 @@ data class FileTransferTask(
     val errorMessage: String? = null,
 )
 
-internal class FileTransferManager : AutoCloseable {
+class FileTransferManager : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = ConcurrentHashMap<String, Job>()
     private val _tasks = MutableStateFlow<List<FileTransferTask>>(emptyList())

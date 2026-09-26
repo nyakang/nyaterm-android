@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nyakang.nyaterm.NyaTermApplication
 import com.nyakang.nyaterm.core.auth.KnownHostRecord
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
 import com.nyakang.nyaterm.core.auth.clearSensitiveData
@@ -16,6 +17,7 @@ import com.nyakang.nyaterm.core.files.RemoteFileSystem
 import com.nyakang.nyaterm.core.files.RemotePath
 import com.nyakang.nyaterm.core.files.SftpRemoteFileSystem
 import com.nyakang.nyaterm.core.host.HostProfile
+import com.nyakang.nyaterm.service.FileTransferService
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CancellationException
@@ -57,7 +59,7 @@ class FilesViewModel(
     private val appContext = application.applicationContext
     private val _state = MutableStateFlow(FilesUiState())
     val state: StateFlow<FilesUiState> = _state.asStateFlow()
-    private val transferManager = FileTransferManager()
+    private val transferManager = (application as NyaTermApplication).fileTransferManager
     val transfers: StateFlow<List<FileTransferTask>> = transferManager.tasks
 
     private var fileSystem: RemoteFileSystem? = null
@@ -254,6 +256,7 @@ class FilesViewModel(
                 }
                 scheduleDirectoryRefreshAfterTransfer(fs, targetDirectory)
             }
+            FileTransferService.ensureRunning(appContext)
         }
     }
 
@@ -277,6 +280,7 @@ class FilesViewModel(
                 )
             }
         }
+        FileTransferService.ensureRunning(appContext)
     }
 
     fun cancelTransfer(id: String) {
@@ -299,7 +303,6 @@ class FilesViewModel(
     override fun onCleared() {
         pendingHostKeyResponse.getAndSet(null)?.complete(false)
         transferRefreshJob.getAndSet(null)?.cancel()
-        transferManager.close()
         closeFileSystem()
         super.onCleared()
     }

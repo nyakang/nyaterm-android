@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_transfer_notification_channel">文件传输</string>
+    <string name="files_transfer_notification_channel_summary">显示正在进行的 SFTP 上传和下载进度。</string>
+    <string name="files_transfer_notification_title">文件传输</string>
+    <string name="files_transfer_notification_multiple">%1$d 个传输任务正在进行</string>
+</resources>

@@ -4,9 +4,11 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
+import com.nyakang.nyaterm.core.files.FileTransferManager
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
 class NyaTermApplication : Application() {
+    internal val fileTransferManager by lazy { FileTransferManager() }
 
     override fun onCreate() {
         super.onCreate()

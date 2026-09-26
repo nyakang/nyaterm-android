@@ -14,9 +14,11 @@ import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -114,10 +116,14 @@ internal fun FilesTransferDialog(
                         } else {
                             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                         }
-                        NyaTermTextButton(
-                            text = stringResource(R.string.files_cancel_transfer),
-                            onClick = { onCancel(task.id) },
-                        )
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            IconButton(onClick = { onCancel(task.id) }, modifier = Modifier.align(Alignment.CenterEnd)) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = stringResource(R.string.files_cancel_transfer),
+                                )
+                            }
+                        }
                     }
                     task.errorMessage?.takeIf(String::isNotBlank)?.let { message ->
                         NyaTermText(

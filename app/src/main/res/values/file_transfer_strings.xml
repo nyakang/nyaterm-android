@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_transfer_notification_channel">File transfers</string>
+    <string name="files_transfer_notification_channel_summary">Shows active SFTP upload and download progress.</string>
+    <string name="files_transfer_notification_title">File transfer</string>
+    <string name="files_transfer_notification_multiple">%1$d active transfers</string>
+</resources>
