@@ -15,9 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -111,6 +115,8 @@ internal fun HostsImportDialog(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     fun errorResource(error: Throwable): Int {
         val reason = (error as? NyaBackupImportException)?.reason
@@ -184,10 +190,19 @@ internal fun HostsImportDialog(
                 importErrorRes = null
             },
             label = stringResource(R.string.hosts_import_master_password),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester),
             enabled = !importInProgress,
             visualTransformation = PasswordVisualTransformation(),
         )
+        LaunchedEffect(uri) {
+            if (uri != null) {
+                focusRequester.requestFocus()
+                withFrameNanos { }
+                keyboardController?.show()
+            }
+        }
         importErrorRes?.let { errorRes ->
             NyaTermText(
                 text = stringResource(errorRes),
