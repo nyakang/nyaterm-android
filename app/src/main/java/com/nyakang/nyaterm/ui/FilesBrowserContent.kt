@@ -56,7 +56,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -436,7 +438,7 @@ internal fun FilesDirectoryContent(
                         imageVector = remoteFileIcon(entry),
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
-                        tone = remoteFileIconTone(entry),
+                        tint = remoteFileIconTint(entry),
                     )
                 },
                 onClick = { onEntryClick(entry) },
@@ -547,11 +549,74 @@ private fun remoteFileIcon(entry: RemoteFileEntry): ImageVector {
     }
 }
 
-private fun remoteFileIconTone(entry: RemoteFileEntry): NyaTermTextTone = when {
-    entry.isSymbolicLink -> NyaTermTextTone.ACCENT
-    entry.isDirectory -> NyaTermTextTone.ACCENT
-    entry.name.startsWith('.') -> NyaTermTextTone.SECONDARY
-    else -> NyaTermTextTone.PRIMARY
+@Composable
+private fun remoteFileIconTint(entry: RemoteFileEntry): Color {
+    val primary = nyaTermTextColor(NyaTermTextTone.PRIMARY)
+    val secondary = nyaTermTextColor(NyaTermTextTone.SECONDARY)
+    val darkTheme = primary.luminance() > 0.5f
+
+    fun semantic(light: Long, dark: Long): Color =
+        Color(if (darkTheme) dark else light)
+
+    if (entry.isSymbolicLink) {
+        return semantic(
+            light = 0xFF0087A8,
+            dark = 0xFF67E8F9,
+        )
+    }
+    if (entry.isDirectory) return nyaTermTextColor(NyaTermTextTone.ACCENT)
+
+    val baseName = entry.name.lowercase()
+    val extension = baseName
+        .takeIf { it.lastIndexOf('.') > 0 }
+        ?.substringAfterLast('.')
+        .orEmpty()
+
+    if (baseName in shellFileNames) {
+        return semantic(0xFF15803D, 0xFF4ADE80)
+    }
+
+    return when (extension) {
+        "js", "jsx", "ts", "tsx", "html", "htm", "css", "scss", "less",
+        "py", "pyc", "php", "rs", "go", "c", "h", "cpp", "hpp", "cc",
+        "java", "kt", "kts", "swift", "dart",
+        -> semantic(0xFF2563EB, 0xFF60A5FA)
+
+        "sh", "bash", "zsh", "fish", "bat", "cmd", "ps1" ->
+            semantic(0xFF15803D, 0xFF4ADE80)
+
+        "json", "jsonc", "yaml", "yml", "toml", "xml" ->
+            semantic(0xFF7C3AED, 0xFFA78BFA)
+
+        "ini", "env", "conf", "config", "properties" -> secondary
+        "sql", "db", "sqlite", "sqlite3" ->
+            semantic(0xFF64748B, 0xFF94A3B8)
+
+        "md", "mdx", "txt", "rtf", "log" -> primary
+        "doc", "docx", "odt" ->
+            semantic(0xFF2563EB, 0xFF60A5FA)
+        "pdf" ->
+            semantic(0xFFDC2626, 0xFFF87171)
+        "xls", "xlsx", "ods", "csv", "tsv" ->
+            semantic(0xFF15803D, 0xFF4ADE80)
+        "ppt", "pptx", "odp" ->
+            semantic(0xFFC2410C, 0xFFFB923C)
+
+        "png", "jpg", "jpeg", "gif", "webp", "svg", "ico", "bmp", "heic", "heif" ->
+            semantic(0xFFDB2777, 0xFFF472B6)
+
+        "mp4", "mkv", "avi", "mov", "webm", "m4v" ->
+            semantic(0xFF7C3AED, 0xFFA78BFA)
+        "mp3", "wav", "ogg", "flac", "m4a", "aac" ->
+            semantic(0xFFB45309, 0xFFFBBF24)
+        "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst" ->
+            semantic(0xFFB45309, 0xFFFBBF24)
+        "exe", "apk", "aab", "dmg", "iso", "appimage" ->
+            semantic(0xFF0F766E, 0xFF2DD4BF)
+
+        "lock" -> secondary
+        else -> if (baseName.startsWith('.')) secondary else primary
+    }
 }
 
 private val shellFileNames = setOf(

@@ -590,21 +590,22 @@ fun NyaTermIcon(
     contentDescription: String?,
     modifier: Modifier = Modifier,
     tone: NyaTermTextTone = NyaTermTextTone.PRIMARY,
+    tint: Color? = null,
 ) {
-    val tint = nyaTermTextColor(tone)
+    val resolvedTint = tint ?: nyaTermTextColor(tone)
     if (LocalUiStyle.current == UiStyle.MIUIX) {
         MiuixIcon(
             imageVector = imageVector,
             contentDescription = contentDescription,
             modifier = modifier,
-            tint = tint,
+            tint = resolvedTint,
         )
     } else {
         MaterialIcon(
             imageVector = imageVector,
             contentDescription = contentDescription,
             modifier = modifier,
-            tint = tint,
+            tint = resolvedTint,
         )
     }
 }
