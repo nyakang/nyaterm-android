@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,11 @@ internal fun HostEditorCard(
     }
     var selectedKeyId by rememberSaveable(editorKey) { mutableStateOf(initialHost?.auth?.keyId) }
     var selectedOtpId by rememberSaveable(editorKey) { mutableStateOf(initialHost?.auth?.otpId) }
+    var selectedIconKey by rememberSaveable(editorKey) { mutableStateOf(initialHost?.icon) }
+    var iconAutoDetect by rememberSaveable(editorKey) {
+        mutableStateOf(initialHost?.iconAutoDetect ?: true)
+    }
+    var showIconDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
     var showAuthModeDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
     var showAuthSourceDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
     var showOtpDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
@@ -211,6 +217,20 @@ internal fun HostEditorCard(
         dismissLabel = stringResource(R.string.close),
     )
 
+    HostIconPickerDialog(
+        show = showIconDialog,
+        selectedIconKey = selectedIconKey,
+        title = stringResource(R.string.hosts_icon_picker),
+        closeLabel = stringResource(R.string.close),
+        defaultLabel = stringResource(R.string.hosts_icon_default),
+        onSelected = { iconKey ->
+            selectedIconKey = iconKey
+            iconAutoDetect = iconKey == null
+            showIconDialog = false
+        },
+        onDismiss = { showIconDialog = false },
+    )
+
     NyaTermCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -249,6 +269,18 @@ internal fun HostEditorCard(
                 onValueChange = { portText = it.filter(Char::isDigit) },
                 label = stringResource(R.string.hosts_port),
                 modifier = Modifier.fillMaxWidth(),
+            )
+            NyaTermListItem(
+                title = stringResource(R.string.hosts_icon),
+                trailingText = when {
+                    selectedIconKey != null -> HostIconRegistry.label(selectedIconKey)
+                    iconAutoDetect -> stringResource(R.string.hosts_icon_default)
+                    else -> HostIconRegistry.label("server")
+                },
+                leadingContent = {
+                    HostIcon(selectedIconKey, modifier = Modifier.size(24.dp))
+                },
+                onClick = { showIconDialog = true },
             )
             NyaTermListItem(
                 title = stringResource(R.string.hosts_auth_method),
@@ -315,6 +347,8 @@ internal fun HostEditorCard(
                                 port = portText.toInt(),
                                 username = username.trim(),
                                 category = initialHost?.category ?: selectedCategory,
+                                icon = selectedIconKey,
+                                iconAutoDetect = iconAutoDetect,
                                 auth = when (authMode) {
                                     SshAuthMode.PASSWORD -> SshAuthConfig(
                                         mode = SshAuthMode.PASSWORD,

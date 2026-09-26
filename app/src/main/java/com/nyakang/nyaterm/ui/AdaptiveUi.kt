@@ -729,6 +729,7 @@ fun NyaTermDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     confirmEnabled: Boolean = true,
+    showDismissButton: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalUiStyle.current == UiStyle.MIUIX) {
@@ -746,11 +747,13 @@ fun NyaTermDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    NyaTermSecondaryButton(
-                        text = dismissLabel,
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                    )
+                    if (showDismissButton) {
+                        NyaTermSecondaryButton(
+                            text = dismissLabel,
+                            onClick = onDismiss,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     NyaTermPrimaryButton(
                         text = confirmLabel,
                         onClick = onConfirm,
@@ -781,11 +784,13 @@ fun NyaTermDialog(
                     MaterialText(confirmLabel)
                 }
             },
-            dismissButton = {
-                MaterialTextButton(onClick = onDismiss) {
-                    MaterialText(dismissLabel)
+            dismissButton = if (showDismissButton) {
+                {
+                    MaterialTextButton(onClick = onDismiss) {
+                        MaterialText(dismissLabel)
+                    }
                 }
-            },
+            } else null,
         )
     }
 }
@@ -800,6 +805,7 @@ fun NyaTermListItem(
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    leadingContent: (@Composable () -> Unit)? = null,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val interactionModifier = when {
@@ -822,13 +828,17 @@ fun NyaTermListItem(
             enabled = enabled,
             onClick = componentOnClick,
             startAction = {
-                icon?.let {
+                if (leadingContent != null) {
+                    leadingContent()
+                } else {
+                    icon?.let {
                     MiuixIcon(
                         imageVector = it,
                         contentDescription = null,
                         modifier = Modifier.padding(end = 6.dp),
                         tint = MiuixTheme.colorScheme.onBackground,
                     )
+                }
                 }
             },
             endActions = {
@@ -849,15 +859,17 @@ fun NyaTermListItem(
             modifier = modifier.then(interactionModifier),
             headlineContent = { MaterialText(title) },
             supportingContent = summary?.let { value -> { MaterialText(value) } },
-            leadingContent = if (icon != null) {
-                {
+            leadingContent = when {
+                leadingContent != null -> leadingContent
+                icon != null -> {
+                    {
                     MaterialIcon(
                         imageVector = icon,
                         contentDescription = null,
                     )
+                    }
                 }
-            } else {
-                null
+                else -> null
             },
             trailingContent = trailingContent ?: trailingText?.let { value -> { MaterialText(value) } },
         )

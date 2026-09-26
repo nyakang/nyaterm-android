@@ -33,6 +33,9 @@
     <string name="hosts_name">名称</string>
     <string name="hosts_hostname">主机名</string>
     <string name="hosts_username">用户名</string>
+    <string name="hosts_icon">图标</string>
+    <string name="hosts_icon_picker">选择主机图标</string>
+    <string name="hosts_icon_default">自动识别</string>
     <string name="hosts_port">端口</string>
     <string name="hosts_auth_method">认证方式</string>
     <string name="hosts_auth_password">密码</string>

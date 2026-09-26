@@ -431,6 +431,12 @@ class NyaBackupImporter(
             }
 
             val sourceId = connection.optString("id").trim()
+            val icon = connection
+                .optString("icon")
+                .trim()
+                .takeIf(String::isNotEmpty)
+                ?.takeIf { !it.startsWith("data:image/", ignoreCase = true) }
+                ?.takeIf { it.length <= MAX_PORTABLE_ICON_KEY_LENGTH }
             val hostId = sourceId.ifEmpty { UUID.randomUUID().toString() }
             val auth = connection.optJSONObject("auth")
             val rawAccountId = auth
@@ -481,6 +487,8 @@ class NyaBackupImporter(
                     .trim()
                     .takeIf(String::isNotEmpty)
                     ?.let { resolveGroupPath(it, groupsById) },
+                icon = icon,
+                iconAutoDetect = connection.optBoolean("icon_auto_detect", icon == null),
                 auth = SshAuthConfig(
                     mode = authMode,
                     accountId = accountId,
@@ -661,6 +669,7 @@ class NyaBackupImporter(
         const val MIN_ENCRYPTED_BYTES = GCM_NONCE_BYTES + 16
         const val MIN_BASE64_TOKEN_LENGTH = 40
         const val MAX_BASE64_TOKEN_LENGTH = 4096
+        const val MAX_PORTABLE_ICON_KEY_LENGTH = 128
         const val DEFAULT_SSH_PORT = 22
         const val DEFAULT_SSH_USER = "root"
         const val CATEGORY_PATH_SEPARATOR = " / "

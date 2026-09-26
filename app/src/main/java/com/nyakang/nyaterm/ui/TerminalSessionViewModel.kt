@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
 import com.nyakang.nyaterm.core.terminal.HostKeyVerificationRequest
+import com.nyakang.nyaterm.core.terminal.RemoteSystemInfo
 import com.nyakang.nyaterm.core.terminal.TerminalLaunchSpec
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
@@ -90,6 +91,9 @@ class TerminalSessionViewModel(
             service.respondHostKeyVerification(requestId, accepted)
         }
     }
+
+    suspend fun probeRemoteSystem(id: String): RemoteSystemInfo? =
+        awaitService().probeRemoteSystem(id)
 
     internal fun controller(id: String): TerminalSession? =
         serviceState.value?.controller(id)

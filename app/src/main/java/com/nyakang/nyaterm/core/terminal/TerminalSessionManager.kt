@@ -92,6 +92,9 @@ internal class TerminalSessionManager(
 
     fun controller(id: String): TerminalSession? = controllers[id]
 
+    suspend fun probeRemoteSystem(id: String): RemoteSystemInfo? =
+        controllers[id]?.probeRemoteSystem()
+
     fun activeSessions(): List<TerminalSessionSnapshot> =
         _sessions.value.filter {
             it.status == TerminalSessionStatus.STARTING ||

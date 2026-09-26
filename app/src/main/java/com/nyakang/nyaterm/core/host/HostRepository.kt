@@ -23,6 +23,7 @@ class HostRepository(context: Context) {
             buildList {
                 for (index in 0 until array.length()) {
                     val item = array.getJSONObject(index)
+                    val icon = item.optString("icon").trim().takeIf(String::isNotEmpty)
                     add(
                         HostProfile(
                             id = item.getString("id"),
@@ -34,6 +35,8 @@ class HostRepository(context: Context) {
                             category = item.optString("category")
                                 .trim()
                                 .takeIf(String::isNotEmpty),
+                            icon = icon,
+                            iconAutoDetect = item.optBoolean("icon_auto_detect", icon == null),
                             auth = item.optJSONObject("auth")?.toAuthConfig() ?: SshAuthConfig(),
                         )
                     )
@@ -57,6 +60,10 @@ class HostRepository(context: Context) {
                         host.category?.takeIf(String::isNotBlank)?.let {
                             item.put("category", it)
                         }
+                        host.icon?.takeIf(String::isNotBlank)?.let {
+                            item.put("icon", it)
+                        }
+                        item.put("icon_auto_detect", host.iconAutoDetect)
                         item.put("auth", host.auth.toJson())
                     }
             )

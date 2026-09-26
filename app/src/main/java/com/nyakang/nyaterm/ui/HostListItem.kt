@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,7 +45,12 @@ internal fun HostListItem(
                 if (host.username.isNotBlank()) append(host.username).append('@')
                 append(host.hostname).append(':').append(host.port)
             },
-            icon = Icons.Outlined.Computer,
+            leadingContent = {
+                HostIcon(
+                    iconKey = host.icon,
+                    modifier = Modifier.size(24.dp),
+                )
+            },
             onClick = onConnect,
             onLongClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)

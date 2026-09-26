@@ -15,6 +15,8 @@ data class HostProfile(
     val username: String = "",
     val protocol: HostProtocol = HostProtocol.SSH,
     val category: String? = null,
+    val icon: String? = null,
+    val iconAutoDetect: Boolean = icon.isNullOrBlank(),
     val auth: SshAuthConfig = SshAuthConfig(),
 ) {
     init {

@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -39,9 +40,13 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
+import com.nyakang.nyaterm.core.host.HostIconKeyResolver
+import com.nyakang.nyaterm.core.host.HostProfile
 import com.nyakang.nyaterm.core.terminal.HostKeyVerificationRequest
-import com.nyakang.nyaterm.core.terminal.TerminalLaunchSpec
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
+import com.nyakang.nyaterm.core.terminal.TerminalSessionStatus
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
@@ -88,6 +93,7 @@ internal fun NyaTermScaffold(
     )
     val mainPagerState = rememberMainPagerState(pagerState)
     val navBackStack = rememberNavBackStack<NyaTermRoute>(NyaTermRoute.Main)
+    val coroutineScope = rememberCoroutineScope()
     val detailPadding = WindowInsets.systemBars.asPaddingValues()
 
     fun push(route: NyaTermRoute) {
@@ -113,10 +119,33 @@ internal fun NyaTermScaffold(
         selectedSectionName = section.name
     }
 
-    suspend fun createSession(spec: TerminalLaunchSpec, identity: ResolvedSshIdentity) {
-        val sessionId = sessionViewModel.createSession(spec, identity)
+    suspend fun createSession(host: HostProfile, identity: ResolvedSshIdentity) {
+        val sessionId = sessionViewModel.createSession(host.launchSpec(), identity)
         mainPagerState.animateToPage(MainSection.SESSIONS.ordinal)
         push(NyaTermRoute.Terminal(sessionId))
+
+        if (host.iconAutoDetect) {
+            coroutineScope.launch {
+                val settledSessions = sessionViewModel.sessions.first { current ->
+                    val session = current.firstOrNull { it.id == sessionId }
+                    session == null || session.status != TerminalSessionStatus.STARTING
+                }
+                val session = settledSessions.firstOrNull { it.id == sessionId }
+                    ?: return@launch
+                if (session.status != TerminalSessionStatus.RUNNING) return@launch
+
+                val remoteSystem = sessionViewModel.probeRemoteSystem(sessionId)
+                    ?: return@launch
+                val detectedIcon = HostIconKeyResolver.inferFromRemoteSystem(
+                    os = remoteSystem.os,
+                    arch = remoteSystem.arch,
+                ) ?: return@launch
+                workspaceViewModel.applyAutoDetectedHostIcon(
+                    hostId = host.id,
+                    iconKey = detectedIcon,
+                )
+            }
+        }
     }
 
     @Composable
@@ -130,7 +159,7 @@ internal fun NyaTermScaffold(
                 sshKeys = workspaceState.sshKeys,
                 otpAccounts = workspaceState.otpAccounts,
                 hostsReady = workspaceState.hostsReady,
-                onOpenHost = { host, identity -> createSession(host.launchSpec(), identity) },
+                onOpenHost = { host, identity -> createSession(host, identity) },
                 onSaveHost = workspaceViewModel::saveHost,
                 onReplaceHosts = workspaceViewModel::replaceHosts,
                 onImportBackup = workspaceViewModel::importBackup,

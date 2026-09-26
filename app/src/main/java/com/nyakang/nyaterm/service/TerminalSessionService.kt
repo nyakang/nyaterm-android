@@ -18,6 +18,7 @@ import com.nyakang.nyaterm.MainActivity
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
 import com.nyakang.nyaterm.core.terminal.HostKeyVerificationRequest
+import com.nyakang.nyaterm.core.terminal.RemoteSystemInfo
 import com.nyakang.nyaterm.core.terminal.TerminalLaunchSpec
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 import com.nyakang.nyaterm.core.terminal.TerminalSessionManager
@@ -85,6 +86,9 @@ class TerminalSessionService : Service() {
     fun respondHostKeyVerification(requestId: String, accepted: Boolean) {
         manager.respondHostKeyVerification(requestId, accepted)
     }
+
+    suspend fun probeRemoteSystem(id: String): RemoteSystemInfo? =
+        manager.probeRemoteSystem(id)
 
     internal fun controller(id: String): TerminalSession? = manager.controller(id)
 

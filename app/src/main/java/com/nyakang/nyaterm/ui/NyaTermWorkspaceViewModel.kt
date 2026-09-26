@@ -89,6 +89,26 @@ class NyaTermWorkspaceViewModel(
         }
     }
 
+    fun applyAutoDetectedHostIcon(hostId: String, iconKey: String) {
+        val currentHost = _state.value.hosts.firstOrNull { it.id == hostId } ?: return
+        if (!currentHost.iconAutoDetect || currentHost.icon == iconKey) return
+
+        _state.update { state ->
+            state.copy(
+                hosts = state.hosts.map { host ->
+                    if (host.id == hostId && host.iconAutoDetect) {
+                        host.copy(icon = iconKey)
+                    } else {
+                        host
+                    }
+                },
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            hostRepository.save(_state.value.hosts)
+        }
+    }
+
     fun replaceHosts(hosts: List<HostProfile>) {
         _state.update { it.copy(hosts = hosts, hostsReady = true) }
         viewModelScope.launch(Dispatchers.IO) {
