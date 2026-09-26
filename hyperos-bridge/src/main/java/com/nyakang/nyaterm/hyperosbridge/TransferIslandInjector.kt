@@ -1,8 +1,14 @@
 package com.nyakang.nyaterm.hyperosbridge
 
+import android.app.Notification
 import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
+import android.os.Build
+import android.os.Bundle
 import android.service.notification.StatusBarNotification
 import android.text.format.Formatter
+import io.github.d4viddf.hyperisland_kit.HyperAction
 import io.github.d4viddf.hyperisland_kit.HyperIslandNotification
 import io.github.d4viddf.hyperisland_kit.HyperPicture
 import io.github.d4viddf.hyperisland_kit.models.ImageTextInfoLeft
@@ -20,6 +26,8 @@ internal object TransferIslandInjector {
     private const val EXTRA_FOCUS_PARAM = "miui.focus.param"
     private const val TEMPLATE_ID = "nyaterm_file_transfer"
     private const val ICON_KEY = "nyaterm_transfer_icon"
+    private const val CANCEL_ACTION_KEY = "nyaterm_cancel_transfer"
+    private const val ACTION_INTENT_TYPE_SERVICE = 3
     private const val MAX_TRACKED_PRESENTATIONS = 32
     private const val PROGRESS_COLOR = "#2196F3"
     private const val PROGRESS_COLOR_END = "#64B5F6"
@@ -37,7 +45,7 @@ internal object TransferIslandInjector {
         if (extras.containsKey(EXTRA_FOCUS_PARAM)) return
 
         val context = systemUiContext() ?: return
-        val icon = notification.smallIcon ?: return
+        val icon = resolveIslandIcon(context, notification) ?: return
         val progress = snapshot.progressPercent()?.coerceIn(0, 100)
         val content = buildFocusContent(context, snapshot, progress)
         val builder = HyperIslandNotification.Builder(
@@ -47,15 +55,10 @@ internal object TransferIslandInjector {
         )
 
         builder.addPicture(HyperPicture(ICON_KEY, icon))
-        builder.setChatInfo(
+        builder.setIconTextInfo(
+            picKey = ICON_KEY,
             title = snapshot.title().ifBlank { "NyaTerm" },
             content = content,
-            pictureKey = ICON_KEY,
-            appPkg = TransferNotificationContract.SOURCE_PACKAGE,
-            titleColor = "#000000",
-            titleColorDark = "#FFFFFF",
-            contentColor = "#666666",
-            contentColorDark = "#B3B3B3",
         )
         val shouldFloat = shouldFloatPresentation(snapshot.presentationId())
         builder.setIslandFirstFloat(shouldFloat)
@@ -74,6 +77,17 @@ internal object TransferIslandInjector {
             )
         } else {
             builder.setSmallIsland(ICON_KEY)
+        }
+
+        snapshot.primaryAction()?.let { action ->
+            builder.addAction(
+                HyperAction(
+                    key = CANCEL_ACTION_KEY,
+                    title = action.title?.toString().orEmpty(),
+                    pendingIntent = action.actionIntent,
+                    actionIntentType = ACTION_INTENT_TYPE_SERVICE,
+                ),
+            )
         }
 
         val islandLabel = if (snapshot.activeTaskCount() > 1) {
@@ -98,9 +112,11 @@ internal object TransferIslandInjector {
 
         val resources = builder.buildResourceBundle()
         extras.putAll(resources)
+        flattenActionsToExtras(resources, extras)
         extras.putString(
             EXTRA_FOCUS_PARAM,
-            markUpdatable(builder.buildJsonParam()),
+            builder.buildJsonParam()
+                .let(::markUpdatable),
         )
     }
 
@@ -171,6 +187,50 @@ internal object TransferIslandInjector {
         root.optJSONObject("param_v2")?.put("updatable", true)
         root.toString()
     }.getOrDefault(jsonParam)
+
+    /**
+     * Notification.smallIcon is intentionally monochrome. HyperOS island
+     * content is richer UI, so resolve NyaTerm's real launcher icon instead.
+     * The package-scoped Icon lets SystemUI load the adaptive blue app icon
+     * directly from the installed NyaTerm package.
+     */
+    private fun resolveIslandIcon(context: Context, notification: Notification): Icon? {
+        val applicationInfo = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.packageManager.getApplicationInfo(
+                    TransferNotificationContract.SOURCE_PACKAGE,
+                    PackageManager.ApplicationInfoFlags.of(0),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                context.packageManager.getApplicationInfo(
+                    TransferNotificationContract.SOURCE_PACKAGE,
+                    0,
+                )
+            }
+        }.getOrNull()
+        val iconRes = applicationInfo?.icon?.takeIf { it != 0 }
+        return iconRes?.let {
+            Icon.createWithResource(
+                TransferNotificationContract.SOURCE_PACKAGE,
+                it,
+            )
+        } ?: notification.smallIcon
+    }
+
+    /** HyperOS resolves action keys from the notification extras root. */
+    private fun flattenActionsToExtras(resourceBundle: Bundle, extras: Bundle) {
+        val nested = resourceBundle.getBundle("miui.focus.actions") ?: return
+        for (key in nested.keySet()) {
+            val action: Notification.Action? = if (Build.VERSION.SDK_INT >= 33) {
+                nested.getParcelable(key, Notification.Action::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                nested.getParcelable(key)
+            }
+            if (action != null) extras.putParcelable(key, action)
+        }
+    }
 
     /**
      * HyperIsland builds its payload in SystemUI using SystemUI's Context.
