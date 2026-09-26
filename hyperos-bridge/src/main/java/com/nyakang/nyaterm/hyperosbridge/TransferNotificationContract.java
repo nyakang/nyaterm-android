@@ -18,7 +18,9 @@ public final class TransferNotificationContract {
     private static final String EXTRA_VERSION = PREFIX + "BRIDGE_VERSION";
     private static final String EXTRA_KIND = PREFIX + "TRANSFER_KIND";
     private static final String EXTRA_TITLE = PREFIX + "TRANSFER_TITLE";
+    private static final String EXTRA_PRESENTATION_ID = PREFIX + "TRANSFER_PRESENTATION_ID";
     private static final String EXTRA_FILE_NAME = PREFIX + "TRANSFER_FILE_NAME";
+    private static final String EXTRA_DIRECTION = PREFIX + "TRANSFER_DIRECTION";
     private static final String EXTRA_BYTES = PREFIX + "TRANSFER_BYTES";
     private static final String EXTRA_TOTAL_BYTES = PREFIX + "TRANSFER_TOTAL_BYTES";
     private static final String EXTRA_PROGRESS = PREFIX + "TRANSFER_PROGRESS";
@@ -43,6 +45,8 @@ public final class TransferNotificationContract {
         String fileName = extras.getString(EXTRA_FILE_NAME);
         if (fileName == null || fileName.isBlank()) return null;
 
+        String presentationId = extras.getString(EXTRA_PRESENTATION_ID);
+        TransferDirection direction = TransferDirection.from(extras.getString(EXTRA_DIRECTION));
         long transferredBytes = Math.max(0L, extras.getLong(EXTRA_BYTES, 0L));
         Long totalBytes = extras.containsKey(EXTRA_TOTAL_BYTES)
                 ? Math.max(0L, extras.getLong(EXTRA_TOTAL_BYTES))
@@ -72,6 +76,8 @@ public final class TransferNotificationContract {
                         : extras.getString(EXTRA_TITLE, ""),
                 standardText != null ? standardText.toString() : "",
                 fileName,
+                presentationId,
+                direction,
                 transferredBytes,
                 totalBytes,
                 progress,
@@ -80,10 +86,26 @@ public final class TransferNotificationContract {
         );
     }
 
+    public enum TransferDirection {
+        UPLOAD,
+        DOWNLOAD,
+        MIXED,
+        UNKNOWN;
+
+        static TransferDirection from(String value) {
+            if ("upload".equals(value)) return UPLOAD;
+            if ("download".equals(value)) return DOWNLOAD;
+            if ("mixed".equals(value)) return MIXED;
+            return UNKNOWN;
+        }
+    }
+
     public record TransferSnapshot(
             String title,
             String contentText,
             String fileName,
+            String presentationId,
+            TransferDirection direction,
             long transferredBytes,
             Long totalBytes,
             Integer progressPercent,

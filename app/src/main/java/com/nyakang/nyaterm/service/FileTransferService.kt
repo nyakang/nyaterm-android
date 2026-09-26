@@ -17,6 +17,7 @@ import com.nyakang.nyaterm.NyaTermApplication
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.files.FileTransferStatus
 import com.nyakang.nyaterm.core.files.FileTransferTask
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,6 +31,7 @@ class FileTransferService : Service() {
         get() = (application as NyaTermApplication).fileTransferManager
     private var foreground = false
     private lateinit var hyperOsNotificationEnhancer: HyperOsTransferNotificationEnhancer
+    private var presentationId: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -46,6 +48,7 @@ class FileTransferService : Service() {
         if (active.isNotEmpty()) {
             updateForeground(active)
         } else {
+            presentationId = null
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -64,6 +67,7 @@ class FileTransferService : Service() {
             it.status == FileTransferStatus.QUEUED || it.status == FileTransferStatus.RUNNING
         }
         if (active.isEmpty()) {
+            presentationId = null
             if (foreground) {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 foreground = false
@@ -107,11 +111,15 @@ class FileTransferService : Service() {
                 .putExtra(EXTRA_CANCEL_TASK_ID, task.id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        val progressTransferred = task.transferredBytes
+        val progressTotal = if (active.size == 1) task.totalBytes else null
+        val percent = progressTotal
+            ?.takeIf { it > 0L }
+            ?.let { ((progressTransferred * 100L) / it).coerceIn(0L, 100L).toInt() }
         val text = if (active.size > 1) {
             getString(R.string.files_transfer_notification_multiple, active.size)
         } else {
-            if (task.totalBytes != null && task.totalBytes > 0L) {
-                val percent = ((task.transferredBytes * 100L) / task.totalBytes).coerceIn(0L, 100L)
+            if (percent != null) {
                 "${task.name} · $percent%"
             } else {
                 task.name
@@ -128,10 +136,8 @@ class FileTransferService : Service() {
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .addAction(0, getString(R.string.files_cancel_transfer), cancelIntent)
 
-        val total = task.totalBytes
-        if (total != null && total > 0L) {
-            val progress = ((task.transferredBytes * 100L) / total).coerceIn(0L, 100L).toInt()
-            builder.setProgress(100, progress, false)
+        if (percent != null) {
+            builder.setProgress(100, percent, false)
         } else {
             builder.setProgress(0, 0, true)
         }
@@ -141,9 +147,11 @@ class FileTransferService : Service() {
             TransferNotificationContent(
                 title = title,
                 compactText = text,
+                presentationId = ensurePresentationId(),
                 fileName = task.name,
-                transferredBytes = task.transferredBytes,
-                totalBytes = task.totalBytes,
+                direction = active.map(FileTransferTask::direction).distinct().singleOrNull(),
+                transferredBytes = progressTransferred,
+                totalBytes = progressTotal,
                 activeTaskCount = active.size,
             ),
         )
@@ -152,6 +160,9 @@ class FileTransferService : Service() {
     private fun activeTasks(): List<FileTransferTask> = transferManager.tasks.value.filter {
         it.status == FileTransferStatus.QUEUED || it.status == FileTransferStatus.RUNNING
     }
+
+    private fun ensurePresentationId(): String =
+        presentationId ?: UUID.randomUUID().toString().also { presentationId = it }
 
     private fun createNotificationChannel() {
         notificationManager.createNotificationChannel(

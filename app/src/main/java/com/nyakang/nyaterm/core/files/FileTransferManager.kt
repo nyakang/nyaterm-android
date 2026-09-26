@@ -80,36 +80,52 @@ class FileTransferManager : AutoCloseable {
                         lastPublishedBytes = transferred
                         lastPublishedAt = now
                         updateTask(id) {
-                            it.copy(
-                                transferredBytes = transferred.coerceAtLeast(0L),
-                                status = FileTransferStatus.RUNNING,
-                            )
+                            if (it.status.isActive) {
+                                it.copy(
+                                    transferredBytes = transferred.coerceAtLeast(0L),
+                                    status = FileTransferStatus.RUNNING,
+                                )
+                            } else {
+                                it
+                            }
                         }
                     }
                 }
                 ensureActive()
                 updateTask(id) {
-                    it.copy(
-                        transferredBytes = it.totalBytes?.coerceAtLeast(it.transferredBytes)
-                            ?: it.transferredBytes,
-                        status = FileTransferStatus.COMPLETED,
-                        errorMessage = null,
-                    )
+                    if (it.status.isActive) {
+                        it.copy(
+                            transferredBytes = it.totalBytes?.coerceAtLeast(it.transferredBytes)
+                                ?: it.transferredBytes,
+                            status = FileTransferStatus.COMPLETED,
+                            errorMessage = null,
+                        )
+                    } else {
+                        it
+                    }
                 }
             } catch (error: CancellationException) {
                 updateTask(id) {
-                    it.copy(
-                        status = FileTransferStatus.CANCELED,
-                        errorMessage = null,
-                    )
+                    if (it.status.isActive) {
+                        it.copy(
+                            status = FileTransferStatus.CANCELED,
+                            errorMessage = null,
+                        )
+                    } else {
+                        it
+                    }
                 }
                 throw error
             } catch (error: Throwable) {
                 updateTask(id) {
-                    it.copy(
-                        status = FileTransferStatus.FAILED,
-                        errorMessage = error.message ?: error.javaClass.simpleName,
-                    )
+                    if (it.status.isActive) {
+                        it.copy(
+                            status = FileTransferStatus.FAILED,
+                            errorMessage = error.message ?: error.javaClass.simpleName,
+                        )
+                    } else {
+                        it
+                    }
                 }
             } finally {
                 jobs.remove(id)
@@ -121,11 +137,25 @@ class FileTransferManager : AutoCloseable {
     }
 
     fun cancel(id: String) {
+        updateTask(id) {
+            if (it.status.isActive) {
+                it.copy(
+                    status = FileTransferStatus.CANCELED,
+                    errorMessage = null,
+                )
+            } else {
+                it
+            }
+        }
         jobs[id]?.cancel()
     }
 
     fun cancelActive() {
-        jobs.values.forEach(Job::cancel)
+        _tasks.value
+            .asSequence()
+            .filter { it.status.isActive }
+            .map(FileTransferTask::id)
+            .forEach(::cancel)
     }
 
     fun clearFinished() {
@@ -158,3 +188,6 @@ class FileTransferManager : AutoCloseable {
         const val PROGRESS_INTERVAL_NANOS = 100_000_000L
     }
 }
+
+private val FileTransferStatus.isActive: Boolean
+    get() = this == FileTransferStatus.QUEUED || this == FileTransferStatus.RUNNING

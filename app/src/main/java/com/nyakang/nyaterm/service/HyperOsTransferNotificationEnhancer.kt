@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import com.nyakang.nyaterm.core.files.FileTransferDirection
 import org.json.JSONObject
 
 /**
@@ -52,7 +53,9 @@ internal class HyperOsTransferNotificationEnhancer(
             putInt(EXTRA_BRIDGE_VERSION, BRIDGE_VERSION)
             putString(EXTRA_TRANSFER_KIND, TRANSFER_KIND_FILE)
             putString(EXTRA_TRANSFER_TITLE, content.title)
+            putString(EXTRA_TRANSFER_PRESENTATION_ID, content.presentationId)
             putString(EXTRA_TRANSFER_FILE_NAME, content.fileName)
+            putString(EXTRA_TRANSFER_DIRECTION, content.direction?.toBridgeValue() ?: DIRECTION_MIXED)
             putLong(EXTRA_TRANSFER_BYTES, content.transferredBytes)
             putInt(EXTRA_TRANSFER_ACTIVE_COUNT, content.activeTaskCount)
             content.totalBytes?.let { putLong(EXTRA_TRANSFER_TOTAL_BYTES, it) }
@@ -106,11 +109,14 @@ internal class HyperOsTransferNotificationEnhancer(
         const val EXTRA_BRIDGE_VERSION = "com.nyakang.nyaterm.extra.BRIDGE_VERSION"
         const val EXTRA_TRANSFER_KIND = "com.nyakang.nyaterm.extra.TRANSFER_KIND"
         const val EXTRA_TRANSFER_TITLE = "com.nyakang.nyaterm.extra.TRANSFER_TITLE"
+        const val EXTRA_TRANSFER_PRESENTATION_ID = "com.nyakang.nyaterm.extra.TRANSFER_PRESENTATION_ID"
         const val EXTRA_TRANSFER_FILE_NAME = "com.nyakang.nyaterm.extra.TRANSFER_FILE_NAME"
+        const val EXTRA_TRANSFER_DIRECTION = "com.nyakang.nyaterm.extra.TRANSFER_DIRECTION"
         const val EXTRA_TRANSFER_BYTES = "com.nyakang.nyaterm.extra.TRANSFER_BYTES"
         const val EXTRA_TRANSFER_TOTAL_BYTES = "com.nyakang.nyaterm.extra.TRANSFER_TOTAL_BYTES"
         const val EXTRA_TRANSFER_PROGRESS = "com.nyakang.nyaterm.extra.TRANSFER_PROGRESS"
         const val EXTRA_TRANSFER_ACTIVE_COUNT = "com.nyakang.nyaterm.extra.TRANSFER_ACTIVE_COUNT"
+        const val DIRECTION_MIXED = "mixed"
     }
 }
 
@@ -121,7 +127,9 @@ internal fun interface HyperOsIslandPayloadProvider {
 internal data class TransferNotificationContent(
     val title: String,
     val compactText: String,
+    val presentationId: String,
     val fileName: String,
+    val direction: FileTransferDirection?,
     val transferredBytes: Long,
     val totalBytes: Long?,
     val activeTaskCount: Int,
@@ -130,4 +138,9 @@ internal data class TransferNotificationContent(
         get() = totalBytes
             ?.takeIf { it > 0L }
             ?.let { ((transferredBytes * 100L) / it).coerceIn(0L, 100L).toInt() }
+}
+
+private fun FileTransferDirection.toBridgeValue(): String = when (this) {
+    FileTransferDirection.UPLOAD -> "upload"
+    FileTransferDirection.DOWNLOAD -> "download"
 }

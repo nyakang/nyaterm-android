@@ -1,18 +1,15 @@
 package com.nyakang.nyaterm.hyperosbridge
 
-import android.app.Notification
-import android.os.Build
-import android.os.Bundle
+import android.content.Context
 import android.service.notification.StatusBarNotification
-import io.github.d4viddf.hyperisland_kit.HyperAction
+import android.text.format.Formatter
 import io.github.d4viddf.hyperisland_kit.HyperIslandNotification
 import io.github.d4viddf.hyperisland_kit.HyperPicture
-import io.github.d4viddf.hyperisland_kit.models.CircularProgressInfo
 import io.github.d4viddf.hyperisland_kit.models.ImageTextInfoLeft
 import io.github.d4viddf.hyperisland_kit.models.ImageTextInfoRight
 import io.github.d4viddf.hyperisland_kit.models.PicInfo
-import io.github.d4viddf.hyperisland_kit.models.ProgressTextInfo
 import io.github.d4viddf.hyperisland_kit.models.TextInfo
+import java.util.LinkedHashSet
 import org.json.JSONObject
 
 /**
@@ -23,7 +20,12 @@ internal object TransferIslandInjector {
     private const val EXTRA_FOCUS_PARAM = "miui.focus.param"
     private const val TEMPLATE_ID = "nyaterm_file_transfer"
     private const val ICON_KEY = "nyaterm_transfer_icon"
-    private const val ACTION_KEY = "nyaterm_transfer_action"
+    private const val MAX_TRACKED_PRESENTATIONS = 32
+    private const val PROGRESS_COLOR = "#2196F3"
+    private const val PROGRESS_COLOR_END = "#64B5F6"
+
+    private val presentationLock = Any()
+    private val floatedPresentations = LinkedHashSet<String>()
 
     fun inject(sbn: StatusBarNotification) {
         val notification = sbn.notification ?: return
@@ -34,114 +36,131 @@ internal object TransferIslandInjector {
         // automatically retire itself if NyaTerm later receives official access.
         if (extras.containsKey(EXTRA_FOCUS_PARAM)) return
 
+        val context = systemUiContext() ?: return
         val icon = notification.smallIcon ?: return
-        val content = snapshot.contentText().ifBlank { buildContent(snapshot) }
+        val progress = snapshot.progressPercent()?.coerceIn(0, 100)
+        val content = buildFocusContent(context, snapshot, progress)
         val builder = HyperIslandNotification.Builder(
-            systemUiContext() ?: return,
+            context,
             TEMPLATE_ID,
             snapshot.title().ifBlank { "NyaTerm" },
         )
 
         builder.addPicture(HyperPicture(ICON_KEY, icon))
-        builder.setIconTextInfo(
-            picKey = ICON_KEY,
+        builder.setChatInfo(
             title = snapshot.title().ifBlank { "NyaTerm" },
             content = content,
+            pictureKey = ICON_KEY,
+            appPkg = TransferNotificationContract.SOURCE_PACKAGE,
+            titleColor = "#000000",
+            titleColorDark = "#FFFFFF",
+            contentColor = "#666666",
+            contentColorDark = "#B3B3B3",
         )
-        builder.setIslandFirstFloat(false)
-        builder.setEnableFloat(false)
+        val shouldFloat = shouldFloatPresentation(snapshot.presentationId())
+        builder.setIslandFirstFloat(shouldFloat)
+        builder.setEnableFloat(shouldFloat)
         builder.setShowNotification(true)
         builder.setIslandConfig(timeout = Int.MAX_VALUE, dismissible = false)
 
-        val progress = snapshot.progressPercent()?.coerceIn(0, 100)
         if (progress != null) {
             builder.setSmallIslandCircularProgress(ICON_KEY, progress)
+            builder.setProgressBar(
+                progress = progress,
+                color = PROGRESS_COLOR,
+                colorEnd = PROGRESS_COLOR_END,
+                picForwardKey = "",
+                picEndKey = "",
+            )
         } else {
             builder.setSmallIsland(ICON_KEY)
         }
 
+        val islandLabel = if (snapshot.activeTaskCount() > 1) {
+            snapshot.title().ifBlank { "NyaTerm" }
+        } else {
+            withDirection(snapshot.direction(), snapshot.fileName())
+        }
         val left = ImageTextInfoLeft(
             type = 1,
             picInfo = PicInfo(type = 1, pic = ICON_KEY),
-            textInfo = TextInfo(title = snapshot.fileName()),
+            textInfo = TextInfo(title = islandLabel),
         )
-        if (progress != null) {
-            builder.setBigIslandInfo(
-                left = left,
-                progressText = ProgressTextInfo(
-                    progressInfo = CircularProgressInfo(progress = progress),
-                    textInfo = TextInfo(title = buildProgressText(snapshot, progress)),
+        builder.setBigIslandInfo(
+            left = left,
+            right = ImageTextInfoRight(
+                type = 2,
+                textInfo = TextInfo(
+                    title = progress?.let { "$it%" } ?: directionMark(snapshot.direction()),
                 ),
-            )
-        } else {
-            builder.setBigIslandInfo(
-                left = left,
-                right = ImageTextInfoRight(
-                    type = 2,
-                    textInfo = TextInfo(title = buildContent(snapshot)),
-                ),
-            )
-        }
-
-        snapshot.primaryAction()?.let { action ->
-            val pendingIntent = action.actionIntent ?: return@let
-            val hyperAction = HyperAction(
-                key = ACTION_KEY,
-                title = action.title?.toString().orEmpty(),
-                pendingIntent = pendingIntent,
-                actionIntentType = 2,
-            )
-            builder.addHiddenAction(hyperAction)
-            builder.setTextButtons(hyperAction)
-        }
+            ),
+        )
 
         val resources = builder.buildResourceBundle()
         extras.putAll(resources)
-        flattenActionsToExtras(resources, extras)
         extras.putString(
             EXTRA_FOCUS_PARAM,
-            markUpdatable(fixTextButtonJson(builder.buildJsonParam())),
+            markUpdatable(builder.buildJsonParam()),
         )
     }
 
-    private fun buildContent(snapshot: TransferNotificationContract.TransferSnapshot): String {
-        val progress = snapshot.progressPercent()
-        return when {
-            snapshot.activeTaskCount() > 1 && progress != null ->
-                "${snapshot.activeTaskCount()} transfers · $progress%"
-            snapshot.activeTaskCount() > 1 ->
-                "${snapshot.activeTaskCount()} transfers"
-            progress != null -> "$progress%"
-            else -> snapshot.title()
-        }
-    }
-
-    private fun buildProgressText(
+    private fun buildFocusContent(
+        context: Context,
         snapshot: TransferNotificationContract.TransferSnapshot,
-        progress: Int,
-    ): String = if (snapshot.activeTaskCount() > 1) {
-        "${snapshot.activeTaskCount()} · $progress%"
-    } else {
-        "$progress%"
+        progress: Int?,
+    ): String {
+        if (snapshot.activeTaskCount() > 1) {
+            return snapshot.contentText().ifBlank {
+                progress?.let { "${snapshot.activeTaskCount()} · $it%" }
+                    ?: snapshot.title()
+            }
+        }
+
+        val prefix = withDirection(snapshot.direction(), snapshot.fileName())
+        val total = snapshot.totalBytes()?.takeIf { it > 0L }
+        if (total != null) {
+            val transferred = snapshot.transferredBytes().coerceIn(0L, total)
+            return buildString {
+                append(prefix)
+                append(" · ")
+                append(Formatter.formatShortFileSize(context, transferred))
+                append(" / ")
+                append(Formatter.formatShortFileSize(context, total))
+            }
+        }
+        return snapshot.contentText().ifBlank { prefix }
     }
 
-    /**
-     * HyperIsland's current renderer applies the same compatibility rewrite:
-     * HyperOS 3 expects textButton.action rather than the Kit's actionIntent key.
-     */
-    private fun fixTextButtonJson(jsonParam: String): String = runCatching {
-        val root = JSONObject(jsonParam)
-        val buttons = root.optJSONObject("param_v2")?.optJSONArray("textButton")
-            ?: return@runCatching root.toString()
-        for (index in 0 until buttons.length()) {
-            val button = buttons.optJSONObject(index) ?: continue
-            val action = button.optString("actionIntent").takeIf { it.isNotEmpty() } ?: continue
-            button.put("action", action)
-            button.remove("actionIntent")
-            button.remove("actionIntentType")
+    private fun directionMark(
+        direction: TransferNotificationContract.TransferDirection,
+    ): String = when (direction) {
+        TransferNotificationContract.TransferDirection.UPLOAD -> "↑"
+        TransferNotificationContract.TransferDirection.DOWNLOAD -> "↓"
+        TransferNotificationContract.TransferDirection.MIXED -> "↕"
+        TransferNotificationContract.TransferDirection.UNKNOWN -> ""
+    }
+
+    private fun withDirection(
+        direction: TransferNotificationContract.TransferDirection,
+        text: String,
+    ): String = directionMark(direction)
+        .takeIf { it.isNotEmpty() }
+        ?.let { "$it $text" }
+        ?: text
+
+    private fun shouldFloatPresentation(presentationId: String?): Boolean {
+        if (presentationId.isNullOrBlank()) return false
+        synchronized(presentationLock) {
+            if (!floatedPresentations.add(presentationId)) return false
+            while (floatedPresentations.size > MAX_TRACKED_PRESENTATIONS) {
+                val oldest = floatedPresentations.iterator()
+                if (!oldest.hasNext()) break
+                oldest.next()
+                oldest.remove()
+            }
+            return true
         }
-        root.toString()
-    }.getOrDefault(jsonParam)
+    }
 
     /**
      * HyperIsland keeps param_v2.updatable=true so progress notifications update
@@ -152,20 +171,6 @@ internal object TransferIslandInjector {
         root.optJSONObject("param_v2")?.put("updatable", true)
         root.toString()
     }.getOrDefault(jsonParam)
-
-    /** HyperIsland also exposes nested action resources at extras top level. */
-    private fun flattenActionsToExtras(resources: Bundle, extras: Bundle) {
-        val actions = resources.getBundle("miui.focus.actions") ?: return
-        for (key in actions.keySet()) {
-            val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                actions.getParcelable(key, Notification.Action::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                actions.getParcelable(key) as? Notification.Action
-            }
-            if (action != null) extras.putParcelable(key, action)
-        }
-    }
 
     /**
      * HyperIsland builds its payload in SystemUI using SystemUI's Context.

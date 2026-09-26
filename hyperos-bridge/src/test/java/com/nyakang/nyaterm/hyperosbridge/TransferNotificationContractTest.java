@@ -1,5 +1,6 @@
 package com.nyakang.nyaterm.hyperosbridge;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import android.app.Notification;
@@ -19,5 +20,17 @@ public class TransferNotificationContractTest {
                 TransferNotificationContract.SOURCE_PACKAGE,
                 notification
         ));
+    }
+
+    @Test
+    public void parsesTransferDirectionMetadata() {
+        assertEquals(
+                TransferNotificationContract.TransferDirection.UPLOAD,
+                TransferNotificationContract.TransferDirection.from("upload")
+        );
+        assertEquals(
+                TransferNotificationContract.TransferDirection.UNKNOWN,
+                TransferNotificationContract.TransferDirection.from(null)
+        );
     }
 }
