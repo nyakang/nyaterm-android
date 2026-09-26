@@ -73,6 +73,7 @@ internal fun TerminalScreen(
             NyaTermTerminalView(
                 controller = controller,
                 textSize = terminalSettings.textSize,
+                fontFamily = terminalSettings.fontFamily,
                 palette = terminalPalette,
                 onTextSizeChange = onTerminalTextSizeChange,
                 onScrolledAwayFromBottomChanged = { scrolledAwayFromBottom = it },

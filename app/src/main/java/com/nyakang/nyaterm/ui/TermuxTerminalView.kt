@@ -25,6 +25,7 @@ import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import android.widget.Scroller
 import androidx.compose.ui.graphics.toArgb
+import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.terminal.TerminalKeySequences
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 import com.termux.terminal.TerminalColors
@@ -43,9 +44,11 @@ internal class NyaRemoteTerminalView(
     private var terminalPalette = DarkTerminalPalette
     private var paletteController: TerminalSession? = null
     private var terminalTextSize = DEFAULT_TERMINAL_TEXT_SIZE
-    private var renderer = TerminalRenderer(textSizePixels(terminalTextSize), Typeface.MONOSPACE)
+    private var terminalFontFamily = TerminalFontFamily.NYATERM
+    private var terminalTypeface = resolveTerminalTypeface(terminalFontFamily)
+    private var renderer = TerminalRenderer(textSizePixels(terminalTextSize), terminalTypeface)
     private val fontMetricsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.MONOSPACE
+        typeface = terminalTypeface
         textSize = textSizePixels(terminalTextSize).toFloat()
     }
     private var topRow = 0
@@ -182,7 +185,19 @@ internal class NyaRemoteTerminalView(
         if (normalized == terminalTextSize) return
         terminalTextSize = normalized
         val textSizePixels = textSizePixels(terminalTextSize)
-        renderer = TerminalRenderer(textSizePixels, Typeface.MONOSPACE)
+        renderer = TerminalRenderer(textSizePixels, terminalTypeface)
+        fontMetricsPaint.textSize = textSizePixels.toFloat()
+        updateTerminalSize()
+        invalidate()
+    }
+
+    fun setTerminalFontFamily(fontFamily: TerminalFontFamily) {
+        if (fontFamily == terminalFontFamily) return
+        terminalFontFamily = fontFamily
+        terminalTypeface = resolveTerminalTypeface(fontFamily)
+        val textSizePixels = textSizePixels(terminalTextSize)
+        renderer = TerminalRenderer(textSizePixels, terminalTypeface)
+        fontMetricsPaint.typeface = terminalTypeface
         fontMetricsPaint.textSize = textSizePixels.toFloat()
         updateTerminalSize()
         invalidate()
@@ -952,6 +967,14 @@ internal class NyaRemoteTerminalView(
             textSizeSp.toFloat(),
             resources.displayMetrics,
         ).roundToInt().coerceAtLeast(1)
+
+    private fun resolveTerminalTypeface(fontFamily: TerminalFontFamily): Typeface =
+        when (fontFamily) {
+            TerminalFontFamily.NYATERM -> runCatching {
+                resources.getFont(R.font.jetbrains_mono_nerd_font_mono_regular)
+            }.getOrDefault(Typeface.MONOSPACE)
+            TerminalFontFamily.SYSTEM -> Typeface.MONOSPACE
+        }
 
     private companion object {
         const val NO_SELECTION = -1

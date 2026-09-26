@@ -277,6 +277,10 @@
     <string name="terminal_color_light">淺色</string>
     <string name="terminal_font_size">字型大小</string>
     <string name="terminal_font_size_summary">終端文字大小</string>
+    <string name="terminal_font_family">終端字型</string>
+    <string name="terminal_font_family_summary">預設使用 NyaTerm 內置等寬字型，確保不同裝置上的終端顯示一致</string>
+    <string name="terminal_font_nyaterm">NyaTerm · JetBrainsMono Nerd Font Mono</string>
+    <string name="terminal_font_system">系統等寬字型</string>
     <string name="terminal_extra_keys">擴充按鍵</string>
     <string name="terminal_extra_keys_summary">在工作階段控制区域上方顯示 Esc、Tab、Ctrl-C 和方向鍵</string>
 </resources>

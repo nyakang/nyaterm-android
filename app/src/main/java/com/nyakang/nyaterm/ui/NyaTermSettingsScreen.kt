@@ -39,6 +39,10 @@ fun NyaTermSettingsScreen(
         stringResource(R.string.terminal_color_dark),
         stringResource(R.string.terminal_color_light),
     )
+    val terminalFontFamilyLabels = listOf(
+        stringResource(R.string.terminal_font_nyaterm),
+        stringResource(R.string.terminal_font_system),
+    )
     val themeSummary = when (settings.themeMode) {
         NyaTermThemeMode.SYSTEM -> stringResource(R.string.theme_system)
         NyaTermThemeMode.LIGHT -> stringResource(R.string.theme_light)
@@ -137,6 +141,19 @@ fun NyaTermSettingsScreen(
                     dismissLabel = stringResource(R.string.close),
                     onSelectedIndexChange = { index ->
                         terminalTextSizes.getOrNull(index)?.let(terminalSettingsState::setTextSize)
+                    },
+                )
+                NyaTermChoicePreference(
+                    title = stringResource(R.string.terminal_font_family),
+                    summary = stringResource(R.string.terminal_font_family_summary),
+                    items = terminalFontFamilyLabels,
+                    selectedIndex = TerminalFontFamily.entries.indexOf(terminalSettings.fontFamily)
+                        .coerceAtLeast(0),
+                    icon = Icons.Rounded.Terminal,
+                    dismissLabel = stringResource(R.string.close),
+                    onSelectedIndexChange = { index ->
+                        TerminalFontFamily.entries.getOrNull(index)
+                            ?.let(terminalSettingsState::setFontFamily)
                     },
                 )
                 NyaTermChoicePreference(

@@ -283,6 +283,10 @@
     <string name="terminal_color_light">Light</string>
     <string name="terminal_font_size">Font size</string>
     <string name="terminal_font_size_summary">Terminal text size</string>
+    <string name="terminal_font_family">Font</string>
+    <string name="terminal_font_family_summary">Use the bundled NyaTerm monospace font for consistent terminal rendering across devices</string>
+    <string name="terminal_font_nyaterm">NyaTerm · JetBrainsMono Nerd Font Mono</string>
+    <string name="terminal_font_system">System monospace</string>
     <string name="terminal_extra_keys">Extra keys</string>
     <string name="terminal_extra_keys_summary">Show Esc, Tab, Ctrl-C and arrow keys above session controls</string>
 </resources>

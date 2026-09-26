@@ -14,7 +14,21 @@ data class TerminalSettings(
     val textSize: Int = DEFAULT_TERMINAL_TEXT_SIZE,
     val showExtraKeys: Boolean = true,
     val colorMode: TerminalColorMode = TerminalColorMode.FOLLOW_APP,
+    val fontFamily: TerminalFontFamily = TerminalFontFamily.NYATERM,
 )
+
+enum class TerminalFontFamily(
+    val persistedValue: String,
+) {
+    NYATERM("nyaterm"),
+    SYSTEM("system"),
+    ;
+
+    companion object {
+        fun fromPersistedValue(value: String?): TerminalFontFamily =
+            entries.firstOrNull { it.persistedValue == value } ?: NYATERM
+    }
+}
 
 @Stable
 class TerminalSettingsState internal constructor(
@@ -27,6 +41,9 @@ class TerminalSettingsState internal constructor(
             showExtraKeys = preferences.getBoolean(KEY_SHOW_EXTRA_KEYS, true),
             colorMode = TerminalColorMode.fromPersistedValue(
                 preferences.getString(KEY_COLOR_MODE, TerminalColorMode.FOLLOW_APP.persistedValue),
+            ),
+            fontFamily = TerminalFontFamily.fromPersistedValue(
+                preferences.getString(KEY_FONT_FAMILY, TerminalFontFamily.NYATERM.persistedValue),
             ),
         ),
     )
@@ -51,10 +68,17 @@ class TerminalSettingsState internal constructor(
         value = value.copy(colorMode = mode)
     }
 
+    fun setFontFamily(fontFamily: TerminalFontFamily) {
+        if (fontFamily == value.fontFamily) return
+        preferences.edit().putString(KEY_FONT_FAMILY, fontFamily.persistedValue).apply()
+        value = value.copy(fontFamily = fontFamily)
+    }
+
     private companion object {
         const val KEY_TEXT_SIZE = "text_size"
         const val KEY_SHOW_EXTRA_KEYS = "show_extra_keys"
         const val KEY_COLOR_MODE = "color_mode"
+        const val KEY_FONT_FAMILY = "font_family"
     }
 }
 

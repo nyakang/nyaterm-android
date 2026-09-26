@@ -277,6 +277,10 @@
     <string name="terminal_color_light">浅色</string>
     <string name="terminal_font_size">字体大小</string>
     <string name="terminal_font_size_summary">终端文字大小</string>
+    <string name="terminal_font_family">终端字体</string>
+    <string name="terminal_font_family_summary">默认使用 NyaTerm 内置等宽字体，保证不同设备上的终端显示一致</string>
+    <string name="terminal_font_nyaterm">NyaTerm · JetBrainsMono Nerd Font Mono</string>
+    <string name="terminal_font_system">系统等宽字体</string>
     <string name="terminal_extra_keys">扩展按键</string>
     <string name="terminal_extra_keys_summary">在会话控制区域上方显示 Esc、Tab、Ctrl-C 和方向键</string>
 </resources>
