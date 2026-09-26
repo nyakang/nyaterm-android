@@ -1,9 +1,7 @@
 package com.nyakang.nyaterm.ui
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -11,7 +9,6 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -54,7 +51,10 @@ internal fun EmptyPage(
             NyaTermPageHeader(title = pageTitle)
         },
     ) { contentPadding ->
-        Box(
+        NyaTermPageEmptyState(
+            title = title,
+            summary = summary,
+            icon = icon,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
@@ -63,14 +63,6 @@ internal fun EmptyPage(
                     end = 24.dp,
                     bottom = contentPadding.calculateBottomPadding(),
                 ),
-            contentAlignment = Alignment.Center,
-        ) {
-            NyaTermEmptyState(
-                title = title,
-                summary = summary,
-                icon = icon,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        )
     }
 }

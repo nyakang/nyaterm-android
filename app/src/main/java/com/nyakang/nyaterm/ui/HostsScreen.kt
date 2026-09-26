@@ -328,19 +328,11 @@ internal fun HostsScreen(
                     }
                 }
 
-                if (hostsReady && filteredHosts.isEmpty()) {
+                if (hostsReady && hosts.isNotEmpty() && filteredHosts.isEmpty()) {
                     item(key = "empty") {
-                        NyaTermEmptyState(
-                            title = if (hosts.isEmpty()) {
-                                stringResource(R.string.hosts_empty_title)
-                            } else {
-                                stringResource(R.string.hosts_no_matches_title)
-                            },
-                            summary = if (hosts.isEmpty()) {
-                                stringResource(R.string.hosts_empty_summary)
-                            } else {
-                                stringResource(R.string.hosts_no_matches_summary)
-                            },
+                        NyaTermInlineEmptyState(
+                            title = stringResource(R.string.hosts_no_matches_title),
+                            summary = stringResource(R.string.hosts_no_matches_summary),
                             icon = Icons.Outlined.Computer,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -387,6 +379,22 @@ internal fun HostsScreen(
                         }
                     }
                 }
+            }
+
+            if (hostsReady && hosts.isEmpty() && !showAddHost) {
+                NyaTermPageEmptyState(
+                    title = stringResource(R.string.hosts_empty_title),
+                    summary = stringResource(R.string.hosts_empty_summary),
+                    icon = Icons.Outlined.Computer,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            start = 24.dp,
+                            top = contentPadding.calculateTopPadding() + 52.dp,
+                            end = 24.dp,
+                            bottom = contentPadding.calculateBottomPadding(),
+                        ),
+                )
             }
 
             Box(

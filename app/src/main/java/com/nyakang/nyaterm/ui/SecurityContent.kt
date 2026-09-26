@@ -78,7 +78,7 @@ internal fun SecurityAuthList(
             SecurityAuthTab.ACCOUNTS -> {
                 if (accounts.isEmpty()) {
                     item(key = "accounts-empty") {
-                        NyaTermEmptyState(
+                        NyaTermInlineEmptyState(
                             title = stringResource(R.string.security_accounts_empty),
                             summary = stringResource(R.string.security_account_add_summary),
                             icon = Icons.Rounded.Person,
@@ -113,7 +113,7 @@ internal fun SecurityAuthList(
             SecurityAuthTab.KEYS -> {
                 if (sshKeys.isEmpty()) {
                     item(key = "keys-empty") {
-                        NyaTermEmptyState(
+                        NyaTermInlineEmptyState(
                             title = stringResource(R.string.security_keys_empty),
                             summary = stringResource(R.string.security_key_add_summary),
                             icon = Icons.Rounded.Key,
@@ -143,7 +143,7 @@ internal fun SecurityAuthList(
             SecurityAuthTab.OTP -> {
                 if (otpAccounts.isEmpty()) {
                     item(key = "otp-empty") {
-                        NyaTermEmptyState(
+                        NyaTermInlineEmptyState(
                             title = stringResource(R.string.security_otp_empty),
                             summary = stringResource(R.string.security_otp_add_summary),
                             icon = Icons.Rounded.Pin,
@@ -182,7 +182,7 @@ internal fun SecurityAuthList(
             SecurityAuthTab.KNOWN_HOSTS -> {
                 if (knownHosts.isEmpty()) {
                     item(key = "known-hosts-empty") {
-                        NyaTermEmptyState(
+                        NyaTermInlineEmptyState(
                             title = stringResource(R.string.security_known_hosts_empty),
                             summary = stringResource(
                                 R.string.security_known_hosts_empty_summary

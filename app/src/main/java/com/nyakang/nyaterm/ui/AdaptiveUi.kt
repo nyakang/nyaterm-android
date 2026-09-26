@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Close
@@ -1055,7 +1057,97 @@ private fun NyaTermRadioButton(
 }
 
 @Composable
-fun NyaTermEmptyState(
+private fun NyaTermEmptyStateContent(
+    title: String,
+    summary: String,
+    icon: ImageVector?,
+    centerAligned: Boolean,
+    prominent: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val textModifier = if (centerAligned) Modifier.fillMaxWidth() else Modifier
+    val textAlign = if (centerAligned) TextAlign.Center else null
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = if (centerAligned) {
+            Alignment.CenterHorizontally
+        } else {
+            Alignment.Start
+        },
+        verticalArrangement = Arrangement.spacedBy(if (prominent) 12.dp else 8.dp),
+    ) {
+        icon?.let {
+            if (prominent) {
+                Box(
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .background(
+                            nyaTermTextColor(NyaTermTextTone.ACCENT).copy(alpha = 0.10f)
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    NyaTermIcon(
+                        imageVector = it,
+                        contentDescription = null,
+                        modifier = Modifier.size(30.dp),
+                        tone = NyaTermTextTone.ACCENT,
+                    )
+                }
+            } else {
+                NyaTermIcon(
+                    imageVector = it,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tone = NyaTermTextTone.SECONDARY,
+                )
+            }
+        }
+
+        NyaTermText(
+            text = title,
+            role = NyaTermTextRole.TITLE,
+            modifier = textModifier,
+            textAlign = textAlign,
+        )
+        NyaTermText(
+            text = summary,
+            role = NyaTermTextRole.BODY,
+            tone = NyaTermTextTone.SECONDARY,
+            modifier = textModifier,
+            textAlign = textAlign,
+        )
+    }
+}
+
+@Composable
+fun NyaTermPageEmptyState(
+    title: String,
+    summary: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        NyaTermEmptyStateContent(
+            title = title,
+            summary = summary,
+            icon = icon,
+            centerAligned = true,
+            prominent = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 32.dp)
+                .offset(y = (-40).dp),
+        )
+    }
+}
+
+@Composable
+fun NyaTermInlineEmptyState(
     title: String,
     summary: String,
     modifier: Modifier = Modifier,
@@ -1065,29 +1157,30 @@ fun NyaTermEmptyState(
         modifier = modifier,
         tone = NyaTermCardTone.LOWEST,
     ) {
-        Column(
+        NyaTermEmptyStateContent(
+            title = title,
+            summary = summary,
+            icon = icon,
+            centerAligned = true,
+            prominent = false,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            icon?.let {
-                NyaTermIcon(
-                    imageVector = it,
-                    contentDescription = null,
-                    modifier = Modifier.size(28.dp),
-                    tone = NyaTermTextTone.SECONDARY,
-                )
-            }
-            NyaTermText(
-                text = title,
-                role = NyaTermTextRole.TITLE,
-            )
-            NyaTermText(
-                text = summary,
-                role = NyaTermTextRole.BODY,
-                tone = NyaTermTextTone.SECONDARY,
-            )
-        }
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+        )
     }
+}
+
+@Composable
+fun NyaTermEmptyState(
+    title: String,
+    summary: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+) {
+    NyaTermInlineEmptyState(
+        title = title,
+        summary = summary,
+        modifier = modifier,
+        icon = icon,
+    )
 }
