@@ -57,7 +57,6 @@ internal fun RemoteFilesScreen(
     onOpenSession: (String) -> Unit,
 ) {
     val state by filesViewModel.state.collectAsStateWithLifecycle()
-    val transfers by filesViewModel.transfers.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -72,19 +71,16 @@ internal fun RemoteFilesScreen(
     var pendingPasswordHost by remember { mutableStateOf<HostProfile?>(null) }
     var pendingDownloadEntry by remember { mutableStateOf<RemoteFileEntry?>(null) }
     var actionEntry by remember { mutableStateOf<RemoteFileEntry?>(null) }
-    var renameEntry by remember { mutableStateOf<RemoteFileEntry?>(null) }
     var deleteEntry by remember { mutableStateOf<RemoteFileEntry?>(null) }
     var createKind by rememberSaveable { mutableStateOf<FilesCreateKind?>(null) }
     var createName by rememberSaveable { mutableStateOf("") }
     var renameName by rememberSaveable { mutableStateOf("") }
-    var showTransfers by rememberSaveable { mutableStateOf(false) }
 
     val uploadLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris ->
         if (uris.isNotEmpty()) {
             filesViewModel.upload(uris)
-            showTransfers = true
         }
     }
     val downloadLauncher = rememberLauncherForActivityResult(
@@ -94,7 +90,6 @@ internal fun RemoteFilesScreen(
         pendingDownloadEntry = null
         if (uri != null && entry != null) {
             filesViewModel.download(entry, uri)
-            showTransfers = true
         }
     }
 
@@ -135,14 +130,6 @@ internal fun RemoteFilesScreen(
         },
     )
 
-    FilesTransferDialog(
-        show = showTransfers,
-        tasks = transfers,
-        onDismiss = { showTransfers = false },
-        onCancel = filesViewModel::cancelTransfer,
-        onClearFinished = filesViewModel::clearFinishedTransfers,
-    )
-
     state.hostKeyVerification?.let { record ->
         NyaTermDialog(
             show = true,
@@ -169,10 +156,13 @@ internal fun RemoteFilesScreen(
     FilesEntryActionDialog(
         entry = actionEntry,
         onDismiss = { actionEntry = null },
-        onRename = { entry ->
+        renameName = renameName,
+        onRenameNameChange = { renameName = it },
+        renameEnabled = !state.isOperationInProgress,
+        onRename = { entry, newName ->
+            filesViewModel.rename(entry, newName)
             actionEntry = null
-            renameEntry = entry
-            renameName = entry.name
+            renameName = ""
         },
         onDelete = { entry ->
             actionEntry = null
@@ -184,30 +174,6 @@ internal fun RemoteFilesScreen(
             downloadLauncher.launch(entry.name)
         },
     )
-
-    NyaTermDialog(
-        show = renameEntry != null,
-        title = stringResource(R.string.files_rename),
-        confirmLabel = stringResource(R.string.files_rename),
-        dismissLabel = stringResource(R.string.close),
-        confirmEnabled = renameName.isNotBlank() && !state.isOperationInProgress,
-        onConfirm = {
-            renameEntry?.let { filesViewModel.rename(it, renameName) }
-            renameEntry = null
-            renameName = ""
-        },
-        onDismiss = {
-            renameEntry = null
-            renameName = ""
-        },
-    ) {
-        NyaTermTextField(
-            value = renameName,
-            onValueChange = { renameName = it },
-            label = stringResource(R.string.files_name),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
 
     NyaTermDialog(
         show = deleteEntry != null,
@@ -276,13 +242,6 @@ internal fun RemoteFilesScreen(
                             contentDescription = stringResource(R.string.files_refresh),
                             enabled = !state.isLoadingDirectory,
                             onClick = filesViewModel::refresh,
-                        )
-                    }
-                    if (transfers.isNotEmpty()) {
-                        FilesHeaderButton(
-                            icon = Icons.Outlined.SwapVert,
-                            contentDescription = stringResource(R.string.files_transfers),
-                            onClick = { showTransfers = true },
                         )
                     }
                     if (connected) {
