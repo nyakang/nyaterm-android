@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 fun NyaTermApp(
     sessionViewModel: TerminalSessionViewModel = viewModel(),
     workspaceViewModel: NyaTermWorkspaceViewModel = viewModel(),
+    filesViewModel: FilesViewModel = viewModel(),
     onFirstCompositionReady: () -> Unit = {},
 ) {
     val sessions by sessionViewModel.sessions.collectAsStateWithLifecycle()
@@ -45,6 +46,7 @@ fun NyaTermApp(
                 sessions = sessions,
                 hostKeyVerificationRequest = hostKeyVerificationRequests.firstOrNull(),
                 sessionViewModel = sessionViewModel,
+                filesViewModel = filesViewModel,
                 workspaceState = workspaceState,
                 workspaceViewModel = workspaceViewModel,
                 appearanceState = appearanceState,

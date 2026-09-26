@@ -78,6 +78,7 @@ internal fun NyaTermScaffold(
     sessions: List<TerminalSessionSnapshot>,
     hostKeyVerificationRequest: HostKeyVerificationRequest?,
     sessionViewModel: TerminalSessionViewModel,
+    filesViewModel: FilesViewModel,
     workspaceState: NyaTermWorkspaceState,
     workspaceViewModel: NyaTermWorkspaceViewModel,
     appearanceState: AppearanceSettingsState,
@@ -176,7 +177,12 @@ internal fun NyaTermScaffold(
                 onRemoveSession = sessionViewModel::removeSession,
             )
 
-            MainSection.FILES -> FilesScreen(innerPadding)
+            MainSection.FILES -> RemoteFilesScreen(
+                padding = innerPadding,
+                hosts = workspaceState.hosts,
+                filesViewModel = filesViewModel,
+                onResolveHostIdentity = workspaceViewModel::resolveHostIdentity,
+            )
             MainSection.AGENT -> AgentScreen(innerPadding)
             MainSection.SETTINGS -> NyaTermSettingsScreen(
                 padding = innerPadding,

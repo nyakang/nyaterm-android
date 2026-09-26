@@ -11,11 +11,10 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import com.jcraft.jsch.ChannelExec
 import com.jcraft.jsch.ChannelShell
-import com.jcraft.jsch.JSch
 import com.jcraft.jsch.Session
 import com.nyakang.nyaterm.core.auth.KnownHostRecord
-import com.nyakang.nyaterm.core.auth.ResolvedSshAuth
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
+import com.nyakang.nyaterm.core.ssh.SshConnectionFactory
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalOutput
 import com.termux.terminal.TerminalSession as TermuxTerminalSession
@@ -290,16 +289,11 @@ internal class TerminalSession(
     private fun connect() {
         scope.launch {
             try {
-                val hostKeyRepository = TofuHostKeyRepository(appContext)
-                val jsch = JSch().apply {
-                    setHostKeyRepository(hostKeyRepository)
-                }
-                val passwordSecret = (identity.auth as? ResolvedSshAuth.Password)?.secret
-                val interactiveAuth = SshInteractiveAuth(
-                    username = identity.username,
-                    password = passwordSecret,
-                    otp = identity.otp,
-                    hostKeyRepository = hostKeyRepository,
+                val session = SshConnectionFactory(appContext).connect(
+                    host = snapshot.launchSpec.host,
+                    port = snapshot.launchSpec.port,
+                    identity = identity,
+                    connectionId = snapshot.id,
                     onHostKeyVerification = { record ->
                         onStartupPhase(TerminalStartupPhase.VERIFYING_HOST_KEY)
                         val accepted = onHostKeyVerification(record)
@@ -309,68 +303,7 @@ internal class TerminalSession(
                         accepted
                     },
                 )
-                val preferredAuthentications = when (val auth = identity.auth) {
-                    ResolvedSshAuth.None -> "none"
-                    ResolvedSshAuth.Agent -> {
-                        throw IllegalStateException("SSH Agent authentication is not available yet")
-                    }
-                    is ResolvedSshAuth.Password -> {
-                        val secret = auth.secret
-                        if (secret == null) {
-                            if (auth.allowRuntimePrompt) {
-                                throw IllegalStateException("SSH password is required")
-                            }
-                            throw IllegalStateException("SSH password is unavailable")
-                        }
-                        "password,keyboard-interactive"
-                    }
-                    is ResolvedSshAuth.PublicKey -> {
-                        try {
-                            jsch.addIdentity(
-                                "nyaterm-${snapshot.id}",
-                                auth.privateKey,
-                                null,
-                                auth.passphrase,
-                            )
-                        } finally {
-                            auth.privateKey.fill(0)
-                            auth.passphrase?.fill(0)
-                        }
-                        if (identity.otp == null) {
-                            "publickey"
-                        } else {
-                            "publickey,keyboard-interactive"
-                        }
-                    }
-                }
-                val session = jsch.getSession(
-                    identity.username,
-                    snapshot.launchSpec.host,
-                    snapshot.launchSpec.port,
-                ).apply {
-                    passwordSecret?.let(::setPassword)
-                    setUserInfo(interactiveAuth)
-                    setConfig("StrictHostKeyChecking", "ask")
-                    setConfig("kex", SAFE_KEX_ALGORITHMS)
-                    setConfig("PreferredAuthentications", preferredAuthentications)
-                    setConfig(
-                        "enable_auth_none",
-                        if (identity.auth == ResolvedSshAuth.None) "yes" else "no",
-                    )
-                    setServerAliveInterval(SERVER_ALIVE_INTERVAL_MS)
-                    setServerAliveCountMax(SERVER_ALIVE_COUNT_MAX)
-                }
                 sshSession = session
-                try {
-                    session.connect(CONNECT_TIMEOUT_MS)
-                    if (interactiveAuth.otpUsed) {
-                        identity.otp?.onAccepted?.invoke()
-                    }
-                } finally {
-                    passwordSecret?.fill(0)
-                    identity.otp?.secret?.fill(0)
-                }
-                hostKeyRepository.commitPending()
                 if (closed.get()) return@launch
 
                 onStartupPhase(TerminalStartupPhase.STARTING_TERMINAL)
@@ -381,7 +314,7 @@ internal class TerminalSession(
                 val input = channel.inputStream
                 val output = channel.outputStream
                 shellChannel = channel
-                channel.connect(CONNECT_TIMEOUT_MS)
+                channel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
                 if (closed.get()) return@launch
 
                 onStatus(TerminalSessionStatus.RUNNING, null, null)
@@ -524,9 +457,6 @@ internal class TerminalSession(
         const val DEFAULT_CELL_WIDTH = 8
         const val DEFAULT_CELL_HEIGHT = 16
         const val MIN_TERMINAL_DIMENSION = 4
-        const val CONNECT_TIMEOUT_MS = 15_000
-        const val SERVER_ALIVE_INTERVAL_MS = 15_000
-        const val SERVER_ALIVE_COUNT_MAX = 3
         const val REMOTE_READ_BUFFER_BYTES = 16 * 1024
         const val PROBE_CONNECT_TIMEOUT_MS = 3_000
         const val PROBE_READ_TIMEOUT_MS = 3_000L
@@ -545,14 +475,5 @@ internal class TerminalSession(
                 "printf '\\n$UNIX_ARCH_MARKER\\n'; uname -m 2>/dev/null"
         const val WINDOWS_SYSTEM_PROBE_COMMAND =
             "cmd /c \"ver & echo $WINDOWS_ARCH_MARKER & echo %PROCESSOR_ARCHITECTURE%\""
-        const val SAFE_KEX_ALGORITHMS =
-            "curve25519-sha256," +
-                "curve25519-sha256@libssh.org," +
-                "ecdh-sha2-nistp256," +
-                "ecdh-sha2-nistp384," +
-                "ecdh-sha2-nistp521," +
-                "diffie-hellman-group16-sha512," +
-                "diffie-hellman-group18-sha512," +
-                "diffie-hellman-group14-sha256"
     }
 }

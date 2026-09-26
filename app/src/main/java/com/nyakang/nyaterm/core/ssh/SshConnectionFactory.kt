@@ -1,0 +1,119 @@
+package com.nyakang.nyaterm.core.ssh
+
+import android.content.Context
+import com.jcraft.jsch.JSch
+import com.jcraft.jsch.Session
+import com.nyakang.nyaterm.core.auth.KnownHostRecord
+import com.nyakang.nyaterm.core.auth.ResolvedSshAuth
+import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
+import com.nyakang.nyaterm.core.terminal.SshInteractiveAuth
+import com.nyakang.nyaterm.core.terminal.TofuHostKeyRepository
+
+/**
+ * Creates authenticated SSH transports shared by terminal and remote-file features.
+ *
+ * Host-key verification deliberately stays on the existing TOFU/Known Hosts path;
+ * callers only own the user-facing confirmation surface.
+ */
+internal class SshConnectionFactory(context: Context) {
+    private val appContext = context.applicationContext
+
+    fun connect(
+        host: String,
+        port: Int,
+        identity: ResolvedSshIdentity,
+        connectionId: String,
+        onHostKeyVerification: (KnownHostRecord) -> Boolean,
+    ): Session {
+        val hostKeyRepository = TofuHostKeyRepository(appContext)
+        val jsch = JSch().apply {
+            setHostKeyRepository(hostKeyRepository)
+        }
+        val passwordSecret = (identity.auth as? ResolvedSshAuth.Password)?.secret
+        val interactiveAuth = SshInteractiveAuth(
+            username = identity.username,
+            password = passwordSecret,
+            otp = identity.otp,
+            hostKeyRepository = hostKeyRepository,
+            onHostKeyVerification = onHostKeyVerification,
+        )
+        val preferredAuthentications = when (val auth = identity.auth) {
+            ResolvedSshAuth.None -> "none"
+            ResolvedSshAuth.Agent -> {
+                throw IllegalStateException("SSH Agent authentication is not available yet")
+            }
+            is ResolvedSshAuth.Password -> {
+                val secret = auth.secret
+                if (secret == null) {
+                    if (auth.allowRuntimePrompt) {
+                        throw IllegalStateException("SSH password is required")
+                    }
+                    throw IllegalStateException("SSH password is unavailable")
+                }
+                "password,keyboard-interactive"
+            }
+            is ResolvedSshAuth.PublicKey -> {
+                try {
+                    jsch.addIdentity(
+                        "nyaterm-$connectionId",
+                        auth.privateKey,
+                        null,
+                        auth.passphrase,
+                    )
+                } finally {
+                    auth.privateKey.fill(0)
+                    auth.passphrase?.fill(0)
+                }
+                if (identity.otp == null) {
+                    "publickey"
+                } else {
+                    "publickey,keyboard-interactive"
+                }
+            }
+        }
+
+        val session = jsch.getSession(identity.username, host, port).apply {
+            passwordSecret?.let(::setPassword)
+            setUserInfo(interactiveAuth)
+            setConfig("StrictHostKeyChecking", "ask")
+            setConfig("kex", SAFE_KEX_ALGORITHMS)
+            setConfig("PreferredAuthentications", preferredAuthentications)
+            setConfig(
+                "enable_auth_none",
+                if (identity.auth == ResolvedSshAuth.None) "yes" else "no",
+            )
+            setServerAliveInterval(SERVER_ALIVE_INTERVAL_MS)
+            setServerAliveCountMax(SERVER_ALIVE_COUNT_MAX)
+        }
+
+        try {
+            session.connect(CONNECT_TIMEOUT_MS)
+            if (interactiveAuth.otpUsed) {
+                identity.otp?.onAccepted?.invoke()
+            }
+            hostKeyRepository.commitPending()
+            return session
+        } catch (error: Throwable) {
+            runCatching { session.disconnect() }
+            throw error
+        } finally {
+            passwordSecret?.fill(0)
+            identity.otp?.secret?.fill(0)
+        }
+    }
+
+    internal companion object {
+        const val CONNECT_TIMEOUT_MS = 15_000
+        const val SERVER_ALIVE_INTERVAL_MS = 15_000
+        const val SERVER_ALIVE_COUNT_MAX = 3
+        const val SAFE_KEX_ALGORITHMS =
+            "curve25519-sha256," +
+                "curve25519-sha256@libssh.org," +
+                "ecdh-sha2-nistp256," +
+                "ecdh-sha2-nistp384," +
+                "ecdh-sha2-nistp521," +
+                "diffie-hellman-group16-sha512," +
+                "diffie-hellman-group18-sha512," +
+                "diffie-hellman-group14-sha256"
+    }
+}
