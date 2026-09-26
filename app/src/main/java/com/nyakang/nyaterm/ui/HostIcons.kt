@@ -145,9 +145,70 @@ internal object HostIconRegistry {
 
     private val byKey = specs.associateBy(HostIconSpec::key)
 
-    val pickerSpecs: List<HostIconSpec> = specs.filterNot {
-        it.key.startsWith("linux-") || (it.key.startsWith("server-") && it.key != "server")
-    }
+    /**
+     * Built-in connection icons exposed by the host editor.
+     *
+     * Keep this list aligned with the desktop client's picker semantics:
+     * SERVER_ICONS + LINUX_ICONS + SYSTEM_ICONS. The registry intentionally
+     * contains additional QUICK_ICONS keys so imported/synced connections can
+     * still render them, but those service/language icons are not host-picker
+     * choices.
+     */
+    private val pickerKeys = listOf(
+        // SERVER_ICONS
+        "server",
+        "server-emerald",
+        "server-amber",
+        "server-rose",
+        "server-violet",
+        "server-cyan",
+        "server-slate",
+        // LINUX_ICONS
+        "linux-default",
+        "linux-emerald",
+        "linux-amber",
+        "linux-rose",
+        "linux-violet",
+        "linux-cyan",
+        "linux-slate",
+        // SYSTEM_ICONS
+        "windows",
+        "apple",
+        "android",
+        "linux",
+        "ubuntu",
+        "debian",
+        "centos",
+        "fedora",
+        "arch",
+        "manjaro",
+        "opensuse",
+        "rocky",
+        "alma",
+        "alpine",
+        "kali",
+        "mint",
+        "nixos",
+        "h3c",
+        "k8s",
+        "gentoo",
+        "raspberrypi",
+        "openwrt",
+        "alibaba-cloud-linux",
+        "anolis",
+        "deepin",
+        "kylin",
+        "openeuler",
+        "tencentos",
+        "uos",
+        "aws",
+        "huawei",
+        "git",
+        "cmd",
+        "powershell",
+    )
+
+    val pickerSpecs: List<HostIconSpec> = pickerKeys.map(byKey::getValue)
 
     fun normalizeKey(iconKey: String?): String? = HostIconKeyResolver.normalize(iconKey)
 
