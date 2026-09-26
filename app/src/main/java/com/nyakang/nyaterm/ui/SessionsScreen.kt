@@ -25,6 +25,7 @@ internal fun SessionsScreen(
     padding: PaddingValues,
     sessions: List<TerminalSessionSnapshot>,
     onOpen: (String) -> Unit,
+    onOpenFiles: (String) -> Unit,
     onCloseSession: (String) -> Unit,
     onRemoveSession: (String) -> Unit,
 ) {
@@ -74,6 +75,10 @@ internal fun SessionsScreen(
                         NyaTermPrimaryButton(
                             text = stringResource(R.string.session_open),
                             onClick = { onOpen(session.id) },
+                        )
+                        NyaTermTextButton(
+                            text = stringResource(R.string.files_title),
+                            onClick = { onOpenFiles(session.id) },
                         )
                         if (session.status == TerminalSessionStatus.EXITED ||
                             session.status == TerminalSessionStatus.FAILED ||

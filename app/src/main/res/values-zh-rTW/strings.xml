@@ -176,6 +176,10 @@
     <string name="files_connecting_summary">正在驗證並建立安全的 SFTP 通道。</string>
     <string name="files_connect_failed">無法開啟遠端檔案</string>
     <string name="files_refresh">重新整理</string>
+    <string name="files_active_sessions">作用中工作階段</string>
+    <string name="files_saved_hosts">已儲存主機</string>
+    <string name="files_open_for_session">瀏覽檔案</string>
+    <string name="files_open_linked_session">開啟關聯終端</string>
     <string name="files_change_host">切換主機</string>
     <string name="files_up">上層資料夾</string>
     <string name="files_go_to">前往路徑</string>

@@ -6,6 +6,8 @@ import com.jcraft.jsch.Session
 import com.nyakang.nyaterm.core.auth.KnownHostRecord
 import com.nyakang.nyaterm.core.auth.ResolvedSshAuth
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
+import com.nyakang.nyaterm.core.auth.clearSensitiveData
+import com.nyakang.nyaterm.core.auth.copySensitive
 import com.nyakang.nyaterm.core.terminal.SshInteractiveAuth
 import com.nyakang.nyaterm.core.terminal.TofuHostKeyRepository
 
@@ -25,80 +27,82 @@ internal class SshConnectionFactory(context: Context) {
         connectionId: String,
         onHostKeyVerification: (KnownHostRecord) -> Boolean,
     ): Session {
-        val hostKeyRepository = TofuHostKeyRepository(appContext)
-        val jsch = JSch().apply {
-            setHostKeyRepository(hostKeyRepository)
-        }
-        val passwordSecret = (identity.auth as? ResolvedSshAuth.Password)?.secret
-        val interactiveAuth = SshInteractiveAuth(
-            username = identity.username,
-            password = passwordSecret,
-            otp = identity.otp,
-            hostKeyRepository = hostKeyRepository,
-            onHostKeyVerification = onHostKeyVerification,
-        )
-        val preferredAuthentications = when (val auth = identity.auth) {
-            ResolvedSshAuth.None -> "none"
-            ResolvedSshAuth.Agent -> {
-                throw IllegalStateException("SSH Agent authentication is not available yet")
-            }
-            is ResolvedSshAuth.Password -> {
-                val secret = auth.secret
-                if (secret == null) {
-                    if (auth.allowRuntimePrompt) {
-                        throw IllegalStateException("SSH password is required")
-                    }
-                    throw IllegalStateException("SSH password is unavailable")
-                }
-                "password,keyboard-interactive"
-            }
-            is ResolvedSshAuth.PublicKey -> {
-                try {
-                    jsch.addIdentity(
-                        "nyaterm-$connectionId",
-                        auth.privateKey,
-                        null,
-                        auth.passphrase,
-                    )
-                } finally {
-                    auth.privateKey.fill(0)
-                    auth.passphrase?.fill(0)
-                }
-                if (identity.otp == null) {
-                    "publickey"
-                } else {
-                    "publickey,keyboard-interactive"
-                }
-            }
-        }
-
-        val session = jsch.getSession(identity.username, host, port).apply {
-            passwordSecret?.let(::setPassword)
-            setUserInfo(interactiveAuth)
-            setConfig("StrictHostKeyChecking", "ask")
-            setConfig("kex", SAFE_KEX_ALGORITHMS)
-            setConfig("PreferredAuthentications", preferredAuthentications)
-            setConfig(
-                "enable_auth_none",
-                if (identity.auth == ResolvedSshAuth.None) "yes" else "no",
-            )
-            setServerAliveInterval(SERVER_ALIVE_INTERVAL_MS)
-            setServerAliveCountMax(SERVER_ALIVE_COUNT_MAX)
-        }
-
+        val connectionIdentity = identity.copySensitive()
         try {
-            session.connect(CONNECT_TIMEOUT_MS)
-            if (interactiveAuth.otpUsed) {
-                identity.otp?.onAccepted?.invoke()
+            val hostKeyRepository = TofuHostKeyRepository(appContext)
+            val jsch = JSch().apply {
+                setHostKeyRepository(hostKeyRepository)
             }
-            hostKeyRepository.commitPending()
-            return session
-        } catch (error: Throwable) {
-            runCatching { session.disconnect() }
-            throw error
+            val passwordSecret = (connectionIdentity.auth as? ResolvedSshAuth.Password)?.secret
+            val interactiveAuth = SshInteractiveAuth(
+                username = connectionIdentity.username,
+                password = passwordSecret,
+                otp = connectionIdentity.otp,
+                hostKeyRepository = hostKeyRepository,
+                onHostKeyVerification = onHostKeyVerification,
+            )
+            val preferredAuthentications = when (val auth = connectionIdentity.auth) {
+                ResolvedSshAuth.None -> "none"
+                ResolvedSshAuth.Agent -> {
+                    throw IllegalStateException("SSH Agent authentication is not available yet")
+                }
+                is ResolvedSshAuth.Password -> {
+                    val secret = auth.secret
+                    if (secret == null) {
+                        if (auth.allowRuntimePrompt) {
+                            throw IllegalStateException("SSH password is required")
+                        }
+                        throw IllegalStateException("SSH password is unavailable")
+                    }
+                    "password,keyboard-interactive"
+                }
+                is ResolvedSshAuth.PublicKey -> {
+                    try {
+                        jsch.addIdentity(
+                            "nyaterm-$connectionId",
+                            auth.privateKey,
+                            null,
+                            auth.passphrase,
+                        )
+                    } finally {
+                        auth.privateKey.fill(0)
+                        auth.passphrase?.fill(0)
+                    }
+                    if (connectionIdentity.otp == null) {
+                        "publickey"
+                    } else {
+                        "publickey,keyboard-interactive"
+                    }
+                }
+            }
+
+            val session = jsch.getSession(connectionIdentity.username, host, port).apply {
+                passwordSecret?.let(::setPassword)
+                setUserInfo(interactiveAuth)
+                setConfig("StrictHostKeyChecking", "ask")
+                setConfig("kex", SAFE_KEX_ALGORITHMS)
+                setConfig("PreferredAuthentications", preferredAuthentications)
+                setConfig(
+                    "enable_auth_none",
+                    if (connectionIdentity.auth == ResolvedSshAuth.None) "yes" else "no",
+                )
+                setServerAliveInterval(SERVER_ALIVE_INTERVAL_MS)
+                setServerAliveCountMax(SERVER_ALIVE_COUNT_MAX)
+            }
+
+            try {
+                session.connect(CONNECT_TIMEOUT_MS)
+                if (interactiveAuth.otpUsed) {
+                    connectionIdentity.otp?.onAccepted?.invoke()
+                }
+                hostKeyRepository.commitPending()
+                return session
+            } catch (error: Throwable) {
+                runCatching { session.disconnect() }
+                throw error
+            }
         } finally {
-            passwordSecret?.fill(0)
-            identity.otp?.secret?.fill(0)
+            connectionIdentity.clearSensitiveData()
         }
     }
 

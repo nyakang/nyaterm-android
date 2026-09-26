@@ -40,6 +40,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
+import com.nyakang.nyaterm.core.files.RemotePath
 import com.nyakang.nyaterm.core.host.HostIconKeyResolver
 import com.nyakang.nyaterm.core.host.HostProfile
 import com.nyakang.nyaterm.core.terminal.HostKeyVerificationRequest
@@ -121,7 +122,7 @@ internal fun NyaTermScaffold(
     }
 
     suspend fun createSession(host: HostProfile, identity: ResolvedSshIdentity) {
-        val sessionId = sessionViewModel.createSession(host.launchSpec(), identity)
+        val sessionId = sessionViewModel.createSession(host.launchSpec(), identity, host.id)
         mainPagerState.animateToPage(MainSection.SESSIONS.ordinal)
         push(NyaTermRoute.Terminal(sessionId))
 
@@ -149,6 +150,30 @@ internal fun NyaTermScaffold(
         }
     }
 
+    fun openFilesForSession(sessionId: String) {
+        coroutineScope.launch {
+            val context = sessionViewModel.fileContext(sessionId) ?: return@launch
+            val host = workspaceState.hosts.firstOrNull { it.id == context.sourceHostId }
+                ?: HostProfile(
+                    id = context.sourceHostId ?: "session-$sessionId",
+                    name = context.launchSpec.destination,
+                    hostname = context.launchSpec.host,
+                    port = context.launchSpec.port,
+                    username = context.launchSpec.username.orEmpty(),
+                )
+            filesViewModel.connect(
+                host = host,
+                identity = context.identity,
+                initialPath = context.currentRemoteDirectory?.let(::RemotePath),
+                linkedSessionId = sessionId,
+            )
+            if (navBackStack.lastOrNull() is NyaTermRoute.Terminal) {
+                pop()
+            }
+            mainPagerState.animateToPage(MainSection.FILES.ordinal)
+        }
+    }
+
     @Composable
     fun MainContent(section: MainSection, innerPadding: PaddingValues) {
         when (section) {
@@ -173,6 +198,7 @@ internal fun NyaTermScaffold(
                 padding = innerPadding,
                 sessions = sessions,
                 onOpen = { push(NyaTermRoute.Terminal(it)) },
+                onOpenFiles = ::openFilesForSession,
                 onCloseSession = sessionViewModel::closeSession,
                 onRemoveSession = sessionViewModel::removeSession,
             )
@@ -180,8 +206,11 @@ internal fun NyaTermScaffold(
             MainSection.FILES -> RemoteFilesScreen(
                 padding = innerPadding,
                 hosts = workspaceState.hosts,
+                sessions = sessions,
                 filesViewModel = filesViewModel,
                 onResolveHostIdentity = workspaceViewModel::resolveHostIdentity,
+                onConnectSession = ::openFilesForSession,
+                onOpenSession = { push(NyaTermRoute.Terminal(it)) },
             )
             MainSection.AGENT -> AgentScreen(innerPadding)
             MainSection.SETTINGS -> NyaTermSettingsScreen(
@@ -285,6 +314,7 @@ internal fun NyaTermScaffold(
                         session = session,
                         controller = controller,
                         onBack = ::pop,
+                        onOpenFiles = { openFilesForSession(session.id) },
                         terminalSettings = terminalSettingsState.value,
                         onTerminalTextSizeChange = terminalSettingsState::setTextSize,
                         onClose = sessionViewModel::closeSession,

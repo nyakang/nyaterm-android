@@ -28,7 +28,11 @@ internal class TerminalSessionManager(
     val hostKeyVerificationRequests: StateFlow<List<HostKeyVerificationRequest>> =
         _hostKeyVerificationRequests.asStateFlow()
 
-    fun createSession(spec: TerminalLaunchSpec, identity: ResolvedSshIdentity): String {
+    fun createSession(
+        spec: TerminalLaunchSpec,
+        identity: ResolvedSshIdentity,
+        sourceHostId: String?,
+    ): String {
         val id = UUID.randomUUID().toString()
         val snapshot = TerminalSessionSnapshot(
             id = id,
@@ -36,6 +40,7 @@ internal class TerminalSessionManager(
                 ShellKind.SSH -> "SSH ${spec.destination}"
             },
             launchSpec = spec,
+            sourceHostId = sourceHostId,
         )
         _sessions.update { current -> current + snapshot }
         onStateChanged()
@@ -65,6 +70,12 @@ internal class TerminalSessionManager(
             onHostKeyVerification = { record ->
                 requestHostKeyVerification(id, record)
             },
+            onCurrentRemoteDirectory = { directory ->
+                updateSession(id) {
+                    if (it.currentRemoteDirectory == directory) it
+                    else it.copy(currentRemoteDirectory = directory)
+                }
+            },
         )
         controllers[id] = controller
         return id
@@ -91,6 +102,8 @@ internal class TerminalSessionManager(
     }
 
     fun controller(id: String): TerminalSession? = controllers[id]
+
+    fun fileContext(id: String): TerminalFileContext? = controllers[id]?.fileContext()
 
     suspend fun probeRemoteSystem(id: String): RemoteSystemInfo? =
         controllers[id]?.probeRemoteSystem()

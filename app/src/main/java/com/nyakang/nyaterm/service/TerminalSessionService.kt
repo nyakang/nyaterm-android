@@ -19,6 +19,7 @@ import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
 import com.nyakang.nyaterm.core.terminal.HostKeyVerificationRequest
 import com.nyakang.nyaterm.core.terminal.RemoteSystemInfo
+import com.nyakang.nyaterm.core.terminal.TerminalFileContext
 import com.nyakang.nyaterm.core.terminal.TerminalLaunchSpec
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 import com.nyakang.nyaterm.core.terminal.TerminalSessionManager
@@ -67,12 +68,16 @@ class TerminalSessionService : Service() {
         super.onDestroy()
     }
 
-    fun createSession(spec: TerminalLaunchSpec, identity: ResolvedSshIdentity): String {
+    fun createSession(
+        spec: TerminalLaunchSpec,
+        identity: ResolvedSshIdentity,
+        sourceHostId: String?,
+    ): String {
         if (manager.activeSessions().isEmpty()) {
             ensureStarted()
             ensureForeground()
         }
-        return manager.createSession(spec, identity)
+        return manager.createSession(spec, identity, sourceHostId)
     }
 
     fun closeSession(id: String) {
@@ -89,6 +94,8 @@ class TerminalSessionService : Service() {
 
     suspend fun probeRemoteSystem(id: String): RemoteSystemInfo? =
         manager.probeRemoteSystem(id)
+
+    internal fun fileContext(id: String): TerminalFileContext? = manager.fileContext(id)
 
     internal fun controller(id: String): TerminalSession? = manager.controller(id)
 

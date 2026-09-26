@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -32,17 +33,24 @@ import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.files.RemoteFileEntry
 import com.nyakang.nyaterm.core.host.HostProfile
+import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
+import com.nyakang.nyaterm.core.terminal.TerminalSessionStatus
 import java.text.DateFormat
 import java.util.Date
 
 @Composable
 internal fun FilesHostPicker(
     hosts: List<HostProfile>,
+    sessions: List<TerminalSessionSnapshot>,
     errorMessage: String?,
     padding: PaddingValues,
     onConnect: (HostProfile) -> Unit,
+    onConnectSession: (String) -> Unit,
 ) {
-    if (hosts.isEmpty()) {
+    val activeSessions = sessions.filter {
+        it.status == TerminalSessionStatus.STARTING || it.status == TerminalSessionStatus.RUNNING
+    }
+    if (hosts.isEmpty() && activeSessions.isEmpty()) {
         NyaTermPageEmptyState(
             title = stringResource(R.string.files_no_hosts_title),
             summary = stringResource(R.string.files_no_hosts_summary),
@@ -104,6 +112,40 @@ internal fun FilesHostPicker(
                         )
                     }
                 }
+            }
+        }
+        if (activeSessions.isNotEmpty()) {
+            item(key = "sessions-title") {
+                NyaTermText(
+                    text = stringResource(R.string.files_active_sessions),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                    role = NyaTermTextRole.SECTION,
+                )
+            }
+            items(activeSessions, key = { "session-${it.id}" }) { session ->
+                NyaTermCard(modifier = Modifier.fillMaxWidth()) {
+                    NyaTermListItem(
+                        title = session.launchSpec.destination,
+                        summary = buildString {
+                            session.currentRemoteDirectory?.let {
+                                append(it)
+                                append(" · ")
+                            }
+                            append(sessionStatusText(session))
+                        },
+                        icon = Icons.Outlined.Terminal,
+                        onClick = { onConnectSession(session.id) },
+                    )
+                }
+            }
+        }
+        if (hosts.isNotEmpty()) {
+            item(key = "hosts-title") {
+                NyaTermText(
+                    text = stringResource(R.string.files_saved_hosts),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                    role = NyaTermTextRole.SECTION,
+                )
             }
         }
         items(hosts, key = { it.id }) { host ->

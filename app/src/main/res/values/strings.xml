@@ -180,6 +180,10 @@
     <string name="files_connecting_summary">Authenticating and opening a secure SFTP channel.</string>
     <string name="files_connect_failed">Couldn’t open remote files</string>
     <string name="files_refresh">Refresh</string>
+    <string name="files_active_sessions">Active sessions</string>
+    <string name="files_saved_hosts">Saved hosts</string>
+    <string name="files_open_for_session">Browse files</string>
+    <string name="files_open_linked_session">Open linked terminal</string>
     <string name="files_change_host">Change host</string>
     <string name="files_up">Parent folder</string>
     <string name="files_go_to">Go to path</string>

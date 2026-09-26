@@ -14,6 +14,8 @@ import com.jcraft.jsch.ChannelShell
 import com.jcraft.jsch.Session
 import com.nyakang.nyaterm.core.auth.KnownHostRecord
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
+import com.nyakang.nyaterm.core.auth.clearSensitiveData
+import com.nyakang.nyaterm.core.auth.copySensitive
 import com.nyakang.nyaterm.core.ssh.SshConnectionFactory
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalOutput
@@ -52,10 +54,20 @@ data class TerminalSessionSnapshot(
     val id: String,
     val title: String,
     val launchSpec: TerminalLaunchSpec,
+    val sourceHostId: String? = null,
+    val currentRemoteDirectory: String? = null,
     val status: TerminalSessionStatus = TerminalSessionStatus.STARTING,
     val startupPhase: TerminalStartupPhase = TerminalStartupPhase.CONNECTING,
     val exitCode: Int? = null,
     val errorMessage: String? = null,
+)
+
+internal data class TerminalFileContext(
+    val sessionId: String,
+    val sourceHostId: String?,
+    val launchSpec: TerminalLaunchSpec,
+    val identity: ResolvedSshIdentity,
+    val currentRemoteDirectory: String?,
 )
 
 internal class TerminalSession(
@@ -69,6 +81,7 @@ internal class TerminalSession(
     ) -> Unit,
     private val onStartupPhase: (TerminalStartupPhase) -> Unit,
     private val onHostKeyVerification: (KnownHostRecord) -> Boolean,
+    private val onCurrentRemoteDirectory: (String) -> Unit,
 ) : TerminalOutput(), TerminalSessionClient {
     private val appContext = context.applicationContext
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -79,6 +92,12 @@ internal class TerminalSession(
     private val remoteSystemProbeMutex = Mutex()
     private var remoteSystemProbeAttempted = false
     private var cachedRemoteSystemInfo: RemoteSystemInfo? = null
+    @Volatile
+    private var currentRemoteDirectory: String? = snapshot.currentRemoteDirectory
+    private val currentDirectoryParser = Osc7CurrentDirectoryParser { directory ->
+        currentRemoteDirectory = directory
+        onCurrentRemoteDirectory(directory)
+    }
 
     @Volatile
     private var sshSession: Session? = null
@@ -124,6 +143,14 @@ internal class TerminalSession(
     fun refreshView() {
         terminalView.get()?.postInvalidateOnAnimation()
     }
+
+    internal fun fileContext(): TerminalFileContext = TerminalFileContext(
+        sessionId = snapshot.id,
+        sourceHostId = snapshot.sourceHostId,
+        launchSpec = snapshot.launchSpec,
+        identity = identity.copySensitive(),
+        currentRemoteDirectory = currentRemoteDirectory,
+    )
 
     fun resize(
         newColumns: Int,
@@ -191,6 +218,7 @@ internal class TerminalSession(
         outbound.close()
         runCatching { shellChannel?.disconnect() }
         runCatching { sshSession?.disconnect() }
+        identity.clearSensitiveData()
         scope.cancel()
         terminalView.clear()
     }
@@ -334,6 +362,7 @@ internal class TerminalSession(
                 runCatching { sshSession?.disconnect() }
                 shellChannel = null
                 sshSession = null
+                identity.clearSensitiveData()
             }
         }
     }
@@ -358,6 +387,7 @@ internal class TerminalSession(
             if (read < 0) break
             if (read == 0) continue
             val payload = buffer.copyOf(read)
+            currentDirectoryParser.consume(payload)
             mainHandler.post {
                 if (!closed.get()) {
                     emulator.append(payload, payload.size)

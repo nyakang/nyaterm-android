@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
 import com.nyakang.nyaterm.core.terminal.HostKeyVerificationRequest
 import com.nyakang.nyaterm.core.terminal.RemoteSystemInfo
+import com.nyakang.nyaterm.core.terminal.TerminalFileContext
 import com.nyakang.nyaterm.core.terminal.TerminalLaunchSpec
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
@@ -72,7 +73,8 @@ class TerminalSessionViewModel(
     suspend fun createSession(
         spec: TerminalLaunchSpec,
         identity: ResolvedSshIdentity,
-    ): String = awaitService().createSession(spec, identity)
+        sourceHostId: String? = null,
+    ): String = awaitService().createSession(spec, identity, sourceHostId)
 
     fun closeSession(id: String) {
         withService { service ->
@@ -94,6 +96,9 @@ class TerminalSessionViewModel(
 
     suspend fun probeRemoteSystem(id: String): RemoteSystemInfo? =
         awaitService().probeRemoteSystem(id)
+
+    internal fun fileContext(id: String): TerminalFileContext? =
+        serviceState.value?.fileContext(id)
 
     internal fun controller(id: String): TerminalSession? =
         serviceState.value?.controller(id)

@@ -31,6 +31,7 @@ internal fun TerminalScreen(
     session: TerminalSessionSnapshot,
     controller: TerminalSession,
     onBack: () -> Unit,
+    onOpenFiles: () -> Unit,
     terminalSettings: TerminalSettings,
     onTerminalTextSizeChange: (Int) -> Unit,
     onClose: (String) -> Unit,
@@ -58,6 +59,7 @@ internal fun TerminalScreen(
             session = session,
             terminalActive = terminalActive,
             onBack = onBack,
+            onOpenFiles = onOpenFiles,
             onClose = { onClose(session.id) },
             onRemove = { onRemove(session.id) },
         )

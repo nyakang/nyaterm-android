@@ -7,6 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyakang.nyaterm.core.auth.KnownHostRecord
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
+import com.nyakang.nyaterm.core.auth.clearSensitiveData
 import com.nyakang.nyaterm.core.files.FileTransferDirection
 import com.nyakang.nyaterm.core.files.FileTransferManager
 import com.nyakang.nyaterm.core.files.FileTransferTask
@@ -37,6 +38,8 @@ enum class FilesConnectionStatus {
 data class FilesUiState(
     val status: FilesConnectionStatus = FilesConnectionStatus.DISCONNECTED,
     val host: HostProfile? = null,
+    val linkedSessionId: String? = null,
+    val linkedSessionDirectory: RemotePath? = null,
     val homePath: RemotePath? = null,
     val currentPath: RemotePath? = null,
     val entries: List<RemoteFileEntry> = emptyList(),
@@ -61,13 +64,19 @@ class FilesViewModel(
     private var navigationJob: Job? = null
     private val pendingHostKeyResponse = AtomicReference<CompletableDeferred<Boolean>?>(null)
 
-    fun connect(host: HostProfile, identity: ResolvedSshIdentity) {
+    fun connect(
+        host: HostProfile,
+        identity: ResolvedSshIdentity,
+        initialPath: RemotePath? = null,
+        linkedSessionId: String? = null,
+    ) {
         connectionJob?.cancel()
         navigationJob?.cancel()
         closeFileSystem()
         _state.value = FilesUiState(
             status = FilesConnectionStatus.CONNECTING,
             host = host,
+            linkedSessionId = linkedSessionId,
         )
 
         connectionJob = viewModelScope.launch {
@@ -80,13 +89,22 @@ class FilesViewModel(
                     onHostKeyVerification = ::requestHostKeyVerification,
                 )
                 val home = connectedFileSystem.home()
-                val entries = connectedFileSystem.list(home)
+                var openedPath = initialPath ?: home
+                val entries = try {
+                    connectedFileSystem.list(openedPath)
+                } catch (error: Throwable) {
+                    if (openedPath == home) throw error
+                    openedPath = home
+                    connectedFileSystem.list(home)
+                }
                 fileSystem = connectedFileSystem
                 _state.value = FilesUiState(
                     status = FilesConnectionStatus.CONNECTED,
                     host = host,
+                    linkedSessionId = linkedSessionId,
+                    linkedSessionDirectory = initialPath?.takeIf { it == openedPath },
                     homePath = home,
-                    currentPath = home,
+                    currentPath = openedPath,
                     entries = entries,
                 )
             } catch (error: CancellationException) {
@@ -104,6 +122,8 @@ class FilesViewModel(
                         )
                     }
                 }
+            } finally {
+                identity.clearSensitiveData()
             }
         }
     }
@@ -143,6 +163,17 @@ class FilesViewModel(
     fun refresh() {
         val path = _state.value.currentPath ?: return
         navigateTo(path, pushCurrent = false, nextBackStack = _state.value.backStack)
+    }
+
+    fun syncLinkedSessionDirectory(sessionId: String, directory: RemotePath) {
+        val current = _state.value
+        if (current.linkedSessionId != sessionId) return
+        val shouldFollow = current.linkedSessionDirectory == null ||
+            current.currentPath == current.linkedSessionDirectory
+        _state.update { it.copy(linkedSessionDirectory = directory) }
+        if (shouldFollow && current.currentPath != directory) {
+            navigateTo(directory, pushCurrent = false, nextBackStack = current.backStack)
+        }
     }
 
     fun navigateToInput(rawPath: String) {

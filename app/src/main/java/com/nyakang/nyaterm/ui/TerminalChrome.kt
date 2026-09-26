@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
@@ -64,6 +65,7 @@ internal fun TerminalToolbar(
     session: TerminalSessionSnapshot,
     terminalActive: Boolean,
     onBack: () -> Unit,
+    onOpenFiles: () -> Unit,
     onClose: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -100,6 +102,7 @@ internal fun TerminalToolbar(
         )
         TerminalOverflowMenu(
             terminalActive = terminalActive,
+            onOpenFiles = onOpenFiles,
             onClose = onClose,
             onRemove = onRemove,
         )
@@ -153,6 +156,7 @@ internal fun TerminalScrollToBottomButton(
 @Composable
 private fun TerminalOverflowMenu(
     terminalActive: Boolean,
+    onOpenFiles: () -> Unit,
     onClose: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -173,6 +177,14 @@ private fun TerminalOverflowMenu(
                 properties = PopupProperties(focusable = true),
             ) {
                 NyaTermCard(modifier = Modifier.width(190.dp)) {
+                    NyaTermListItem(
+                        title = stringResource(R.string.files_open_for_session),
+                        icon = Icons.Outlined.Folder,
+                        onClick = {
+                            expanded = false
+                            onOpenFiles()
+                        },
+                    )
                     if (terminalActive) {
                         NyaTermListItem(
                             title = stringResource(R.string.session_close),

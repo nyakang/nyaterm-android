@@ -119,3 +119,38 @@ data class ResolvedSshIdentity(
     val auth: ResolvedSshAuth,
     val otp: ResolvedOtp? = null,
 )
+
+internal fun ResolvedSshIdentity.copySensitive(): ResolvedSshIdentity =
+    ResolvedSshIdentity(
+        username = username,
+        auth = when (val currentAuth = auth) {
+            ResolvedSshAuth.None -> ResolvedSshAuth.None
+            ResolvedSshAuth.Agent -> ResolvedSshAuth.Agent
+            is ResolvedSshAuth.Password -> currentAuth.copy(
+                secret = currentAuth.secret?.copyOf(),
+            )
+            is ResolvedSshAuth.PublicKey -> currentAuth.copy(
+                privateKey = currentAuth.privateKey.copyOf(),
+                passphrase = currentAuth.passphrase?.copyOf(),
+            )
+        },
+        otp = otp?.copy(secret = otp.secret.copyOf()),
+    )
+
+internal fun ResolvedSshIdentity.clearSensitiveData() {
+    when (val currentAuth = auth) {
+        ResolvedSshAuth.None,
+        ResolvedSshAuth.Agent,
+        -> Unit
+
+        is ResolvedSshAuth.Password -> {
+            currentAuth.secret?.fill(0)
+        }
+
+        is ResolvedSshAuth.PublicKey -> {
+            currentAuth.privateKey.fill(0)
+            currentAuth.passphrase?.fill(0)
+        }
+    }
+    otp?.secret?.fill(0)
+}

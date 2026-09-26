@@ -13,7 +13,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,7 +36,9 @@ import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.auth.ResolvedSshAuth
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
 import com.nyakang.nyaterm.core.files.RemoteFileEntry
+import com.nyakang.nyaterm.core.files.RemotePath
 import com.nyakang.nyaterm.core.host.HostProfile
+import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
 import kotlinx.coroutines.launch
 
 private enum class FilesCreateKind {
@@ -46,14 +50,24 @@ private enum class FilesCreateKind {
 internal fun RemoteFilesScreen(
     padding: PaddingValues,
     hosts: List<HostProfile>,
+    sessions: List<TerminalSessionSnapshot>,
     filesViewModel: FilesViewModel,
     onResolveHostIdentity: suspend (HostProfile) -> ResolvedSshIdentity,
+    onConnectSession: (String) -> Unit,
+    onOpenSession: (String) -> Unit,
 ) {
     val state by filesViewModel.state.collectAsStateWithLifecycle()
     val transfers by filesViewModel.transfers.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
+    val linkedSession = sessions.firstOrNull { it.id == state.linkedSessionId }
+
+    LaunchedEffect(linkedSession?.id, linkedSession?.currentRemoteDirectory) {
+        val sessionId = linkedSession?.id ?: return@LaunchedEffect
+        val directory = linkedSession.currentRemoteDirectory ?: return@LaunchedEffect
+        filesViewModel.syncLinkedSessionDirectory(sessionId, RemotePath(directory))
+    }
 
     var pendingPasswordHost by remember { mutableStateOf<HostProfile?>(null) }
     var pendingDownloadEntry by remember { mutableStateOf<RemoteFileEntry?>(null) }
@@ -299,6 +313,15 @@ internal fun RemoteFilesScreen(
                         )
                     }
                     if (connected) {
+                        state.linkedSessionId?.let { sessionId ->
+                            FilesHeaderButton(
+                                icon = Icons.Outlined.Terminal,
+                                contentDescription = stringResource(R.string.files_open_linked_session),
+                                onClick = { onOpenSession(sessionId) },
+                            )
+                        }
+                    }
+                    if (connected) {
                         FilesHeaderButton(
                             icon = Icons.Outlined.SwapHoriz,
                             contentDescription = stringResource(R.string.files_change_host),
@@ -325,9 +348,11 @@ internal fun RemoteFilesScreen(
             FilesConnectionStatus.FAILED,
             -> FilesHostPicker(
                 hosts = hosts,
+                sessions = sessions,
                 errorMessage = state.errorMessage,
                 padding = contentPadding,
                 onConnect = ::connectHost,
+                onConnectSession = onConnectSession,
             )
 
             FilesConnectionStatus.CONNECTING -> FilesConnectingState(
