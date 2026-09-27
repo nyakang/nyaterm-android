@@ -120,6 +120,7 @@ class AgentViewModel(
 
     fun send(
         readTerminal: suspend (String) -> AgentTerminalContext?,
+        executeCommand: suspend (String, String) -> String,
     ) {
         val current = _state.value
         if (current.isBusy) return
@@ -147,7 +148,7 @@ class AgentViewModel(
                 errorMessage = null,
             )
         }
-        launchCompletion(sessionId, readTerminal)
+        launchAgentLoop(sessionId, readTerminal, executeCommand)
     }
 
     fun approveCommand(
@@ -164,74 +165,48 @@ class AgentViewModel(
             .firstOrNull { it.id == proposalId && it.status == AgentCommandStatus.PENDING }
             ?: return
 
-        updateCommand(proposalId) { it.copy(status = AgentCommandStatus.RUNNING, output = null) }
-        _state.update { it.copy(activity = AgentActivity.EXECUTING, errorMessage = null) }
-
         activeJob = viewModelScope.launch {
             try {
-                val output = executeCommand(sessionId, proposal.command)
-                updateCommand(proposalId) {
-                    it.copy(
-                        status = AgentCommandStatus.COMPLETED,
-                        output = output.takeLast(MAX_TOOL_OUTPUT_CHARS),
-                    )
-                }
-                val toolMessage = AgentMessage(
-                    role = AgentMessageRole.TOOL,
-                    text = buildString {
-                        append("Executed command: ")
-                        append(proposal.command)
-                        append("\nTerminal result:\n")
-                        append(output.takeLast(MAX_TOOL_OUTPUT_CHARS))
-                    },
-                )
-                _state.update {
-                    it.copy(
-                        messages = it.messages + toolMessage,
-                        activity = AgentActivity.THINKING,
-                    )
-                }
-                appendCompletion(sessionId, readTerminal)
+                executeProposal(sessionId, proposal, executeCommand)
+                runAgentLoop(sessionId, readTerminal, executeCommand)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
                 val message = userFacingError(error)
-                updateCommand(proposalId) {
-                    it.copy(
-                        status = AgentCommandStatus.FAILED,
-                        output = message,
-                    )
-                }
                 _state.update {
                     it.copy(
                         activity = null,
                         errorMessage = message,
                     )
                 }
-            } finally {
-                if (_state.value.activity == AgentActivity.EXECUTING) {
-                    _state.update { it.copy(activity = null) }
-                }
             }
         }
     }
 
-    fun rejectCommand(proposalId: String) {
+    fun rejectCommand(
+        proposalId: String,
+        readTerminal: suspend (String) -> AgentTerminalContext?,
+        executeCommand: suspend (String, String) -> String,
+    ) {
         if (_state.value.isBusy) return
-        val proposal = _state.value.messages
+        val current = _state.value
+        val sessionId = current.selectedSessionId ?: return
+        val proposal = current.messages
             .asSequence()
             .mapNotNull(AgentMessage::command)
             .firstOrNull { it.id == proposalId && it.status == AgentCommandStatus.PENDING }
             ?: return
         updateCommand(proposalId) { it.copy(status = AgentCommandStatus.REJECTED) }
-        _state.update {
-            it.copy(
-                messages = it.messages + AgentMessage(
-                    role = AgentMessageRole.TOOL,
-                    text = "User rejected command: ${proposal.command}",
-                ),
-            )
-        }
+        appendToolMessage(
+            text = if (proposal.toolCallId != null) {
+                "The user rejected this terminal command. Choose a different approach if one is available."
+            } else {
+                "User rejected command: ${proposal.command}\n" +
+                    "Choose a different approach if one is available."
+            },
+            toolCallId = proposal.toolCallId,
+        )
+        launchAgentLoop(sessionId, readTerminal, executeCommand)
     }
 
     fun cancelThinking() {
@@ -241,14 +216,15 @@ class AgentViewModel(
         _state.update { it.copy(activity = null) }
     }
 
-    private fun launchCompletion(
+    private fun launchAgentLoop(
         sessionId: String,
         readTerminal: suspend (String) -> AgentTerminalContext?,
+        executeCommand: suspend (String, String) -> String,
     ) {
         activeJob?.cancel()
         activeJob = viewModelScope.launch {
             try {
-                appendCompletion(sessionId, readTerminal)
+                runAgentLoop(sessionId, readTerminal, executeCommand)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
@@ -259,44 +235,168 @@ class AgentViewModel(
                         errorMessage = message,
                     )
                 }
-            } finally {
-                if (_state.value.activity == AgentActivity.THINKING) {
-                    _state.update { it.copy(activity = null) }
-                }
             }
         }
     }
 
-    private suspend fun appendCompletion(
+    private suspend fun runAgentLoop(
         sessionId: String,
         readTerminal: suspend (String) -> AgentTerminalContext?,
+        executeCommand: suspend (String, String) -> String,
     ) {
+        var autoExecutedSteps = 0
+        while (true) {
+            _state.update {
+                it.copy(
+                    activity = AgentActivity.THINKING,
+                    errorMessage = null,
+                )
+            }
+            val proposal = requestNextStep(sessionId, readTerminal)
+            if (proposal == null) {
+                _state.update { it.copy(activity = null) }
+                return
+            }
+            if (
+                !AgentCommandClassifier.canAutoExecute(proposal.command) ||
+                autoExecutedSteps >= MAX_AUTO_READ_ONLY_STEPS
+            ) {
+                _state.update { it.copy(activity = null) }
+                return
+            }
+
+            executeProposal(sessionId, proposal, executeCommand)
+            autoExecutedSteps++
+        }
+    }
+
+    private suspend fun requestNextStep(
+        sessionId: String,
+        readTerminal: suspend (String) -> AgentTerminalContext?,
+    ): AgentCommandProposal? {
         val terminal = readTerminal(sessionId)
             ?: throw IllegalStateException("Terminal session is unavailable")
         val snapshot = _state.value
         val settings = snapshot.provider
-        val reply = client.complete(
-            settings = settings,
-            apiKey = settingsRepository.readApiKey(settings),
-            messages = snapshot.messages,
-            terminal = terminal,
+        val history = snapshot.messages.filterNot(AgentMessage::isStreaming)
+        val streamingMessage = AgentMessage(
+            role = AgentMessageRole.ASSISTANT,
+            text = "",
+            isStreaming = true,
         )
-        val proposal = reply.command?.let { command ->
-            AgentCommandProposal(
-                command = command,
-                reason = reply.commandReason.orEmpty().ifBlank { reply.reply },
-                risk = AgentCommandClassifier.classify(command),
-            )
+        _state.update {
+            it.copy(messages = it.messages + streamingMessage)
         }
+
+        return try {
+            val reply = client.complete(
+                settings = settings,
+                apiKey = settingsRepository.readApiKey(settings),
+                messages = history,
+                terminal = terminal,
+                onPartialReply = { partial ->
+                    updateMessage(streamingMessage.id) { message ->
+                        message.copy(text = partial, isStreaming = true)
+                    }
+                },
+            )
+            val proposal = reply.command?.let { command ->
+                AgentCommandProposal(
+                    command = command,
+                    reason = reply.commandReason.orEmpty().ifBlank { reply.reply },
+                    risk = AgentCommandClassifier.classify(command),
+                    toolCallId = reply.toolCallId,
+                    toolName = reply.toolName,
+                )
+            }
+            updateMessage(streamingMessage.id) { message ->
+                message.copy(
+                    text = reply.reply,
+                    command = proposal,
+                    isStreaming = false,
+                )
+            }
+            proposal
+        } catch (error: Throwable) {
+            _state.update { state ->
+                state.copy(messages = state.messages.filterNot { it.id == streamingMessage.id })
+            }
+            throw error
+        }
+    }
+
+    private suspend fun executeProposal(
+        sessionId: String,
+        proposal: AgentCommandProposal,
+        executeCommand: suspend (String, String) -> String,
+    ) {
+        updateCommand(proposal.id) {
+            it.copy(status = AgentCommandStatus.RUNNING, output = null)
+        }
+        _state.update {
+            it.copy(activity = AgentActivity.EXECUTING, errorMessage = null)
+        }
+
+        try {
+            val output = executeCommand(sessionId, proposal.command)
+            val truncatedOutput = output.takeLast(MAX_TOOL_OUTPUT_CHARS)
+            updateCommand(proposal.id) {
+                it.copy(
+                    status = AgentCommandStatus.COMPLETED,
+                    output = truncatedOutput,
+                )
+            }
+            appendToolMessage(
+                text = if (proposal.toolCallId != null) {
+                    truncatedOutput.ifBlank { "(command completed with no terminal output)" }
+                } else {
+                    buildString {
+                        append("Executed command: ")
+                        append(proposal.command)
+                        append("\nTerminal result:\n")
+                        append(truncatedOutput.ifBlank { "(no output)" })
+                    }
+                },
+                toolCallId = proposal.toolCallId,
+            )
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            val message = userFacingError(error)
+            updateCommand(proposal.id) {
+                it.copy(
+                    status = AgentCommandStatus.FAILED,
+                    output = message,
+                )
+            }
+            throw error
+        }
+    }
+
+    private fun appendToolMessage(
+        text: String,
+        toolCallId: String? = null,
+    ) {
         _state.update {
             it.copy(
                 messages = it.messages + AgentMessage(
-                    role = AgentMessageRole.ASSISTANT,
-                    text = reply.reply,
-                    command = proposal,
-                ),
-                activity = null,
-                errorMessage = null,
+                    role = AgentMessageRole.TOOL,
+                    text = text,
+                    toolCallId = toolCallId,
+                )
+            )
+        }
+    }
+
+    private fun updateMessage(
+        messageId: String,
+        transform: (AgentMessage) -> AgentMessage,
+    ) {
+        _state.update { state ->
+            state.copy(
+                messages = state.messages.map { message ->
+                    if (message.id == messageId) transform(message) else message
+                }
             )
         }
     }
@@ -332,5 +432,6 @@ class AgentViewModel(
 
     private companion object {
         const val MAX_TOOL_OUTPUT_CHARS = 16 * 1024
+        const val MAX_AUTO_READ_ONLY_STEPS = 8
     }
 }

@@ -148,7 +148,13 @@ internal fun AgentScreen(
                         readTerminal = sessionViewModel::agentContext,
                     )
                 },
-                onReject = agentViewModel::rejectCommand,
+                onReject = { proposalId ->
+                    agentViewModel.rejectCommand(
+                        proposalId = proposalId,
+                        readTerminal = sessionViewModel::agentContext,
+                        executeCommand = sessionViewModel::executeAgentCommand,
+                    )
+                },
             )
 
             state.errorMessage?.let { error ->
@@ -166,7 +172,10 @@ internal fun AgentScreen(
                 onInputChange = agentViewModel::setInput,
                 onOpenSettings = { showSettings = true },
                 onSend = {
-                    agentViewModel.send(readTerminal = sessionViewModel::agentContext)
+                    agentViewModel.send(
+                        readTerminal = sessionViewModel::agentContext,
+                        executeCommand = sessionViewModel::executeAgentCommand,
+                    )
                 },
                 onCancelThinking = agentViewModel::cancelThinking,
             )
@@ -244,6 +253,9 @@ private fun AgentConversation(
     val visibleMessages = remember(messages) {
         messages.filter { it.role != AgentMessageRole.TOOL }
     }
+    val hasVisibleStreamingReply = visibleMessages.lastOrNull()?.let { message ->
+        message.isStreaming && message.text.isNotBlank()
+    } == true
     val listState = rememberLazyListState()
 
     LaunchedEffect(visibleMessages.size, activity) {
@@ -276,7 +288,7 @@ private fun AgentConversation(
             )
         }
 
-        if (activity == AgentActivity.THINKING) {
+        if (activity == AgentActivity.THINKING && !hasVisibleStreamingReply) {
             item {
                 AgentThinkingRow()
             }
@@ -445,12 +457,10 @@ private fun AgentMessageItem(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (message.text.isNotBlank()) {
-                        SelectionContainer {
-                            Text(
-                                text = message.text,
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
+                        AgentMarkdown(
+                            content = message.text,
+                            streaming = message.isStreaming,
+                        )
                     }
                     message.command?.let { proposal ->
                         AgentCommandCard(

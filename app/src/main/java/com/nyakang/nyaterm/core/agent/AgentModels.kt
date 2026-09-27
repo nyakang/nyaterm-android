@@ -40,6 +40,8 @@ data class AgentCommandProposal(
     val command: String,
     val reason: String,
     val risk: AgentCommandRisk,
+    val toolCallId: String? = null,
+    val toolName: String? = null,
     val status: AgentCommandStatus = AgentCommandStatus.PENDING,
     val output: String? = null,
 )
@@ -49,6 +51,8 @@ data class AgentMessage(
     val role: AgentMessageRole,
     val text: String,
     val command: AgentCommandProposal? = null,
+    val toolCallId: String? = null,
+    val isStreaming: Boolean = false,
 )
 
 data class AgentTerminalContext(
@@ -59,8 +63,16 @@ data class AgentTerminalContext(
     val transcript: String,
 )
 
+enum class AgentModelProtocol {
+    NATIVE_TOOL_CALLING,
+    LEGACY_JSON,
+}
+
 data class AgentModelReply(
     val reply: String,
     val command: String? = null,
     val commandReason: String? = null,
+    val toolCallId: String? = null,
+    val toolName: String? = null,
+    val protocol: AgentModelProtocol,
 )

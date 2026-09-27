@@ -21,6 +21,15 @@ object AgentCommandClassifier {
         "lsmem", "journalctl", "dmesg",
     )
 
+    private val sensitiveReadPatterns = listOf(
+        Regex("""(^|[\s/])\.ssh([/\s]|$)""", RegexOption.IGNORE_CASE),
+        Regex("""(^|[\s/])\.env([.\s]|$)""", RegexOption.IGNORE_CASE),
+        Regex("""/etc/(shadow|gshadow)(\s|$)""", RegexOption.IGNORE_CASE),
+        Regex("""(credentials|secrets?)\.(json|ya?ml|toml|ini|conf)(\s|$)""", RegexOption.IGNORE_CASE),
+        Regex("""(id_rsa|id_ed25519|\.pem|\.p12|\.pfx)(\s|$)""", RegexOption.IGNORE_CASE),
+    )
+    private val sensitiveReadCommands = setOf("env", "printenv")
+
     private val shellControlPattern = Regex(
         """(?:;|&&|\|\||\||\n|\$\(|\x60)"""
     )
@@ -75,5 +84,12 @@ object AgentCommandClassifier {
         }
 
         return AgentCommandRisk.MUTATING
+    }
+
+    fun canAutoExecute(command: String): Boolean {
+        if (classify(command) != AgentCommandRisk.READ_ONLY) return false
+        val first = command.trim().substringBefore(' ').substringBefore('\t').lowercase()
+        return first !in sensitiveReadCommands &&
+            sensitiveReadPatterns.none { it.containsMatchIn(command) }
     }
 }
