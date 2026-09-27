@@ -269,7 +269,7 @@
     <string name="agent_auto_read_only">Auto-run safe read-only commands</string>
     <string name="agent_auto_read_only_summary">Allow local policy-approved inspection commands to continue without asking each time.</string>
     <string name="agent_max_auto_steps">Maximum automatic steps</string>
-    <string name="agent_max_auto_steps_summary">Stop an automatic read-only chain after this many terminal steps.</string>
+    <string name="agent_max_auto_steps_summary">Stop automatic command execution after this many terminal steps.</string>
     <string name="agent_terminal_context">Terminal context</string>
     <string name="agent_terminal_context_summary">Maximum amount of recent terminal transcript sent with an Agent request.</string>
     <string name="agent_history_context">Conversation context</string>
@@ -277,7 +277,13 @@
     <string name="agent_context_kb">%1$d KB</string>
     <string name="agent_context_messages">%1$d messages</string>
     <string name="agent_command_confirmation">Command confirmation policy</string>
-    <string name="agent_command_confirmation_summary">Mutating, dangerous, and sensitive-read commands always require explicit confirmation.</string>
+    <string name="agent_command_confirmation_summary">Choose how much command execution Agent may automate.</string>
+    <string name="agent_command_policy_strict">Strict</string>
+    <string name="agent_command_policy_balanced">Balanced (recommended)</string>
+    <string name="agent_command_policy_permissive">Permissive</string>
+    <string name="agent_command_policy_strict_summary">Require confirmation before every command.</string>
+    <string name="agent_command_policy_balanced_summary">Auto-run safe read-only commands. Sensitive reads, mutations, and dangerous commands require confirmation.</string>
+    <string name="agent_command_policy_permissive_summary">Auto-run non-dangerous, non-sensitive commands. Sensitive reads and dangerous commands still require confirmation.</string>
     <string name="agent_command_confirmation_state">Always confirm</string>
     <string name="agent_context_privacy">Terminal context privacy</string>
     <string name="agent_context_privacy_summary">Recent terminal content is sent only when you ask Agent to work. Connection tests do not read terminal content.</string>

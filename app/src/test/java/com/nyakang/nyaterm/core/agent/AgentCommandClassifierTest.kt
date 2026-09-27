@@ -33,14 +33,39 @@ class AgentCommandClassifierTest {
     }
 
     @Test
-    fun onlyAutoExecutesNonSensitiveReadOnlyCommands() {
-        assertTrue(AgentCommandClassifier.canAutoExecute("lsblk -o NAME,TYPE,SIZE,MODEL,TRAN"))
-        assertTrue(AgentCommandClassifier.canAutoExecute("df -h"))
+    fun strictPolicyRequiresConfirmationForEveryCommand() {
+        assertFalse(
+            AgentCommandClassifier.canAutoExecute(
+                "df -h",
+                AgentCommandExecutionPolicy.STRICT,
+            ),
+        )
+    }
 
-        assertFalse(AgentCommandClassifier.canAutoExecute("env"))
-        assertFalse(AgentCommandClassifier.canAutoExecute("printenv PATH"))
-        assertFalse(AgentCommandClassifier.canAutoExecute("cat ~/.ssh/id_ed25519"))
-        assertFalse(AgentCommandClassifier.canAutoExecute("cat /etc/shadow"))
-        assertFalse(AgentCommandClassifier.canAutoExecute("touch marker"))
+    @Test
+    fun balancedPolicyOnlyAutoExecutesNonSensitiveReadOnlyCommands() {
+        assertTrue(AgentCommandClassifier.canAutoExecute("df -h", AgentCommandExecutionPolicy.BALANCED))
+        assertFalse(AgentCommandClassifier.canAutoExecute("env", AgentCommandExecutionPolicy.BALANCED))
+        assertFalse(AgentCommandClassifier.canAutoExecute("cat ~/.ssh/id_ed25519", AgentCommandExecutionPolicy.BALANCED))
+        assertFalse(AgentCommandClassifier.canAutoExecute("touch marker", AgentCommandExecutionPolicy.BALANCED))
+    }
+
+    @Test
+    fun permissivePolicyStillBlocksSensitiveAndDangerousCommands() {
+        assertTrue(
+            AgentCommandClassifier.canAutoExecute(
+                "touch marker",
+                AgentCommandExecutionPolicy.PERMISSIVE,
+            ),
+        )
+        assertFalse(AgentCommandClassifier.canAutoExecute("printenv PATH", AgentCommandExecutionPolicy.PERMISSIVE))
+        assertFalse(
+            AgentCommandClassifier.canAutoExecute(
+                "cat /etc/shadow",
+                AgentCommandExecutionPolicy.PERMISSIVE,
+            ),
+        )
+        assertFalse(AgentCommandClassifier.canAutoExecute("rm -rf /tmp/work", AgentCommandExecutionPolicy.PERMISSIVE))
+        assertFalse(AgentCommandClassifier.canAutoExecute("sudo apt update", AgentCommandExecutionPolicy.PERMISSIVE))
     }
 }

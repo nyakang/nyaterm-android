@@ -7,7 +7,7 @@ data class AgentProviderSettings(
     val model: String = "",
     val apiKeySecretId: String? = null,
     val protocolPreference: AgentProtocolPreference = AgentProtocolPreference.AUTO,
-    val autoExecuteReadOnly: Boolean = true,
+    val commandExecutionPolicy: AgentCommandExecutionPolicy = AgentCommandExecutionPolicy.BALANCED,
     val maxAutoReadOnlySteps: Int = DEFAULT_MAX_AUTO_READ_ONLY_STEPS,
     val terminalContextChars: Int = DEFAULT_TERMINAL_CONTEXT_CHARS,
     val historyMessageCount: Int = DEFAULT_HISTORY_MESSAGE_COUNT,
@@ -27,6 +27,12 @@ enum class AgentProtocolPreference {
     AUTO,
     NATIVE_TOOL_CALLING,
     LEGACY_JSON,
+}
+
+enum class AgentCommandExecutionPolicy {
+    STRICT,
+    BALANCED,
+    PERMISSIVE,
 }
 
 enum class AgentMessageRole {

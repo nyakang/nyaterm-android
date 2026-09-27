@@ -86,10 +86,23 @@ object AgentCommandClassifier {
         return AgentCommandRisk.MUTATING
     }
 
-    fun canAutoExecute(command: String): Boolean {
-        if (classify(command) != AgentCommandRisk.READ_ONLY) return false
+    fun canAutoExecute(
+        command: String,
+        policy: AgentCommandExecutionPolicy,
+    ): Boolean {
+        if (policy == AgentCommandExecutionPolicy.STRICT) return false
+        val risk = classify(command)
+        if (risk == AgentCommandRisk.DANGEROUS || isSensitive(command)) return false
+        return when (policy) {
+            AgentCommandExecutionPolicy.STRICT -> false
+            AgentCommandExecutionPolicy.BALANCED -> risk == AgentCommandRisk.READ_ONLY
+            AgentCommandExecutionPolicy.PERMISSIVE -> true
+        }
+    }
+
+    private fun isSensitive(command: String): Boolean {
         val first = command.trim().substringBefore(' ').substringBefore('\t').lowercase()
-        return first !in sensitiveReadCommands &&
-            sensitiveReadPatterns.none { it.containsMatchIn(command) }
+        return first in sensitiveReadCommands ||
+            sensitiveReadPatterns.any { it.containsMatchIn(command) }
     }
 }

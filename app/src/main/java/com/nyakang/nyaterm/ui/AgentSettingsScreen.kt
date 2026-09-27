@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Switch as MaterialSwitch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,9 +29,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nyakang.nyaterm.R
+import com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy
 import com.nyakang.nyaterm.core.agent.AgentModelProtocol
 import com.nyakang.nyaterm.core.agent.AgentProtocolPreference
-import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
 
 @Composable
 internal fun AgentSettingsScreen(
@@ -68,14 +67,14 @@ internal fun AgentSettingsScreen(
 
     fun savePreferences(
         protocolPreference: AgentProtocolPreference = provider.protocolPreference,
-        autoExecuteReadOnly: Boolean = provider.autoExecuteReadOnly,
+        commandExecutionPolicy: AgentCommandExecutionPolicy = provider.commandExecutionPolicy,
         maxAutoReadOnlySteps: Int = provider.maxAutoReadOnlySteps,
         terminalContextChars: Int = provider.terminalContextChars,
         historyMessageCount: Int = provider.historyMessageCount,
     ) {
         agentViewModel.saveAgentPreferences(
             protocolPreference = protocolPreference,
-            autoExecuteReadOnly = autoExecuteReadOnly,
+            commandExecutionPolicy = commandExecutionPolicy,
             maxAutoReadOnlySteps = maxAutoReadOnlySteps,
             terminalContextChars = terminalContextChars,
             historyMessageCount = historyMessageCount,
@@ -87,6 +86,19 @@ internal fun AgentSettingsScreen(
         stringResource(R.string.agent_protocol_native),
         stringResource(R.string.agent_protocol_legacy),
     )
+    val commandPolicyItems = listOf(
+        stringResource(R.string.agent_command_policy_strict),
+        stringResource(R.string.agent_command_policy_balanced),
+        stringResource(R.string.agent_command_policy_permissive),
+    )
+    val commandPolicySummary = when (provider.commandExecutionPolicy) {
+        AgentCommandExecutionPolicy.STRICT ->
+            stringResource(R.string.agent_command_policy_strict_summary)
+        AgentCommandExecutionPolicy.BALANCED ->
+            stringResource(R.string.agent_command_policy_balanced_summary)
+        AgentCommandExecutionPolicy.PERMISSIVE ->
+            stringResource(R.string.agent_command_policy_permissive_summary)
+    }
     val autoStepValues = listOf(2, 4, 8, 12, 16)
     val terminalContextValues = listOf(4_000, 8_000, 16_000, 32_000)
     val historyValues = listOf(8, 16, 24, 32, 48)
@@ -312,13 +324,6 @@ internal fun AgentSettingsScreen(
 
             AgentSettingsSection(titleRes = R.string.agent_settings_behavior) {
                 NyaTermCard(modifier = Modifier.fillMaxWidth()) {
-                    AgentSwitchPreference(
-                        title = stringResource(R.string.agent_auto_read_only),
-                        summary = stringResource(R.string.agent_auto_read_only_summary),
-                        checked = provider.autoExecuteReadOnly,
-                        onCheckedChange = { savePreferences(autoExecuteReadOnly = it) },
-                    )
-                    NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     AgentChoicePreference(
                         title = stringResource(R.string.agent_max_auto_steps),
                         summary = stringResource(R.string.agent_max_auto_steps_summary),
@@ -350,10 +355,11 @@ internal fun AgentSettingsScreen(
 
             AgentSettingsSection(titleRes = R.string.agent_settings_security) {
                 NyaTermCard(modifier = Modifier.fillMaxWidth()) {
-                    NyaTermListItem(
+                    AgentChoicePreference(
                         title = stringResource(R.string.agent_command_confirmation),
-                        summary = stringResource(R.string.agent_command_confirmation_summary),
-                        trailingText = stringResource(R.string.agent_command_confirmation_state),
+                        summary = commandPolicySummary,
+                        value = commandPolicyItems[provider.commandExecutionPolicy.ordinal],
+                        onClick = { activeChoice = AgentSettingsChoice.COMMAND_EXECUTION_POLICY },
                     )
                     NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     NyaTermListItem(
@@ -377,6 +383,22 @@ internal fun AgentSettingsScreen(
             onSelected = { index ->
                 AgentProtocolPreference.entries.getOrNull(index)?.let {
                     savePreferences(protocolPreference = it)
+                }
+                activeChoice = null
+            },
+            onDismiss = { activeChoice = null },
+            dismissLabel = stringResource(R.string.close),
+            useWindowDialog = true,
+        )
+
+        AgentSettingsChoice.COMMAND_EXECUTION_POLICY -> NyaTermSingleChoiceDialog(
+            show = true,
+            title = stringResource(R.string.agent_command_confirmation),
+            items = commandPolicyItems,
+            selectedIndex = provider.commandExecutionPolicy.ordinal,
+            onSelected = { index ->
+                AgentCommandExecutionPolicy.entries.getOrNull(index)?.let {
+                    savePreferences(commandExecutionPolicy = it)
                 }
                 activeChoice = null
             },
@@ -454,6 +476,7 @@ private fun AgentSettingsSection(
 
 private enum class AgentSettingsChoice {
     PROTOCOL,
+    COMMAND_EXECUTION_POLICY,
     MAX_AUTO_STEPS,
     TERMINAL_CONTEXT,
     HISTORY_CONTEXT,
@@ -473,33 +496,6 @@ private fun AgentChoicePreference(
         trailingText = "$value ›",
         enabled = enabled,
         onClick = onClick,
-    )
-}
-
-@Composable
-private fun AgentSwitchPreference(
-    title: String,
-    summary: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    NyaTermListItem(
-        title = title,
-        summary = summary,
-        onClick = { onCheckedChange(!checked) },
-        trailingContent = {
-            if (LocalUiStyle.current == UiStyle.MIUIX) {
-                MiuixSwitch(
-                    checked = checked,
-                    onCheckedChange = onCheckedChange,
-                )
-            } else {
-                MaterialSwitch(
-                    checked = checked,
-                    onCheckedChange = onCheckedChange,
-                )
-            }
-        },
     )
 }
 

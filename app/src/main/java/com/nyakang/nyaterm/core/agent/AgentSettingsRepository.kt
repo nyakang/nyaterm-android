@@ -29,7 +29,19 @@ class AgentSettingsRepository(context: Context) {
                 runCatching { AgentProtocolPreference.valueOf(stored) }.getOrNull()
             }
             ?: AgentProtocolPreference.AUTO,
-        autoExecuteReadOnly = preferences.getBoolean(KEY_AUTO_EXECUTE_READ_ONLY, true),
+        commandExecutionPolicy = preferences.getString(KEY_COMMAND_EXECUTION_POLICY, null)
+            ?.let { stored ->
+                runCatching { AgentCommandExecutionPolicy.valueOf(stored) }.getOrNull()
+            }
+            ?: if (preferences.contains(KEY_AUTO_EXECUTE_READ_ONLY)) {
+                if (preferences.getBoolean(KEY_AUTO_EXECUTE_READ_ONLY, true)) {
+                    AgentCommandExecutionPolicy.BALANCED
+                } else {
+                    AgentCommandExecutionPolicy.STRICT
+                }
+            } else {
+                AgentCommandExecutionPolicy.BALANCED
+            },
         maxAutoReadOnlySteps = preferences.getInt(
             KEY_MAX_AUTO_READ_ONLY_STEPS,
             AgentProviderSettings.DEFAULT_MAX_AUTO_READ_ONLY_STEPS,
@@ -84,7 +96,7 @@ class AgentSettingsRepository(context: Context) {
 
     fun saveAgentPreferences(
         protocolPreference: AgentProtocolPreference,
-        autoExecuteReadOnly: Boolean,
+        commandExecutionPolicy: AgentCommandExecutionPolicy,
         maxAutoReadOnlySteps: Int,
         terminalContextChars: Int,
         historyMessageCount: Int,
@@ -92,7 +104,7 @@ class AgentSettingsRepository(context: Context) {
         val current = load()
         val normalized = current.copy(
             protocolPreference = protocolPreference,
-            autoExecuteReadOnly = autoExecuteReadOnly,
+            commandExecutionPolicy = commandExecutionPolicy,
             maxAutoReadOnlySteps = maxAutoReadOnlySteps
                 .coerceIn(MIN_AUTO_READ_ONLY_STEPS, MAX_AUTO_READ_ONLY_STEPS),
             terminalContextChars = terminalContextChars
@@ -102,7 +114,8 @@ class AgentSettingsRepository(context: Context) {
         )
         preferences.edit()
             .putString(KEY_PROTOCOL_PREFERENCE, normalized.protocolPreference.name)
-            .putBoolean(KEY_AUTO_EXECUTE_READ_ONLY, normalized.autoExecuteReadOnly)
+            .putString(KEY_COMMAND_EXECUTION_POLICY, normalized.commandExecutionPolicy.name)
+            .remove(KEY_AUTO_EXECUTE_READ_ONLY)
             .putInt(KEY_MAX_AUTO_READ_ONLY_STEPS, normalized.maxAutoReadOnlySteps)
             .putInt(KEY_TERMINAL_CONTEXT_CHARS, normalized.terminalContextChars)
             .putInt(KEY_HISTORY_MESSAGE_COUNT, normalized.historyMessageCount)
@@ -127,6 +140,7 @@ class AgentSettingsRepository(context: Context) {
         const val KEY_MODEL = "model"
         const val KEY_API_KEY_SECRET_ID = "api_key_secret_id"
         const val KEY_PROTOCOL_PREFERENCE = "protocol_preference"
+        const val KEY_COMMAND_EXECUTION_POLICY = "command_execution_policy"
         const val KEY_AUTO_EXECUTE_READ_ONLY = "auto_execute_read_only"
         const val KEY_MAX_AUTO_READ_ONLY_STEPS = "max_auto_read_only_steps"
         const val KEY_TERMINAL_CONTEXT_CHARS = "terminal_context_chars"

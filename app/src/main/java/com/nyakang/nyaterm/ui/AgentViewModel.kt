@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.agent.AgentCommandClassifier
+import com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy
 import com.nyakang.nyaterm.core.agent.AgentCommandProposal
 import com.nyakang.nyaterm.core.agent.AgentCommandStatus
 import com.nyakang.nyaterm.core.agent.AgentMessage
@@ -137,7 +138,7 @@ class AgentViewModel(
 
     fun saveAgentPreferences(
         protocolPreference: AgentProtocolPreference,
-        autoExecuteReadOnly: Boolean,
+        commandExecutionPolicy: AgentCommandExecutionPolicy,
         maxAutoReadOnlySteps: Int,
         terminalContextChars: Int,
         historyMessageCount: Int,
@@ -145,7 +146,7 @@ class AgentViewModel(
         runCatching {
             val saved = settingsRepository.saveAgentPreferences(
                 protocolPreference = protocolPreference,
-                autoExecuteReadOnly = autoExecuteReadOnly,
+                commandExecutionPolicy = commandExecutionPolicy,
                 maxAutoReadOnlySteps = maxAutoReadOnlySteps,
                 terminalContextChars = terminalContextChars,
                 historyMessageCount = historyMessageCount,
@@ -398,8 +399,7 @@ class AgentViewModel(
             }
             val settings = _state.value.provider
             if (
-                !settings.autoExecuteReadOnly ||
-                !AgentCommandClassifier.canAutoExecute(proposal.command) ||
+                !AgentCommandClassifier.canAutoExecute(proposal.command, settings.commandExecutionPolicy) ||
                 autoExecutedSteps >= settings.maxAutoReadOnlySteps
             ) {
                 _state.update { it.copy(activity = null) }

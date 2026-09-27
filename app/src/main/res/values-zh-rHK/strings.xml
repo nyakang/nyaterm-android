@@ -265,7 +265,7 @@
     <string name="agent_auto_read_only">自動執行安全的唯讀命令</string>
     <string name="agent_auto_read_only_summary">允許通過本機安全策略的檢查類命令連續執行，不需每一步確認。</string>
     <string name="agent_max_auto_steps">最大自動步驟</string>
-    <string name="agent_max_auto_steps_summary">唯讀自動鏈達到此步數後暫停，交回給你決定是否繼續。</string>
+    <string name="agent_max_auto_steps_summary">自動指令執行達到此步數後暫停，交回給你決定是否繼續。</string>
     <string name="agent_terminal_context">終端上下文</string>
     <string name="agent_terminal_context_summary">每次請求最多傳送多少最近的終端文字。</string>
     <string name="agent_history_context">對話上下文</string>
@@ -273,7 +273,13 @@
     <string name="agent_context_kb">%1$d KB</string>
     <string name="agent_context_messages">%1$d 則訊息</string>
     <string name="agent_command_confirmation">指令確認策略</string>
-    <string name="agent_command_confirmation_summary">修改型、危險型以及敏感讀取指令始終需要你明確確認。</string>
+    <string name="agent_command_confirmation_summary">選擇 Agent 可以自動執行指令的程度。</string>
+    <string name="agent_command_policy_strict">嚴格</string>
+    <string name="agent_command_policy_balanced">平衡（建議）</string>
+    <string name="agent_command_policy_permissive">寬鬆</string>
+    <string name="agent_command_policy_strict_summary">所有指令執行前都需要你確認。</string>
+    <string name="agent_command_policy_balanced_summary">安全唯讀指令可自動執行；敏感讀取、修改型和危險指令需要確認。</string>
+    <string name="agent_command_policy_permissive_summary">非危險、非敏感指令可自動執行；敏感讀取和危險指令仍需確認。</string>
     <string name="agent_command_confirmation_state">始終確認</string>
     <string name="agent_context_privacy">終端上下文私隱</string>
     <string name="agent_context_privacy_summary">只有在你主動讓 Agent 工作時才會傳送最近的終端內容；連線測試不會讀取終端內容。</string>
