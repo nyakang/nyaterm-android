@@ -53,6 +53,33 @@ class OpenAiCompatibleAgentClient {
         require(settings.model.isNotBlank()) { "Model is not configured" }
         val endpoint = chatCompletionsEndpoint(settings.baseUrl)
         val key = "${settings.baseUrl.trim().trimEnd('/')}|${settings.model}"
+        val requestMessages = historyWindow(messages, settings.historyMessageCount)
+        val requestTerminal = terminal.copy(
+            transcript = terminal.transcript.takeLast(settings.terminalContextChars),
+        )
+
+        when (settings.protocolPreference) {
+            AgentProtocolPreference.NATIVE_TOOL_CALLING -> return@withContext completeNative(
+                endpoint = endpoint,
+                settings = settings,
+                apiKey = apiKey,
+                messages = requestMessages,
+                terminal = requestTerminal,
+                strict = false,
+                onPartialReply = onPartialReply,
+            )
+
+            AgentProtocolPreference.LEGACY_JSON -> return@withContext completeLegacy(
+                endpoint = endpoint,
+                settings = settings,
+                apiKey = apiKey,
+                messages = requestMessages,
+                terminal = requestTerminal,
+                onPartialReply = onPartialReply,
+            )
+
+            AgentProtocolPreference.AUTO -> Unit
+        }
 
         when (protocolModes[key] ?: ProviderProtocolMode.UNKNOWN) {
             ProviderProtocolMode.NATIVE_STRICT -> completeNativeWithDowngrade(
@@ -60,8 +87,8 @@ class OpenAiCompatibleAgentClient {
                 endpoint = endpoint,
                 settings = settings,
                 apiKey = apiKey,
-                messages = messages,
-                terminal = terminal,
+                messages = requestMessages,
+                terminal = requestTerminal,
                 strict = true,
                 onPartialReply = onPartialReply,
             )
@@ -71,8 +98,8 @@ class OpenAiCompatibleAgentClient {
                 endpoint = endpoint,
                 settings = settings,
                 apiKey = apiKey,
-                messages = messages,
-                terminal = terminal,
+                messages = requestMessages,
+                terminal = requestTerminal,
                 strict = false,
                 onPartialReply = onPartialReply,
             )
@@ -81,8 +108,8 @@ class OpenAiCompatibleAgentClient {
                 endpoint = endpoint,
                 settings = settings,
                 apiKey = apiKey,
-                messages = messages,
-                terminal = terminal,
+                messages = requestMessages,
+                terminal = requestTerminal,
                 onPartialReply = onPartialReply,
             )
 
@@ -91,8 +118,8 @@ class OpenAiCompatibleAgentClient {
                 endpoint = endpoint,
                 settings = settings,
                 apiKey = apiKey,
-                messages = messages,
-                terminal = terminal,
+                messages = requestMessages,
+                terminal = requestTerminal,
                 onPartialReply = onPartialReply,
             )
         }
@@ -518,7 +545,7 @@ class OpenAiCompatibleAgentClient {
                 .put("content", nativeSystemPrompt(terminal))
         )
 
-        historyWindow(messages).forEach { message ->
+        messages.forEach { message ->
             when (message.role) {
                 AgentMessageRole.USER -> put(
                     JSONObject()
@@ -652,7 +679,7 @@ class OpenAiCompatibleAgentClient {
                 .put("role", "system")
                 .put("content", legacySystemPrompt(terminal))
         )
-        historyWindow(messages).forEach { message ->
+        messages.forEach { message ->
             val role = when (message.role) {
                 AgentMessageRole.USER -> "user"
                 AgentMessageRole.ASSISTANT -> "assistant"
@@ -673,9 +700,9 @@ class OpenAiCompatibleAgentClient {
         }
     }
 
-    private fun historyWindow(messages: List<AgentMessage>): List<AgentMessage> {
-        if (messages.size <= MAX_HISTORY_MESSAGES) return messages
-        var start = messages.size - MAX_HISTORY_MESSAGES
+    private fun historyWindow(messages: List<AgentMessage>, maxMessages: Int): List<AgentMessage> {
+        if (messages.size <= maxMessages) return messages
+        var start = messages.size - maxMessages
         val first = messages[start]
         if (first.role == AgentMessageRole.TOOL && !first.toolCallId.isNullOrBlank() && start > 0) {
             val previous = messages[start - 1]
@@ -709,7 +736,7 @@ class OpenAiCompatibleAgentClient {
 
         Recent terminal transcript:
         --- terminal ---
-        ${terminal.transcript.takeLast(MAX_TERMINAL_CHARS)}
+        ${terminal.transcript}
         --- end terminal ---
     """.trimIndent()
 
@@ -751,7 +778,7 @@ class OpenAiCompatibleAgentClient {
 
         Recent terminal transcript:
         --- terminal ---
-        ${terminal.transcript.takeLast(MAX_TERMINAL_CHARS)}
+        ${terminal.transcript}
         --- end terminal ---
     """.trimIndent()
 
@@ -975,9 +1002,7 @@ class OpenAiCompatibleAgentClient {
         const val TERMINAL_TOOL_NAME = "terminal_exec"
         const val CONNECT_TIMEOUT_MS = 15_000
         const val READ_TIMEOUT_MS = 90_000
-        const val MAX_HISTORY_MESSAGES = 24
         const val MAX_MESSAGE_CHARS = 12_000
-        const val MAX_TERMINAL_CHARS = 16_000
         const val MAX_PROVIDER_ERROR_CHARS = 2_000
         const val STREAM_UI_INTERVAL_NANOS = 40_000_000L
         val COMPATIBILITY_STATUS_CODES = setOf(400, 404, 422)

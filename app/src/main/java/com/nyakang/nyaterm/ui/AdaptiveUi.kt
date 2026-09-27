@@ -93,7 +93,7 @@ import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.shader.isRenderEffectSupported
@@ -891,7 +891,7 @@ fun NyaTermChoicePreference(
     dismissLabel: String = "Close",
 ) {
     if (LocalUiStyle.current == UiStyle.MIUIX) {
-        OverlayDropdownPreference(
+        WindowDropdownPreference(
             modifier = modifier,
             title = title,
             summary = summary,

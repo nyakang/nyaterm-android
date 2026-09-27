@@ -27,7 +27,6 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
@@ -48,21 +47,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.agent.AgentCommandProposal
 import com.nyakang.nyaterm.core.agent.AgentCommandRisk
@@ -78,7 +72,8 @@ internal fun AgentScreen(
     padding: PaddingValues,
     sessions: List<TerminalSessionSnapshot>,
     sessionViewModel: TerminalSessionViewModel,
-    agentViewModel: AgentViewModel = viewModel(),
+    agentViewModel: AgentViewModel,
+    onOpenSettings: () -> Unit,
 ) {
     val state by agentViewModel.state.collectAsStateWithLifecycle()
     val runningSessions = remember(sessions) {
@@ -86,7 +81,6 @@ internal fun AgentScreen(
     }
     val runningIds = remember(runningSessions) { runningSessions.map(TerminalSessionSnapshot::id) }
     val selectedSession = runningSessions.firstOrNull { it.id == state.selectedSessionId }
-    var showSettings by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(runningIds, state.activity) {
         agentViewModel.ensureSelectedSession(runningIds)
@@ -107,10 +101,10 @@ internal fun AgentScreen(
                             contentDescription = stringResource(R.string.agent_new_chat),
                         )
                     }
-                    IconButton(onClick = { showSettings = true }) {
+                    IconButton(onClick = onOpenSettings) {
                         NyaTermIcon(
                             imageVector = Icons.Outlined.Settings,
-                            contentDescription = stringResource(R.string.agent_model_settings),
+                            contentDescription = stringResource(R.string.agent_settings_title),
                         )
                     }
                 },
@@ -170,7 +164,7 @@ internal fun AgentScreen(
                 selectedSession = selectedSession,
                 activity = state.activity,
                 onInputChange = agentViewModel::setInput,
-                onOpenSettings = { showSettings = true },
+                onOpenSettings = onOpenSettings,
                 onSend = {
                     agentViewModel.send(
                         readTerminal = sessionViewModel::agentContext,
@@ -180,22 +174,6 @@ internal fun AgentScreen(
                 onCancelThinking = agentViewModel::cancelThinking,
             )
         }
-    }
-
-    if (showSettings) {
-        AgentProviderDialog(
-            provider = state.provider,
-            onDismiss = { showSettings = false },
-            onSave = { baseUrl, model, apiKey, clearKey ->
-                agentViewModel.saveProvider(
-                    baseUrl = baseUrl,
-                    model = model,
-                    apiKey = apiKey,
-                    clearApiKey = clearKey,
-                )
-                showSettings = false
-            },
-        )
     }
 }
 
@@ -837,94 +815,6 @@ private fun AgentComposer(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun AgentProviderDialog(
-    provider: AgentProviderSettings,
-    onDismiss: () -> Unit,
-    onSave: (String, String, String?, Boolean) -> Unit,
-) {
-    var baseUrl by remember(provider) { mutableStateOf(provider.baseUrl) }
-    var model by remember(provider) { mutableStateOf(provider.model) }
-    var apiKey by remember { mutableStateOf("") }
-    var clearApiKey by remember { mutableStateOf(false) }
-
-    NyaTermDialog(
-        show = true,
-        title = stringResource(R.string.agent_model_settings),
-        confirmLabel = stringResource(R.string.save),
-        dismissLabel = stringResource(R.string.close),
-        confirmEnabled = baseUrl.isNotBlank() && model.isNotBlank(),
-        onConfirm = {
-            onSave(
-                baseUrl,
-                model,
-                apiKey.takeIf(String::isNotBlank),
-                clearApiKey,
-            )
-        },
-        onDismiss = onDismiss,
-    ) {
-        NyaTermText(
-            text = stringResource(R.string.agent_model_settings_summary),
-            role = NyaTermTextRole.BODY_SMALL,
-            tone = NyaTermTextTone.SECONDARY,
-        )
-        NyaTermTextField(
-            value = baseUrl,
-            onValueChange = { baseUrl = it },
-            label = stringResource(R.string.agent_base_url),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        NyaTermTextField(
-            value = model,
-            onValueChange = { model = it },
-            label = stringResource(R.string.agent_model),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        NyaTermTextField(
-            value = apiKey,
-            onValueChange = {
-                apiKey = it
-                if (it.isNotBlank()) clearApiKey = false
-            },
-            label = if (provider.hasApiKey && !clearApiKey) {
-                stringResource(R.string.agent_api_key_saved)
-            } else {
-                stringResource(R.string.agent_api_key)
-            },
-            modifier = Modifier.fillMaxWidth(),
-            visualTransformation = PasswordVisualTransformation(),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Key,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            NyaTermText(
-                text = stringResource(R.string.agent_api_key_security),
-                modifier = Modifier.weight(1f),
-                role = NyaTermTextRole.CAPTION,
-                tone = NyaTermTextTone.SECONDARY,
-            )
-        }
-        if (provider.hasApiKey && !clearApiKey) {
-            NyaTermTextButton(
-                text = stringResource(R.string.agent_remove_api_key),
-                onClick = {
-                    clearApiKey = true
-                    apiKey = ""
-                },
-            )
         }
     }
 }

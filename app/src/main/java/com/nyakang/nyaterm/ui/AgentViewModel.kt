@@ -1,6 +1,7 @@
 package com.nyakang.nyaterm.ui
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nyakang.nyaterm.R
@@ -9,7 +10,9 @@ import com.nyakang.nyaterm.core.agent.AgentCommandProposal
 import com.nyakang.nyaterm.core.agent.AgentCommandStatus
 import com.nyakang.nyaterm.core.agent.AgentMessage
 import com.nyakang.nyaterm.core.agent.AgentMessageRole
+import com.nyakang.nyaterm.core.agent.AgentModelProtocol
 import com.nyakang.nyaterm.core.agent.AgentProviderSettings
+import com.nyakang.nyaterm.core.agent.AgentProtocolPreference
 import com.nyakang.nyaterm.core.agent.AgentSettingsRepository
 import com.nyakang.nyaterm.core.agent.AgentTerminalContext
 import com.nyakang.nyaterm.core.agent.AgentModelProtocolException
@@ -28,6 +31,13 @@ enum class AgentActivity {
     EXECUTING,
 }
 
+data class AgentConnectionTestUiState(
+    val isTesting: Boolean = false,
+    val protocol: AgentModelProtocol? = null,
+    val latencyMs: Long? = null,
+    val errorMessage: String? = null,
+)
+
 data class AgentUiState(
     val provider: AgentProviderSettings = AgentProviderSettings(),
     val selectedSessionId: String? = null,
@@ -35,6 +45,7 @@ data class AgentUiState(
     val messages: List<AgentMessage> = emptyList(),
     val activity: AgentActivity? = null,
     val errorMessage: String? = null,
+    val connectionTest: AgentConnectionTestUiState = AgentConnectionTestUiState(),
 ) {
     val isBusy: Boolean
         get() = activity != null
@@ -110,10 +121,106 @@ class AgentViewModel(
                 newApiKey = apiKey,
                 clearApiKey = clearApiKey,
             )
-            _state.update { it.copy(provider = saved, errorMessage = null) }
+            _state.update {
+                it.copy(
+                    provider = saved,
+                    errorMessage = null,
+                    connectionTest = AgentConnectionTestUiState(),
+                )
+            }
         }.onFailure { error ->
             _state.update {
                 it.copy(errorMessage = error.message ?: error.javaClass.simpleName)
+            }
+        }
+    }
+
+    fun saveAgentPreferences(
+        protocolPreference: AgentProtocolPreference,
+        autoExecuteReadOnly: Boolean,
+        maxAutoReadOnlySteps: Int,
+        terminalContextChars: Int,
+        historyMessageCount: Int,
+    ) {
+        runCatching {
+            val saved = settingsRepository.saveAgentPreferences(
+                protocolPreference = protocolPreference,
+                autoExecuteReadOnly = autoExecuteReadOnly,
+                maxAutoReadOnlySteps = maxAutoReadOnlySteps,
+                terminalContextChars = terminalContextChars,
+                historyMessageCount = historyMessageCount,
+            )
+            _state.update {
+                it.copy(
+                    provider = saved,
+                    errorMessage = null,
+                    connectionTest = AgentConnectionTestUiState(),
+                )
+            }
+        }.onFailure { error ->
+            _state.update {
+                it.copy(errorMessage = error.message ?: error.javaClass.simpleName)
+            }
+        }
+    }
+
+    fun testConnection() {
+        val current = _state.value
+        if (current.isBusy || current.connectionTest.isTesting) return
+        if (current.provider.model.isBlank()) {
+            _state.update {
+                it.copy(
+                    connectionTest = AgentConnectionTestUiState(
+                        errorMessage = getApplication<Application>()
+                            .getString(R.string.agent_test_model_required),
+                    ),
+                )
+            }
+            return
+        }
+
+        _state.update {
+            it.copy(connectionTest = AgentConnectionTestUiState(isTesting = true))
+        }
+        viewModelScope.launch {
+            val startedAt = SystemClock.elapsedRealtime()
+            try {
+                val settings = _state.value.provider
+                val reply = client.complete(
+                    settings = settings,
+                    apiKey = settingsRepository.readApiKey(settings),
+                    messages = listOf(
+                        AgentMessage(
+                            role = AgentMessageRole.USER,
+                            text = "Reply with OK. Do not call terminal tools.",
+                        ),
+                    ),
+                    terminal = AgentTerminalContext(
+                        sessionId = "settings-test",
+                        title = "Agent settings test",
+                        destination = "not connected",
+                        currentDirectory = null,
+                        transcript = "",
+                    ),
+                )
+                _state.update {
+                    it.copy(
+                        connectionTest = AgentConnectionTestUiState(
+                            protocol = reply.protocol,
+                            latencyMs = SystemClock.elapsedRealtime() - startedAt,
+                        ),
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                _state.update {
+                    it.copy(
+                        connectionTest = AgentConnectionTestUiState(
+                            errorMessage = userFacingError(error),
+                        ),
+                    )
+                }
             }
         }
     }
@@ -257,9 +364,11 @@ class AgentViewModel(
                 _state.update { it.copy(activity = null) }
                 return
             }
+            val settings = _state.value.provider
             if (
+                !settings.autoExecuteReadOnly ||
                 !AgentCommandClassifier.canAutoExecute(proposal.command) ||
-                autoExecutedSteps >= MAX_AUTO_READ_ONLY_STEPS
+                autoExecutedSteps >= settings.maxAutoReadOnlySteps
             ) {
                 _state.update { it.copy(activity = null) }
                 return
@@ -432,6 +541,5 @@ class AgentViewModel(
 
     private companion object {
         const val MAX_TOOL_OUTPUT_CHARS = 16 * 1024
-        const val MAX_AUTO_READ_ONLY_STEPS = 8
     }
 }

@@ -24,6 +24,24 @@ class AgentSettingsRepository(context: Context) {
         apiKeySecretId = preferences.getString(KEY_API_KEY_SECRET_ID, null)
             ?.trim()
             ?.takeIf(String::isNotEmpty),
+        protocolPreference = preferences.getString(KEY_PROTOCOL_PREFERENCE, null)
+            ?.let { stored ->
+                runCatching { AgentProtocolPreference.valueOf(stored) }.getOrNull()
+            }
+            ?: AgentProtocolPreference.AUTO,
+        autoExecuteReadOnly = preferences.getBoolean(KEY_AUTO_EXECUTE_READ_ONLY, true),
+        maxAutoReadOnlySteps = preferences.getInt(
+            KEY_MAX_AUTO_READ_ONLY_STEPS,
+            AgentProviderSettings.DEFAULT_MAX_AUTO_READ_ONLY_STEPS,
+        ).coerceIn(MIN_AUTO_READ_ONLY_STEPS, MAX_AUTO_READ_ONLY_STEPS),
+        terminalContextChars = preferences.getInt(
+            KEY_TERMINAL_CONTEXT_CHARS,
+            AgentProviderSettings.DEFAULT_TERMINAL_CONTEXT_CHARS,
+        ).coerceIn(MIN_TERMINAL_CONTEXT_CHARS, MAX_TERMINAL_CONTEXT_CHARS),
+        historyMessageCount = preferences.getInt(
+            KEY_HISTORY_MESSAGE_COUNT,
+            AgentProviderSettings.DEFAULT_HISTORY_MESSAGE_COUNT,
+        ).coerceIn(MIN_HISTORY_MESSAGE_COUNT, MAX_HISTORY_MESSAGE_COUNT),
     )
 
     fun save(
@@ -51,7 +69,7 @@ class AgentSettingsRepository(context: Context) {
                 )
             }
 
-        val normalized = AgentProviderSettings(
+        val normalized = current.copy(
             baseUrl = baseUrl.trim().trimEnd('/'),
             model = model.trim(),
             apiKeySecretId = secretId,
@@ -60,6 +78,34 @@ class AgentSettingsRepository(context: Context) {
             .putString(KEY_BASE_URL, normalized.baseUrl)
             .putString(KEY_MODEL, normalized.model)
             .putString(KEY_API_KEY_SECRET_ID, normalized.apiKeySecretId)
+            .apply()
+        return normalized
+    }
+
+    fun saveAgentPreferences(
+        protocolPreference: AgentProtocolPreference,
+        autoExecuteReadOnly: Boolean,
+        maxAutoReadOnlySteps: Int,
+        terminalContextChars: Int,
+        historyMessageCount: Int,
+    ): AgentProviderSettings {
+        val current = load()
+        val normalized = current.copy(
+            protocolPreference = protocolPreference,
+            autoExecuteReadOnly = autoExecuteReadOnly,
+            maxAutoReadOnlySteps = maxAutoReadOnlySteps
+                .coerceIn(MIN_AUTO_READ_ONLY_STEPS, MAX_AUTO_READ_ONLY_STEPS),
+            terminalContextChars = terminalContextChars
+                .coerceIn(MIN_TERMINAL_CONTEXT_CHARS, MAX_TERMINAL_CONTEXT_CHARS),
+            historyMessageCount = historyMessageCount
+                .coerceIn(MIN_HISTORY_MESSAGE_COUNT, MAX_HISTORY_MESSAGE_COUNT),
+        )
+        preferences.edit()
+            .putString(KEY_PROTOCOL_PREFERENCE, normalized.protocolPreference.name)
+            .putBoolean(KEY_AUTO_EXECUTE_READ_ONLY, normalized.autoExecuteReadOnly)
+            .putInt(KEY_MAX_AUTO_READ_ONLY_STEPS, normalized.maxAutoReadOnlySteps)
+            .putInt(KEY_TERMINAL_CONTEXT_CHARS, normalized.terminalContextChars)
+            .putInt(KEY_HISTORY_MESSAGE_COUNT, normalized.historyMessageCount)
             .apply()
         return normalized
     }
@@ -80,5 +126,17 @@ class AgentSettingsRepository(context: Context) {
         const val KEY_BASE_URL = "base_url"
         const val KEY_MODEL = "model"
         const val KEY_API_KEY_SECRET_ID = "api_key_secret_id"
+        const val KEY_PROTOCOL_PREFERENCE = "protocol_preference"
+        const val KEY_AUTO_EXECUTE_READ_ONLY = "auto_execute_read_only"
+        const val KEY_MAX_AUTO_READ_ONLY_STEPS = "max_auto_read_only_steps"
+        const val KEY_TERMINAL_CONTEXT_CHARS = "terminal_context_chars"
+        const val KEY_HISTORY_MESSAGE_COUNT = "history_message_count"
+
+        const val MIN_AUTO_READ_ONLY_STEPS = 1
+        const val MAX_AUTO_READ_ONLY_STEPS = 16
+        const val MIN_TERMINAL_CONTEXT_CHARS = 4_000
+        const val MAX_TERMINAL_CONTEXT_CHARS = 32_000
+        const val MIN_HISTORY_MESSAGE_COUNT = 8
+        const val MAX_HISTORY_MESSAGE_COUNT = 48
     }
 }
