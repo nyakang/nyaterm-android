@@ -151,10 +151,16 @@ class AgentViewModel(
                 historyMessageCount = historyMessageCount,
             )
             _state.update {
+                val protocolChanged =
+                    it.provider.protocolPreference != saved.protocolPreference
                 it.copy(
                     provider = saved,
                     errorMessage = null,
-                    connectionTest = AgentConnectionTestUiState(),
+                    connectionTest = if (protocolChanged) {
+                        AgentConnectionTestUiState()
+                    } else {
+                        it.connectionTest
+                    },
                 )
             }
         }.onFailure { error ->
@@ -164,10 +170,24 @@ class AgentViewModel(
         }
     }
 
-    fun testConnection() {
+    fun clearConnectionTest() {
+        val current = _state.value.connectionTest
+        if (!current.isTesting && current != AgentConnectionTestUiState()) {
+            _state.update { it.copy(connectionTest = AgentConnectionTestUiState()) }
+        }
+    }
+
+    fun testConnection(
+        baseUrl: String,
+        model: String,
+        apiKey: String?,
+        clearApiKey: Boolean = false,
+    ) {
         val current = _state.value
         if (current.isBusy || current.connectionTest.isTesting) return
-        if (current.provider.model.isBlank()) {
+        val normalizedBaseUrl = baseUrl.trim().trimEnd('/')
+        val normalizedModel = model.trim()
+        if (normalizedModel.isBlank()) {
             _state.update {
                 it.copy(
                     connectionTest = AgentConnectionTestUiState(
@@ -185,10 +205,22 @@ class AgentViewModel(
         viewModelScope.launch {
             val startedAt = SystemClock.elapsedRealtime()
             try {
-                val settings = _state.value.provider
+                val latestProvider = _state.value.provider
+                val settings = latestProvider.copy(
+                    baseUrl = normalizedBaseUrl,
+                    model = normalizedModel,
+                )
+                val testApiKey = apiKey
+                    ?.trim()
+                    ?.takeIf(String::isNotEmpty)
+                    ?: if (clearApiKey) {
+                        null
+                    } else {
+                        settingsRepository.readApiKey(latestProvider)
+                    }
                 val reply = client.complete(
                     settings = settings,
-                    apiKey = settingsRepository.readApiKey(settings),
+                    apiKey = testApiKey,
                     messages = listOf(
                         AgentMessage(
                             role = AgentMessageRole.USER,
