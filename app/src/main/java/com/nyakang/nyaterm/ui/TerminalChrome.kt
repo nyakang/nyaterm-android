@@ -69,6 +69,7 @@ internal fun TerminalToolbar(
     onBack: () -> Unit,
     onOpenFiles: () -> Unit,
     onClose: () -> Unit,
+    onDisconnect: () -> Unit,
     onRemove: () -> Unit,
 ) {
     Row(
@@ -108,6 +109,7 @@ internal fun TerminalToolbar(
             palette = palette,
             onOpenFiles = onOpenFiles,
             onClose = onClose,
+            onDisconnect = onDisconnect,
             onRemove = onRemove,
         )
     }
@@ -166,6 +168,7 @@ private fun TerminalOverflowMenu(
     palette: NyaTerminalPalette,
     onOpenFiles: () -> Unit,
     onClose: () -> Unit,
+    onDisconnect: () -> Unit,
     onRemove: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -194,12 +197,19 @@ private fun TerminalOverflowMenu(
                             onOpenFiles()
                         },
                     )
+                    NyaTermListItem(
+                        title = stringResource(R.string.session_close),
+                        onClick = {
+                            expanded = false
+                            onClose()
+                        },
+                    )
                     if (terminalActive) {
                         NyaTermListItem(
-                            title = stringResource(R.string.session_close),
+                            title = stringResource(R.string.session_disconnect),
                             onClick = {
                                 expanded = false
-                                onClose()
+                                onDisconnect()
                             },
                         )
                     } else {

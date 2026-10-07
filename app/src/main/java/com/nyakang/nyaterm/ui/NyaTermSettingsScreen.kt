@@ -69,14 +69,8 @@ fun NyaTermSettingsScreen(
                     end = 16.dp,
                     bottom = contentPadding.calculateBottomPadding() + 12.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            NyaTermText(
-                text = stringResource(R.string.appearance),
-                role = NyaTermTextRole.SECTION,
-                tone = NyaTermTextTone.ACCENT,
-            )
-
             NyaTermCard(modifier = Modifier.fillMaxWidth()) {
                 NyaTermChoicePreference(
                     title = stringResource(R.string.interface_style),
@@ -98,12 +92,6 @@ fun NyaTermSettingsScreen(
                 )
             }
 
-            NyaTermText(
-                text = stringResource(R.string.security_auth),
-                role = NyaTermTextRole.SECTION,
-                tone = NyaTermTextTone.ACCENT,
-            )
-
             NyaTermCard(modifier = Modifier.fillMaxWidth()) {
                 NyaTermListItem(
                     title = stringResource(R.string.security_auth),
@@ -112,12 +100,6 @@ fun NyaTermSettingsScreen(
                     onClick = onOpenSecurity,
                 )
             }
-
-            NyaTermText(
-                text = stringResource(R.string.terminal_settings),
-                role = NyaTermTextRole.SECTION,
-                tone = NyaTermTextTone.ACCENT,
-            )
 
             NyaTermCard(modifier = Modifier.fillMaxWidth()) {
                 NyaTermChoicePreference(

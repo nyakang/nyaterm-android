@@ -335,7 +335,8 @@ internal fun NyaTermScaffold(
                         onOpenFiles = { openFilesForSession(session.id) },
                         terminalSettings = terminalSettingsState.value,
                         onTerminalTextSizeChange = terminalSettingsState::setTextSize,
-                        onClose = sessionViewModel::closeSession,
+                        onClose = ::pop,
+                        onDisconnect = sessionViewModel::closeSession,
                         onRemove = {
                             sessionViewModel.removeSession(it)
                             pop()

@@ -93,7 +93,7 @@ import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.window.WindowDialog as MiuixWindowDialog
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -889,15 +889,17 @@ fun NyaTermChoicePreference(
     onSelectedIndexChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    enabled: Boolean = true,
     dismissLabel: String = "Close",
 ) {
     if (LocalUiStyle.current == UiStyle.MIUIX) {
-        WindowDropdownPreference(
+        OverlayDropdownPreference(
             modifier = modifier,
             title = title,
             summary = summary,
             items = items,
             selectedIndex = selectedIndex,
+            enabled = enabled,
             onSelectedIndexChange = onSelectedIndexChange,
             startAction = {
                 icon?.let {
@@ -918,6 +920,7 @@ fun NyaTermChoicePreference(
             summary = summary,
             icon = icon,
             trailingText = items.getOrNull(selectedIndex),
+            enabled = enabled,
             onClick = { showDialog = true },
         )
         NyaTermSingleChoiceDialog(

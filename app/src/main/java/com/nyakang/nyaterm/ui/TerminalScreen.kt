@@ -33,7 +33,8 @@ internal fun TerminalScreen(
     onOpenFiles: () -> Unit,
     terminalSettings: TerminalSettings,
     onTerminalTextSizeChange: (Int) -> Unit,
-    onClose: (String) -> Unit,
+    onClose: () -> Unit,
+    onDisconnect: (String) -> Unit,
     onRemove: (String) -> Unit,
 ) {
     val terminalPalette = resolveTerminalPalette(terminalSettings.colorMode)
@@ -61,7 +62,8 @@ internal fun TerminalScreen(
             palette = terminalPalette,
             onBack = onBack,
             onOpenFiles = onOpenFiles,
-            onClose = { onClose(session.id) },
+            onClose = onClose,
+            onDisconnect = { onDisconnect(session.id) },
             onRemove = { onRemove(session.id) },
         )
 

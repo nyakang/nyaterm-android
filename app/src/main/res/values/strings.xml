@@ -144,6 +144,7 @@
     <string name="session_open">Open</string>
     <string name="session_back">Back</string>
     <string name="session_close">Close</string>
+    <string name="session_disconnect">Disconnect</string>
     <string name="session_remove">Remove</string>
     <string name="session_starting_connecting">Connecting SSH…</string>
     <string name="session_starting_verifying_host_key">Waiting for host verification…</string>

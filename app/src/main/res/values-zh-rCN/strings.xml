@@ -141,6 +141,7 @@
     <string name="session_open">打开</string>
     <string name="session_back">返回</string>
     <string name="session_close">关闭</string>
+    <string name="session_disconnect">断开连接</string>
     <string name="session_remove">移除</string>
     <string name="session_starting_connecting">正在连接 SSH…</string>
     <string name="session_starting_verifying_host_key">正在等待主机密钥确认…</string>

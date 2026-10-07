@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Settings
@@ -46,7 +51,6 @@ internal fun AgentSettingsScreen(
     var apiKey by remember { mutableStateOf("") }
     var clearApiKey by remember { mutableStateOf(false) }
     var editingApiKey by remember { mutableStateOf(!provider.hasApiKey) }
-    var activeChoice by remember { mutableStateOf<AgentSettingsChoice?>(null) }
 
     LaunchedEffect(provider.baseUrl, provider.model, provider.apiKeySecretId) {
         baseUrl = provider.baseUrl
@@ -130,9 +134,9 @@ internal fun AgentSettingsScreen(
                     end = 16.dp,
                     bottom = contentPadding.calculateBottomPadding() + 20.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AgentSettingsSection(titleRes = R.string.agent_settings_provider) {
+            AgentSettingsGroup {
                 NyaTermCard(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
@@ -181,6 +185,7 @@ internal fun AgentSettingsScreen(
                             provider.hasApiKey -> stringResource(R.string.agent_api_key_status_saved) + " ›"
                             else -> stringResource(R.string.agent_api_key_status_not_configured) + " ›"
                         },
+                        icon = Icons.Rounded.Key,
                         enabled = providerInteractionEnabled,
                         onClick = {
                             if (clearApiKey) {
@@ -263,16 +268,21 @@ internal fun AgentSettingsScreen(
 
                     NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
 
-                    AgentChoicePreference(
+                    NyaTermChoicePreference(
                         title = stringResource(R.string.agent_protocol),
                         summary = stringResource(R.string.agent_protocol_summary),
-                        value = protocolItems[
-                            AgentProtocolPreference.entries
-                                .indexOf(provider.protocolPreference)
-                                .coerceAtLeast(0)
-                        ],
+                        items = protocolItems,
+                        selectedIndex = AgentProtocolPreference.entries
+                            .indexOf(provider.protocolPreference)
+                            .coerceAtLeast(0),
+                        icon = Icons.Rounded.Tune,
                         enabled = providerInteractionEnabled,
-                        onClick = { activeChoice = AgentSettingsChoice.PROTOCOL },
+                        dismissLabel = stringResource(R.string.close),
+                        onSelectedIndexChange = { index ->
+                            AgentProtocolPreference.entries.getOrNull(index)?.let {
+                                savePreferences(protocolPreference = it)
+                            }
+                        },
                     )
 
                     NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
@@ -322,181 +332,91 @@ internal fun AgentSettingsScreen(
                 }
             }
 
-            AgentSettingsSection(titleRes = R.string.agent_settings_behavior) {
+            AgentSettingsGroup {
                 NyaTermCard(modifier = Modifier.fillMaxWidth()) {
-                    AgentChoicePreference(
+                    NyaTermChoicePreference(
                         title = stringResource(R.string.agent_max_auto_steps),
                         summary = stringResource(R.string.agent_max_auto_steps_summary),
-                        value = autoStepItems[
-                            autoStepValues.indexOf(provider.maxAutoReadOnlySteps).coerceAtLeast(0)
-                        ],
-                        onClick = { activeChoice = AgentSettingsChoice.MAX_AUTO_STEPS },
+                        items = autoStepItems,
+                        selectedIndex = autoStepValues
+                            .indexOf(provider.maxAutoReadOnlySteps)
+                            .coerceAtLeast(0),
+                        icon = Icons.Rounded.Tune,
+                        dismissLabel = stringResource(R.string.close),
+                        onSelectedIndexChange = { index ->
+                            autoStepValues.getOrNull(index)?.let {
+                                savePreferences(maxAutoReadOnlySteps = it)
+                            }
+                        },
                     )
                     NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    AgentChoicePreference(
+                    NyaTermChoicePreference(
                         title = stringResource(R.string.agent_terminal_context),
                         summary = stringResource(R.string.agent_terminal_context_summary),
-                        value = terminalContextItems[
-                            terminalContextValues.indexOf(provider.terminalContextChars).coerceAtLeast(0)
-                        ],
-                        onClick = { activeChoice = AgentSettingsChoice.TERMINAL_CONTEXT },
+                        items = terminalContextItems,
+                        selectedIndex = terminalContextValues
+                            .indexOf(provider.terminalContextChars)
+                            .coerceAtLeast(0),
+                        icon = Icons.Rounded.Terminal,
+                        dismissLabel = stringResource(R.string.close),
+                        onSelectedIndexChange = { index ->
+                            terminalContextValues.getOrNull(index)?.let {
+                                savePreferences(terminalContextChars = it)
+                            }
+                        },
                     )
                     NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    AgentChoicePreference(
+                    NyaTermChoicePreference(
                         title = stringResource(R.string.agent_history_context),
                         summary = stringResource(R.string.agent_history_context_summary),
-                        value = historyItems[
-                            historyValues.indexOf(provider.historyMessageCount).coerceAtLeast(0)
-                        ],
-                        onClick = { activeChoice = AgentSettingsChoice.HISTORY_CONTEXT },
+                        items = historyItems,
+                        selectedIndex = historyValues
+                            .indexOf(provider.historyMessageCount)
+                            .coerceAtLeast(0),
+                        icon = Icons.Rounded.History,
+                        dismissLabel = stringResource(R.string.close),
+                        onSelectedIndexChange = { index ->
+                            historyValues.getOrNull(index)?.let {
+                                savePreferences(historyMessageCount = it)
+                            }
+                        },
                     )
                 }
             }
 
-            AgentSettingsSection(titleRes = R.string.agent_settings_security) {
+            AgentSettingsGroup {
                 NyaTermCard(modifier = Modifier.fillMaxWidth()) {
-                    AgentChoicePreference(
+                    NyaTermChoicePreference(
                         title = stringResource(R.string.agent_command_confirmation),
                         summary = commandPolicySummary,
-                        value = commandPolicyItems[provider.commandExecutionPolicy.ordinal],
-                        onClick = { activeChoice = AgentSettingsChoice.COMMAND_EXECUTION_POLICY },
+                        items = commandPolicyItems,
+                        selectedIndex = provider.commandExecutionPolicy.ordinal,
+                        icon = Icons.Rounded.Security,
+                        dismissLabel = stringResource(R.string.close),
+                        onSelectedIndexChange = { index ->
+                            AgentCommandExecutionPolicy.entries.getOrNull(index)?.let {
+                                savePreferences(commandExecutionPolicy = it)
+                            }
+                        },
                     )
                     NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     NyaTermListItem(
                         title = stringResource(R.string.agent_context_privacy),
                         summary = stringResource(R.string.agent_context_privacy_summary),
                         trailingText = stringResource(R.string.agent_context_privacy_state),
+                        icon = Icons.Rounded.Security,
                     )
                 }
             }
         }
     }
-
-    when (activeChoice) {
-        AgentSettingsChoice.PROTOCOL -> NyaTermSingleChoiceDialog(
-            show = true,
-            title = stringResource(R.string.agent_protocol),
-            items = protocolItems,
-            selectedIndex = AgentProtocolPreference.entries
-                .indexOf(provider.protocolPreference)
-                .coerceAtLeast(0),
-            onSelected = { index ->
-                AgentProtocolPreference.entries.getOrNull(index)?.let {
-                    savePreferences(protocolPreference = it)
-                }
-                activeChoice = null
-            },
-            onDismiss = { activeChoice = null },
-            dismissLabel = stringResource(R.string.close),
-            useWindowDialog = true,
-        )
-
-        AgentSettingsChoice.COMMAND_EXECUTION_POLICY -> NyaTermSingleChoiceDialog(
-            show = true,
-            title = stringResource(R.string.agent_command_confirmation),
-            items = commandPolicyItems,
-            selectedIndex = provider.commandExecutionPolicy.ordinal,
-            onSelected = { index ->
-                AgentCommandExecutionPolicy.entries.getOrNull(index)?.let {
-                    savePreferences(commandExecutionPolicy = it)
-                }
-                activeChoice = null
-            },
-            onDismiss = { activeChoice = null },
-            dismissLabel = stringResource(R.string.close),
-            useWindowDialog = true,
-        )
-
-        AgentSettingsChoice.MAX_AUTO_STEPS -> NyaTermSingleChoiceDialog(
-            show = true,
-            title = stringResource(R.string.agent_max_auto_steps),
-            items = autoStepItems,
-            selectedIndex = autoStepValues.indexOf(provider.maxAutoReadOnlySteps).coerceAtLeast(0),
-            onSelected = { index ->
-                autoStepValues.getOrNull(index)?.let {
-                    savePreferences(maxAutoReadOnlySteps = it)
-                }
-                activeChoice = null
-            },
-            onDismiss = { activeChoice = null },
-            dismissLabel = stringResource(R.string.close),
-            useWindowDialog = true,
-        )
-
-        AgentSettingsChoice.TERMINAL_CONTEXT -> NyaTermSingleChoiceDialog(
-            show = true,
-            title = stringResource(R.string.agent_terminal_context),
-            items = terminalContextItems,
-            selectedIndex = terminalContextValues.indexOf(provider.terminalContextChars).coerceAtLeast(0),
-            onSelected = { index ->
-                terminalContextValues.getOrNull(index)?.let {
-                    savePreferences(terminalContextChars = it)
-                }
-                activeChoice = null
-            },
-            onDismiss = { activeChoice = null },
-            dismissLabel = stringResource(R.string.close),
-            useWindowDialog = true,
-        )
-
-        AgentSettingsChoice.HISTORY_CONTEXT -> NyaTermSingleChoiceDialog(
-            show = true,
-            title = stringResource(R.string.agent_history_context),
-            items = historyItems,
-            selectedIndex = historyValues.indexOf(provider.historyMessageCount).coerceAtLeast(0),
-            onSelected = { index ->
-                historyValues.getOrNull(index)?.let {
-                    savePreferences(historyMessageCount = it)
-                }
-                activeChoice = null
-            },
-            onDismiss = { activeChoice = null },
-            dismissLabel = stringResource(R.string.close),
-            useWindowDialog = true,
-        )
-
-        null -> Unit
-    }
 }
 
 @Composable
-private fun AgentSettingsSection(
-    titleRes: Int,
+private fun AgentSettingsGroup(
     content: @Composable () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        NyaTermText(
-            text = stringResource(titleRes),
-            role = NyaTermTextRole.SECTION,
-            tone = NyaTermTextTone.ACCENT,
-        )
-        content()
-    }
-}
-
-private enum class AgentSettingsChoice {
-    PROTOCOL,
-    COMMAND_EXECUTION_POLICY,
-    MAX_AUTO_STEPS,
-    TERMINAL_CONTEXT,
-    HISTORY_CONTEXT,
-}
-
-@Composable
-private fun AgentChoicePreference(
-    title: String,
-    summary: String,
-    value: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    NyaTermListItem(
-        title = title,
-        summary = summary,
-        trailingText = "$value ›",
-        enabled = enabled,
-        onClick = onClick,
-    )
+    content()
 }
 
 @Composable
