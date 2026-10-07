@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.util.zip.ZipFile
 
 val releaseSigningProperties = Properties().apply {
     val propertiesFile = rootProject.file("sign.properties")
@@ -22,7 +23,7 @@ android {
         minSdk = 31
         targetSdk = 37
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.1.0-alpha.1"
     }
 
     signingConfigs {
@@ -51,6 +52,17 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    packaging {
+        jniLibs {
+            // NyaTerm owns the SSH/PTTY transport and uses Termux only for
+            // terminal emulation/rendering. The Termux JNI library exists for
+            // TerminalSession local subprocesses, which NyaTerm never creates.
+            // Excluding it also avoids shipping the upstream 4 KiB-aligned
+            // libtermux.so on 16 KiB page-size Android devices.
+            excludes += "lib/**/libtermux.so"
+        }
     }
 
     androidResources {
@@ -92,4 +104,29 @@ dependencies {
     implementation(libs.material.kolor)
     implementation(libs.termux.terminal.view)
     implementation(libs.jsch)
+}
+
+val debugApk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
+
+tasks.register("verifyDebugApkNativeLibs") {
+    group = "verification"
+    description = "Verifies that unused Termux JNI subprocess libraries are not packaged."
+    dependsOn("assembleDebug")
+    inputs.file(debugApk)
+
+    doLast {
+        val apk = debugApk.get().asFile
+        check(apk.isFile) { "Debug APK was not produced: $apk" }
+
+        ZipFile(apk).use { zip ->
+            val termuxNativeEntries = zip.entries()
+                .asSequence()
+                .map { it.name }
+                .filter { it.endsWith("/libtermux.so") }
+                .toList()
+            check(termuxNativeEntries.isEmpty()) {
+                "Unused Termux JNI libraries were packaged: $termuxNativeEntries"
+            }
+        }
+    }
 }
