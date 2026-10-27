@@ -246,9 +246,17 @@ internal class NyaRemoteTerminalView(
         colors[TextStyle.COLOR_INDEX_FOREGROUND] = foreground
         colors[TextStyle.COLOR_INDEX_BACKGROUND] = background
         colors[TextStyle.COLOR_INDEX_CURSOR] = cursor
-        TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_FOREGROUND] = foreground
-        TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND] = background
-        TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_CURSOR] = cursor
+        val defaults = TerminalColors.COLOR_SCHEME.mDefaultColors
+        // Snapshot must be taken before the first ANSI override below.
+        val termuxAnsi = termuxDefaultAnsiColors
+        for (index in 0 until ANSI_COLOR_COUNT) {
+            val color = terminalPalette.ansi?.getOrNull(index)?.toArgb() ?: termuxAnsi[index]
+            colors[index] = color
+            defaults[index] = color
+        }
+        defaults[TextStyle.COLOR_INDEX_FOREGROUND] = foreground
+        defaults[TextStyle.COLOR_INDEX_BACKGROUND] = background
+        defaults[TextStyle.COLOR_INDEX_CURSOR] = cursor
         paletteController = activeController
     }
 
@@ -982,5 +990,15 @@ internal class NyaRemoteTerminalView(
         const val TERMUX_FLING_SCALE = 0.25f
         const val MOUSE_WHEEL_ROWS = 3
         const val TERMINAL_TEXT_SIZE_STEP = 2
+        const val ANSI_COLOR_COUNT = 16
     }
+}
+
+/**
+ * Termux's built-in ANSI 0–15 colors, captured before any palette overrides them.
+ * [TerminalColors.COLOR_SCHEME] is process-global, so this lets palettes without
+ * custom ANSI colors restore the originals.
+ */
+private val termuxDefaultAnsiColors: IntArray by lazy(LazyThreadSafetyMode.NONE) {
+    TerminalColors.COLOR_SCHEME.mDefaultColors.copyOfRange(0, 16)
 }

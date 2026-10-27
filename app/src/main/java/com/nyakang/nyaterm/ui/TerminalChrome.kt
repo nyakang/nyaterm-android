@@ -6,17 +6,25 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,9 +72,11 @@ internal fun TerminalSystemBars(palette: NyaTerminalPalette) {
 @Composable
 internal fun TerminalToolbar(
     session: TerminalSessionSnapshot,
+    sessions: List<TerminalSessionSnapshot>,
     terminalActive: Boolean,
     palette: NyaTerminalPalette,
     onBack: () -> Unit,
+    onSwitchSession: (String) -> Unit,
     onOpenFiles: () -> Unit,
     onClose: () -> Unit,
     onDisconnect: () -> Unit,
@@ -85,12 +95,12 @@ internal fun TerminalToolbar(
             tint = palette.foreground,
             onClick = onBack,
         )
-        NyaTermText(
-            text = session.launchSpec.destination,
+        TerminalSessionSwitcher(
+            session = session,
+            sessions = sessions,
+            palette = palette,
+            onSwitchSession = onSwitchSession,
             modifier = Modifier.weight(1f),
-            role = NyaTermTextRole.TITLE,
-            color = palette.foreground,
-            maxLines = 1,
         )
         Box(
             modifier = Modifier
@@ -112,6 +122,86 @@ internal fun TerminalToolbar(
             onDisconnect = onDisconnect,
             onRemove = onRemove,
         )
+    }
+}
+
+@Composable
+private fun TerminalSessionSwitcher(
+    session: TerminalSessionSnapshot,
+    sessions: List<TerminalSessionSnapshot>,
+    palette: NyaTerminalPalette,
+    onSwitchSession: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val canSwitch = sessions.size > 1
+    val yOffset = with(LocalDensity.current) { 48.dp.roundToPx() }
+    val switchLabel = stringResource(R.string.terminal_switch_session)
+
+    Box(modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .height(40.dp)
+                .clip(CircleShape)
+                .then(
+                    if (canSwitch) {
+                        Modifier.clickable(onClickLabel = switchLabel) { expanded = true }
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(start = 4.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NyaTermText(
+                text = session.launchSpec.destination,
+                modifier = Modifier.weight(1f, fill = false),
+                role = NyaTermTextRole.TITLE,
+                color = palette.foreground,
+                maxLines = 1,
+            )
+            if (canSwitch) {
+                Icon(
+                    imageVector = Icons.Rounded.ArrowDropDown,
+                    contentDescription = null,
+                    tint = palette.foreground.copy(alpha = 0.72f),
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+        if (expanded) {
+            Popup(
+                alignment = Alignment.TopStart,
+                offset = IntOffset(0, yOffset),
+                onDismissRequest = { expanded = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                NyaTermCard(
+                    modifier = Modifier
+                        .width(280.dp)
+                        .heightIn(max = 360.dp),
+                ) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        sessions.forEach { candidate ->
+                            val isCurrent = candidate.id == session.id
+                            NyaTermListItem(
+                                title = candidate.title,
+                                summary = buildString {
+                                    append(candidate.launchSpec.destination)
+                                    append(" · ")
+                                    append(sessionStatusText(candidate))
+                                },
+                                icon = if (isCurrent) Icons.Rounded.Check else Icons.Outlined.Terminal,
+                                onClick = {
+                                    expanded = false
+                                    if (!isCurrent) onSwitchSession(candidate.id)
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

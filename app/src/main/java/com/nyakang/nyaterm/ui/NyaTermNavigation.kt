@@ -330,8 +330,16 @@ internal fun NyaTermScaffold(
                     TerminalScreen(
                         padding = detailPadding,
                         session = session,
+                        sessions = sessions,
                         controller = controller,
                         onBack = ::pop,
+                        onSwitchSession = { targetId ->
+                            // Replace rather than push so Back still exits to the main screen.
+                            if (navBackStack.lastOrNull() is NyaTermRoute.Terminal) {
+                                navBackStack.removeLastOrNull()
+                            }
+                            push(NyaTermRoute.Terminal(targetId))
+                        },
                         onOpenFiles = { openFilesForSession(session.id) },
                         terminalSettings = terminalSettingsState.value,
                         onTerminalTextSizeChange = terminalSettingsState::setTextSize,

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.DisplaySettings
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -34,11 +35,17 @@ fun NyaTermSettingsScreen(
         stringResource(R.string.interface_style_material),
     )
     val terminalTextSizes = TERMINAL_TEXT_SIZE_STEPS
-    val terminalColorModeLabels = listOf(
-        stringResource(R.string.terminal_color_follow_app),
-        stringResource(R.string.terminal_color_dark),
-        stringResource(R.string.terminal_color_light),
-    )
+    val followAppLabel = stringResource(R.string.terminal_color_follow_app)
+    val darkLabel = stringResource(R.string.terminal_color_dark)
+    val lightLabel = stringResource(R.string.terminal_color_light)
+    val terminalColorModeLabels = TerminalColorMode.entries.map { mode ->
+        when (mode) {
+            TerminalColorMode.FOLLOW_APP -> followAppLabel
+            TerminalColorMode.DARK -> darkLabel
+            TerminalColorMode.LIGHT -> lightLabel
+            else -> mode.displayName ?: mode.persistedValue
+        }
+    }
     val terminalFontFamilyLabels = listOf(
         stringResource(R.string.terminal_font_nyaterm),
         stringResource(R.string.terminal_font_system),
@@ -149,6 +156,18 @@ fun NyaTermSettingsScreen(
                     icon = Icons.Rounded.Terminal,
                     dismissLabel = stringResource(R.string.close),
                     onSelectedIndexChange = { terminalSettingsState.setShowExtraKeys(it == 0) },
+                )
+                NyaTermChoicePreference(
+                    title = stringResource(R.string.terminal_haptic_feedback),
+                    summary = stringResource(R.string.terminal_haptic_feedback_summary),
+                    items = listOf(
+                        stringResource(R.string.on),
+                        stringResource(R.string.off),
+                    ),
+                    selectedIndex = if (terminalSettings.hapticFeedback) 0 else 1,
+                    icon = Icons.Rounded.Vibration,
+                    dismissLabel = stringResource(R.string.close),
+                    onSelectedIndexChange = { terminalSettingsState.setHapticFeedback(it == 0) },
                 )
                 NyaTermListItem(
                     title = stringResource(R.string.terminal_backend),

@@ -15,6 +15,7 @@ data class TerminalSettings(
     val showExtraKeys: Boolean = true,
     val colorMode: TerminalColorMode = TerminalColorMode.FOLLOW_APP,
     val fontFamily: TerminalFontFamily = TerminalFontFamily.NYATERM,
+    val hapticFeedback: Boolean = true,
 )
 
 enum class TerminalFontFamily(
@@ -45,6 +46,7 @@ class TerminalSettingsState internal constructor(
             fontFamily = TerminalFontFamily.fromPersistedValue(
                 preferences.getString(KEY_FONT_FAMILY, TerminalFontFamily.NYATERM.persistedValue),
             ),
+            hapticFeedback = preferences.getBoolean(KEY_HAPTIC_FEEDBACK, true),
         ),
     )
         private set
@@ -74,7 +76,14 @@ class TerminalSettingsState internal constructor(
         value = value.copy(fontFamily = fontFamily)
     }
 
+    fun setHapticFeedback(enabled: Boolean) {
+        if (enabled == value.hapticFeedback) return
+        preferences.edit().putBoolean(KEY_HAPTIC_FEEDBACK, enabled).apply()
+        value = value.copy(hapticFeedback = enabled)
+    }
+
     private companion object {
+        const val KEY_HAPTIC_FEEDBACK = "haptic_feedback"
         const val KEY_TEXT_SIZE = "text_size"
         const val KEY_SHOW_EXTRA_KEYS = "show_extra_keys"
         const val KEY_COLOR_MODE = "color_mode"

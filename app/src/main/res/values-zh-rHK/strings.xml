@@ -364,4 +364,7 @@
     <string name="terminal_font_system">系統等寬字型</string>
     <string name="terminal_extra_keys">擴充按鍵</string>
     <string name="terminal_extra_keys_summary">在工作階段控制区域上方顯示 Esc、Tab、Ctrl-C 和方向鍵</string>
+    <string name="terminal_haptic_feedback">按鍵觸感</string>
+    <string name="terminal_haptic_feedback_summary">點擊輔助鍵時輕微震動</string>
+    <string name="terminal_switch_session">切換工作階段</string>
 </resources>

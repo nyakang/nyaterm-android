@@ -28,8 +28,10 @@ import com.nyakang.nyaterm.core.terminal.TerminalSessionStatus
 internal fun TerminalScreen(
     padding: PaddingValues,
     session: TerminalSessionSnapshot,
+    sessions: List<TerminalSessionSnapshot>,
     controller: TerminalSession,
     onBack: () -> Unit,
+    onSwitchSession: (String) -> Unit,
     onOpenFiles: () -> Unit,
     terminalSettings: TerminalSettings,
     onTerminalTextSizeChange: (Int) -> Unit,
@@ -58,9 +60,11 @@ internal fun TerminalScreen(
     ) {
         TerminalToolbar(
             session = session,
+            sessions = sessions,
             terminalActive = terminalActive,
             palette = terminalPalette,
             onBack = onBack,
+            onSwitchSession = onSwitchSession,
             onOpenFiles = onOpenFiles,
             onClose = onClose,
             onDisconnect = { onDisconnect(session.id) },
@@ -132,6 +136,7 @@ internal fun TerminalScreen(
                 palette = terminalPalette,
                 ctrlActive = ctrlActive,
                 altActive = altActive,
+                hapticFeedback = terminalSettings.hapticFeedback,
                 onCtrlClick = {
                     ctrlActive = !ctrlActive
                     if (!ctrlActive) ctrlLocked = false

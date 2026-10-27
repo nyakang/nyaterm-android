@@ -370,4 +370,7 @@
     <string name="terminal_font_system">System monospace</string>
     <string name="terminal_extra_keys">Extra keys</string>
     <string name="terminal_extra_keys_summary">Show Esc, Tab, Ctrl-C and arrow keys above session controls</string>
+    <string name="terminal_haptic_feedback">Key haptics</string>
+    <string name="terminal_haptic_feedback_summary">Vibrate lightly when tapping extra keys</string>
+    <string name="terminal_switch_session">Switch session</string>
 </resources>
