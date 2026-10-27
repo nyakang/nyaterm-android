@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
 import com.nyakang.nyaterm.core.files.RemotePath
@@ -60,6 +61,7 @@ private sealed interface NyaTermRoute : NavKey {
     @Serializable data object Main : NyaTermRoute
     @Serializable data object Theme : NyaTermRoute
     @Serializable data object Security : NyaTermRoute
+    @Serializable data object AgentSettings : NyaTermRoute
     @Serializable data class Terminal(val sessionId: String) : NyaTermRoute
 }
 
@@ -97,6 +99,7 @@ internal fun NyaTermScaffold(
     val navBackStack = rememberNavBackStack<NyaTermRoute>(NyaTermRoute.Main)
     val coroutineScope = rememberCoroutineScope()
     val detailPadding = WindowInsets.systemBars.asPaddingValues()
+    val agentViewModel: AgentViewModel = viewModel()
 
     fun push(route: NyaTermRoute) {
         if (navBackStack.lastOrNull() != route) {
@@ -217,6 +220,8 @@ internal fun NyaTermScaffold(
                 padding = innerPadding,
                 sessions = sessions,
                 sessionViewModel = sessionViewModel,
+                agentViewModel = agentViewModel,
+                onOpenSettings = { push(NyaTermRoute.AgentSettings) },
             )
             MainSection.SETTINGS -> NyaTermSettingsScreen(
                 padding = innerPadding,
@@ -310,6 +315,14 @@ internal fun NyaTermScaffold(
                 )
             }
 
+            entry<NyaTermRoute.AgentSettings> {
+                AgentSettingsScreen(
+                    padding = detailPadding,
+                    onBack = ::pop,
+                    agentViewModel = agentViewModel,
+                )
+            }
+
             entry<NyaTermRoute.Terminal> { route ->
                 val session = sessions.firstOrNull { it.id == route.sessionId }
                 val controller = session?.let { sessionViewModel.controller(it.id) }
@@ -322,7 +335,8 @@ internal fun NyaTermScaffold(
                         onOpenFiles = { openFilesForSession(session.id) },
                         terminalSettings = terminalSettingsState.value,
                         onTerminalTextSizeChange = terminalSettingsState::setTextSize,
-                        onClose = sessionViewModel::closeSession,
+                        onClose = ::pop,
+                        onDisconnect = sessionViewModel::closeSession,
                         onRemove = {
                             sessionViewModel.removeSession(it)
                             pop()

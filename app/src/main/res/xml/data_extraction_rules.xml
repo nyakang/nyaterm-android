@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <exclude domain="sharedpref" path="nya_hosts.xml" />
+        <exclude domain="sharedpref" path="nya_auth_metadata.xml" />
+        <exclude domain="sharedpref" path="nya_auth_secrets.xml" />
+        <exclude domain="sharedpref" path="nya_auth_crypto.xml" />
+        <exclude domain="sharedpref" path="nyaterm_known_hosts_v2.xml" />
+        <exclude domain="sharedpref" path="nya_agent_settings.xml" />
+        <exclude domain="sharedpref" path="nya_agent_secrets.xml" />
+    </cloud-backup>
+
+    <device-transfer>
+        <exclude domain="sharedpref" path="nya_hosts.xml" />
+        <exclude domain="sharedpref" path="nya_auth_metadata.xml" />
+        <exclude domain="sharedpref" path="nya_auth_secrets.xml" />
+        <exclude domain="sharedpref" path="nya_auth_crypto.xml" />
+        <exclude domain="sharedpref" path="nyaterm_known_hosts_v2.xml" />
+        <exclude domain="sharedpref" path="nya_agent_settings.xml" />
+        <exclude domain="sharedpref" path="nya_agent_secrets.xml" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!--
+      terminal-emulator 0.118.0 contains libtermux.so for Termux local
+      subprocess sessions. NyaTerm does not use that JNI path and excludes the
+      library from APK packaging. verifyDebugApkNativeLibs checks the final
+      artifact so this dependency-AAR warning is not actionable for NyaTerm.
+    -->
+    <issue id="Aligned16KB">
+        <ignore regexp="terminal-emulator-0\.118\.0.*libtermux\.so" />
+    </issue>
+</lint>

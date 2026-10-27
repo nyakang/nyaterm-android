@@ -94,6 +94,7 @@ import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
 import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.window.WindowDialog as MiuixWindowDialog
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.shader.isRenderEffectSupported
@@ -888,6 +889,7 @@ fun NyaTermChoicePreference(
     onSelectedIndexChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    enabled: Boolean = true,
     dismissLabel: String = "Close",
 ) {
     if (LocalUiStyle.current == UiStyle.MIUIX) {
@@ -897,6 +899,7 @@ fun NyaTermChoicePreference(
             summary = summary,
             items = items,
             selectedIndex = selectedIndex,
+            enabled = enabled,
             onSelectedIndexChange = onSelectedIndexChange,
             startAction = {
                 icon?.let {
@@ -917,6 +920,7 @@ fun NyaTermChoicePreference(
             summary = summary,
             icon = icon,
             trailingText = items.getOrNull(selectedIndex),
+            enabled = enabled,
             onClick = { showDialog = true },
         )
         NyaTermSingleChoiceDialog(
@@ -943,22 +947,39 @@ fun NyaTermSingleChoiceDialog(
     onSelected: (Int) -> Unit,
     onDismiss: () -> Unit,
     dismissLabel: String = "Close",
+    useWindowDialog: Boolean = false,
 ) {
     if (!show) return
 
     if (LocalUiStyle.current == UiStyle.MIUIX) {
-        OverlayDialog(
-            show = true,
-            title = title,
-            onDismissRequest = onDismiss,
-        ) {
-            ChoiceDialogContent(
-                items = items,
-                selectedIndex = selectedIndex,
-                onSelected = onSelected,
-                onDismiss = onDismiss,
-                dismissLabel = dismissLabel,
-            )
+        if (useWindowDialog) {
+            MiuixWindowDialog(
+                show = true,
+                title = title,
+                onDismissRequest = onDismiss,
+            ) {
+                ChoiceDialogContent(
+                    items = items,
+                    selectedIndex = selectedIndex,
+                    onSelected = onSelected,
+                    onDismiss = onDismiss,
+                    dismissLabel = dismissLabel,
+                )
+            }
+        } else {
+            OverlayDialog(
+                show = true,
+                title = title,
+                onDismissRequest = onDismiss,
+            ) {
+                ChoiceDialogContent(
+                    items = items,
+                    selectedIndex = selectedIndex,
+                    onSelected = onSelected,
+                    onDismiss = onDismiss,
+                    dismissLabel = dismissLabel,
+                )
+            }
         }
     } else {
         MaterialAlertDialog(

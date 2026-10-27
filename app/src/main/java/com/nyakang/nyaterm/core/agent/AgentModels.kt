@@ -6,13 +6,33 @@ data class AgentProviderSettings(
     val baseUrl: String = DEFAULT_BASE_URL,
     val model: String = "",
     val apiKeySecretId: String? = null,
+    val protocolPreference: AgentProtocolPreference = AgentProtocolPreference.AUTO,
+    val commandExecutionPolicy: AgentCommandExecutionPolicy = AgentCommandExecutionPolicy.BALANCED,
+    val maxAutoReadOnlySteps: Int = DEFAULT_MAX_AUTO_READ_ONLY_STEPS,
+    val terminalContextChars: Int = DEFAULT_TERMINAL_CONTEXT_CHARS,
+    val historyMessageCount: Int = DEFAULT_HISTORY_MESSAGE_COUNT,
 ) {
     val hasApiKey: Boolean
         get() = apiKeySecretId != null
 
     companion object {
         const val DEFAULT_BASE_URL = "https://api.openai.com/v1"
+        const val DEFAULT_MAX_AUTO_READ_ONLY_STEPS = 8
+        const val DEFAULT_TERMINAL_CONTEXT_CHARS = 16_000
+        const val DEFAULT_HISTORY_MESSAGE_COUNT = 24
     }
+}
+
+enum class AgentProtocolPreference {
+    AUTO,
+    NATIVE_TOOL_CALLING,
+    LEGACY_JSON,
+}
+
+enum class AgentCommandExecutionPolicy {
+    STRICT,
+    BALANCED,
+    PERMISSIVE,
 }
 
 enum class AgentMessageRole {
