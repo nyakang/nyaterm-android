@@ -49,6 +49,7 @@ import androidx.compose.material3.Scaffold as MaterialScaffold
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.material3.TextButton as MaterialTextButton
 import androidx.compose.material3.TopAppBarDefaults as MaterialTopAppBarDefaults
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -97,7 +98,7 @@ import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.window.WindowDialog as MiuixWindowDialog
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.shader.isRenderEffectSupported
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 data class NyaTermNavigationItem(
@@ -145,7 +146,7 @@ fun NyaTermAppShell(
         val enableLiquidGlass = floatingBottomBar &&
             enableFloatingBottomBarBlur &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            isRenderEffectSupported()
+            isRuntimeShaderSupported()
         val glassSurfaceColor = MiuixTheme.colorScheme.surface
         val glassBackdrop = rememberLayerBackdrop {
             drawRect(glassSurfaceColor)
@@ -881,9 +882,45 @@ fun NyaTermListItem(
 }
 
 @Composable
-fun NyaTermChoicePreference(
+fun NyaTermSwitchPreference(
     title: String,
     summary: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    icon: ImageVector,
+) {
+    if (LocalUiStyle.current == UiStyle.MIUIX) {
+        top.yukonga.miuix.kmp.preference.SwitchPreference(
+            title = title,
+            summary = summary,
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            startAction = {
+                NyaTermIcon(imageVector = icon, contentDescription = null,
+                    modifier = Modifier.padding(end = 6.dp))
+            },
+        )
+    } else {
+        NyaTermListItem(
+            title = title,
+            summary = summary,
+            icon = icon,
+            modifier = Modifier.toggleable(
+                value = checked,
+                role = androidx.compose.ui.semantics.Role.Switch,
+                onValueChange = onCheckedChange,
+            ),
+            trailingContent = {
+                androidx.compose.material3.Switch(checked = checked, onCheckedChange = null)
+            },
+        )
+    }
+}
+
+@Composable
+fun NyaTermChoicePreference(
+    title: String,
+    summary: String? = null,
     items: List<String>,
     selectedIndex: Int,
     onSelectedIndexChange: (Int) -> Unit,

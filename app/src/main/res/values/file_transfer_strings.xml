@@ -4,4 +4,17 @@
     <string name="files_transfer_notification_channel_summary">Shows active SFTP upload and download progress.</string>
     <string name="files_transfer_notification_title">File transfer</string>
     <string name="files_transfer_notification_multiple">%1$d active transfers</string>
+    <string name="files_picker_expired">The connection changed. Please select the file again.</string>
+    <string name="files_finish_transfers_first">Finish or cancel active transfers before changing hosts.</string>
+    <string name="files_cancel_and_switch">Cancel transfers and switch</string>
+    <string name="files_switch_transfer_warning">Changing hosts will cancel active transfers. Continue?</string>
+    <string name="files_retry_transfer">Retry</string>
+    <string name="files_transfer_canceling">Canceling…</string>
+    <string name="files_transfer_preparing">Preparing transfer…</string>
+    <string name="files_cancel_all_transfers">Cancel all transfers</string>
+    <string name="files_retry_reconnect">Reconnect to the original host and user to retry.</string>
+    <string name="files_download_cleanup_failed">The incomplete download could not be removed. Delete it from the selected folder before trying again.</string>
+    <string name="files_direction_upload">Upload</string>
+    <string name="files_direction_download">Download</string>
+    <string name="files_transfer_finalizing">Saving…</string>
 </resources>

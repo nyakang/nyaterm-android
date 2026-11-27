@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="editor_edit">Edit text</string>
+    <string name="editor_back">Back</string>
+    <string name="editor_title">File editor</string>
+    <string name="editor_save">Save</string>
+    <string name="editor_saving">Saving…</string>
+    <string name="editor_loading">Loading…</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_find">Find</string>
+    <string name="editor_next">Next</string>
+    <string name="editor_replace">Replace</string>
+    <string name="editor_replace_all">All</string>
+    <string name="editor_indent">Indent</string>
+    <string name="editor_wrap">Wrap lines</string>
+    <string name="editor_unwrap">No wrap</string>
+    <string name="editor_save_as">Save as</string>
+    <string name="editor_reload">Reload</string>
+    <string name="editor_cancel">Cancel</string>
+    <string name="editor_unsaved">Unsaved changes</string>
+    <string name="editor_unsaved_message">Save to the server, keep a local draft, or discard your changes.</string>
+    <string name="editor_save_exit">Save and exit</string>
+    <string name="editor_keep_exit">Keep draft and exit</string>
+    <string name="editor_discard">Discard changes</string>
+    <string name="editor_direct_title">Direct overwrite required</string>
+    <string name="editor_direct_message">The server cannot replace this file atomically while preserving its owner and permissions. Direct overwrite may leave an incomplete file if disconnected. Overwrite this time?</string>
+    <string name="editor_overwrite">Overwrite</string>
+    <string name="editor_conflict">Remote file changed</string>
+    <string name="editor_conflict_message">The remote contents or attributes changed since this document was loaded. Reload, save as a new file, or explicitly overwrite that version.</string>
+    <string name="editor_reload_message">Reloading replaces local changes with the current remote file and removes this draft. Continue?</string>
+    <string name="editor_link_readonly">Symbolic link — read only</string>
+    <string name="editor_uncertain">The last save could not be verified. Your draft is retained. Reconnect and check the remote file before saving again.</string>
+    <string name="editor_init_failed">Editor initialization failed</string>
+    <string name="editor_error">Editor operation failed</string>
+    <string name="editor_drafts">Editor drafts</string>
+    <string name="editor_no_drafts">No unsaved drafts</string>
+</resources>

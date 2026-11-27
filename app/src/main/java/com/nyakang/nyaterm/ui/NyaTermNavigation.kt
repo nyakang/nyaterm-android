@@ -41,6 +41,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
+import com.nyakang.nyaterm.core.files.RemoteFilesWorkspace
 import com.nyakang.nyaterm.core.files.RemotePath
 import com.nyakang.nyaterm.core.host.HostIconKeyResolver
 import com.nyakang.nyaterm.core.host.HostProfile
@@ -62,6 +63,7 @@ private sealed interface NyaTermRoute : NavKey {
     @Serializable data object Theme : NyaTermRoute
     @Serializable data object Security : NyaTermRoute
     @Serializable data object AgentSettings : NyaTermRoute
+    @Serializable data class Editor(val documentId: String) : NyaTermRoute
     @Serializable data class Terminal(val sessionId: String) : NyaTermRoute
 }
 
@@ -81,7 +83,7 @@ internal fun NyaTermScaffold(
     sessions: List<TerminalSessionSnapshot>,
     hostKeyVerificationRequest: HostKeyVerificationRequest?,
     sessionViewModel: TerminalSessionViewModel,
-    filesViewModel: FilesViewModel,
+    filesWorkspace: RemoteFilesWorkspace,
     workspaceState: NyaTermWorkspaceState,
     workspaceViewModel: NyaTermWorkspaceViewModel,
     appearanceState: AppearanceSettingsState,
@@ -108,6 +110,10 @@ internal fun NyaTermScaffold(
     }
 
     fun pop() {
+        if (navBackStack.lastOrNull() is NyaTermRoute.Editor) {
+            filesWorkspace.editor.requestClose()
+            return
+        }
         if (navBackStack.size > 1) {
             navBackStack.removeLastOrNull()
         }
@@ -164,7 +170,7 @@ internal fun NyaTermScaffold(
                     port = context.launchSpec.port,
                     username = context.launchSpec.username.orEmpty(),
                 )
-            filesViewModel.connect(
+            filesWorkspace.connect(
                 host = host,
                 identity = context.identity,
                 initialPath = context.currentRemoteDirectory?.let(::RemotePath),
@@ -211,10 +217,11 @@ internal fun NyaTermScaffold(
                 padding = innerPadding,
                 hosts = workspaceState.hosts,
                 sessions = sessions,
-                filesViewModel = filesViewModel,
+                filesWorkspace = filesWorkspace,
                 onResolveHostIdentity = workspaceViewModel::resolveHostIdentity,
                 onConnectSession = ::openFilesForSession,
                 onOpenSession = { push(NyaTermRoute.Terminal(it)) },
+                onOpenEditor = { push(NyaTermRoute.Editor(it)) },
             )
             MainSection.AGENT -> AgentScreen(
                 padding = innerPadding,
@@ -321,6 +328,12 @@ internal fun NyaTermScaffold(
                     onBack = ::pop,
                     agentViewModel = agentViewModel,
                 )
+            }
+
+            entry<NyaTermRoute.Editor> { route ->
+                RemoteEditorScreen(route.documentId, filesWorkspace.editor, onExit = {
+                    if (navBackStack.lastOrNull() == route) navBackStack.removeLastOrNull()
+                })
             }
 
             entry<NyaTermRoute.Terminal> { route ->

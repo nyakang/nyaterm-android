@@ -2,7 +2,6 @@ package com.nyakang.nyaterm.core.backup
 
 import com.nyakang.nyaterm.core.auth.AuthRepository
 import com.nyakang.nyaterm.core.auth.OtpAccount
-import com.nyakang.nyaterm.core.auth.PasswordSource
 import com.nyakang.nyaterm.core.auth.SavedAccount
 import com.nyakang.nyaterm.core.auth.SecretStore
 import com.nyakang.nyaterm.core.auth.SecretType
@@ -88,13 +87,13 @@ class NyaBackupAuthInstaller(
                 )
                 host.copy(
                     auth = host.auth.copy(
-                        passwordSource = PasswordSource.CONNECTION,
                         connectionPasswordSecretId = secretId,
                     )
                 )
             }
         }
 
+        authRepository.flushImportedMetadata()
         return NyaBackupInstallResult(
             hosts = securedHosts,
             restoredAccounts = accounts.size,

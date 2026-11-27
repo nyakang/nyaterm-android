@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="files_picker_expired">連線已變更，請重新選擇檔案。</string>
+    <string name="files_finish_transfers_first">請先完成或取消目前的傳輸，再切換主機。</string>
+    <string name="files_cancel_and_switch">取消傳輸並切換</string>
+    <string name="files_switch_transfer_warning">切換主機會取消進行中的傳輸，是否繼續？</string>
+    <string name="files_retry_transfer">重試</string>
+    <string name="files_transfer_canceling">正在取消…</string>
+    <string name="files_transfer_preparing">正在準備傳輸…</string>
+    <string name="files_cancel_all_transfers">取消全部傳輸</string>
+    <string name="files_retry_reconnect">請重新連線至原主機和使用者後重試。</string>
+    <string name="files_download_cleanup_failed">無法刪除未完成的下載，請在所選目錄中手動刪除後重試。</string>
+    <string name="files_direction_upload">上傳</string>
+    <string name="files_direction_download">下載</string>
+    <string name="files_transfer_finalizing">正在儲存…</string>
+</resources>

@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SwapVert
@@ -36,6 +40,8 @@ import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.auth.ResolvedSshAuth
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
 import com.nyakang.nyaterm.core.files.RemoteFileEntry
+import com.nyakang.nyaterm.core.files.RemoteFilesWorkspace
+import com.nyakang.nyaterm.core.files.FilesConnectionStatus
 import com.nyakang.nyaterm.core.files.RemotePath
 import com.nyakang.nyaterm.core.host.HostProfile
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
@@ -51,12 +57,17 @@ internal fun RemoteFilesScreen(
     padding: PaddingValues,
     hosts: List<HostProfile>,
     sessions: List<TerminalSessionSnapshot>,
-    filesViewModel: FilesViewModel,
+    filesWorkspace: RemoteFilesWorkspace,
     onResolveHostIdentity: suspend (HostProfile) -> ResolvedSshIdentity,
     onConnectSession: (String) -> Unit,
     onOpenSession: (String) -> Unit,
+    onOpenEditor: (String) -> Unit,
 ) {
-    val state by filesViewModel.state.collectAsStateWithLifecycle()
+    val state by filesWorkspace.state.collectAsStateWithLifecycle()
+    val drafts by filesWorkspace.editor.drafts.collectAsStateWithLifecycle()
+    var showDrafts by rememberSaveable { mutableStateOf(false) }
+    var showTransfers by rememberSaveable { mutableStateOf(false) }
+    var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -65,11 +76,10 @@ internal fun RemoteFilesScreen(
     LaunchedEffect(linkedSession?.id, linkedSession?.currentRemoteDirectory) {
         val sessionId = linkedSession?.id ?: return@LaunchedEffect
         val directory = linkedSession.currentRemoteDirectory ?: return@LaunchedEffect
-        filesViewModel.syncLinkedSessionDirectory(sessionId, RemotePath(directory))
+        filesWorkspace.syncLinkedSessionDirectory(sessionId, RemotePath(directory))
     }
 
     var pendingPasswordHost by remember { mutableStateOf<HostProfile?>(null) }
-    var pendingDownloadEntry by remember { mutableStateOf<RemoteFileEntry?>(null) }
     var actionEntry by remember { mutableStateOf<RemoteFileEntry?>(null) }
     var deleteEntry by remember { mutableStateOf<RemoteFileEntry?>(null) }
     var createKind by rememberSaveable { mutableStateOf<FilesCreateKind?>(null) }
@@ -79,18 +89,14 @@ internal fun RemoteFilesScreen(
     val uploadLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenMultipleDocuments(),
     ) { uris ->
-        if (uris.isNotEmpty()) {
-            filesViewModel.upload(uris)
-        }
+        filesWorkspace.upload(uris)
+        if (uris.isNotEmpty()) showTransfers = true
     }
     val downloadLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("*/*"),
     ) { uri ->
-        val entry = pendingDownloadEntry
-        pendingDownloadEntry = null
-        if (uri != null && entry != null) {
-            filesViewModel.download(entry, uri)
-        }
+        filesWorkspace.finishDownload(uri)
+        if (uri != null) showTransfers = true
     }
 
     val directoryBackState = rememberNavigationEventState(NavigationEventInfo.None)
@@ -98,7 +104,7 @@ internal fun RemoteFilesScreen(
         state = directoryBackState,
         isBackEnabled = state.status == FilesConnectionStatus.CONNECTED &&
             state.backStack.isNotEmpty(),
-        onBackCompleted = { filesViewModel.navigateBack() },
+        onBackCompleted = { filesWorkspace.navigateBack() },
     )
 
     fun connectHost(host: HostProfile) {
@@ -116,7 +122,7 @@ internal fun RemoteFilesScreen(
             if (password != null && password.secret == null) {
                 pendingPasswordHost = host
             } else {
-                filesViewModel.connect(host, identity)
+                filesWorkspace.connect(host, identity)
             }
         }
     }
@@ -126,7 +132,7 @@ internal fun RemoteFilesScreen(
         onDismiss = { pendingPasswordHost = null },
         onResolveHostIdentity = onResolveHostIdentity,
         onOpenHost = { host, identity ->
-            filesViewModel.connect(host, identity)
+            filesWorkspace.connect(host, identity)
         },
     )
 
@@ -136,8 +142,8 @@ internal fun RemoteFilesScreen(
             title = stringResource(R.string.host_key_verify_title),
             confirmLabel = stringResource(R.string.host_key_trust_connect),
             dismissLabel = stringResource(R.string.close),
-            onConfirm = { filesViewModel.respondHostKeyVerification(true) },
-            onDismiss = { filesViewModel.respondHostKeyVerification(false) },
+            onConfirm = { filesWorkspace.respondHostKeyVerification(true) },
+            onDismiss = { filesWorkspace.respondHostKeyVerification(false) },
         ) {
             NyaTermText(
                 text = stringResource(R.string.host_key_verify_summary),
@@ -160,7 +166,7 @@ internal fun RemoteFilesScreen(
         onRenameNameChange = { renameName = it },
         renameEnabled = !state.isOperationInProgress,
         onRename = { entry, newName ->
-            filesViewModel.rename(entry, newName)
+            filesWorkspace.rename(entry, newName)
             actionEntry = null
             renameName = ""
         },
@@ -168,9 +174,13 @@ internal fun RemoteFilesScreen(
             actionEntry = null
             deleteEntry = entry
         },
+        onEdit = { entry ->
+            actionEntry = null
+            onOpenEditor(filesWorkspace.editor.open(filesWorkspace.editorTarget(entry.path)))
+        },
         onDownload = { entry ->
             actionEntry = null
-            pendingDownloadEntry = entry
+            filesWorkspace.prepareDownload(entry)
             downloadLauncher.launch(entry.name)
         },
     )
@@ -182,7 +192,7 @@ internal fun RemoteFilesScreen(
         dismissLabel = stringResource(R.string.close),
         confirmEnabled = !state.isOperationInProgress,
         onConfirm = {
-            deleteEntry?.let(filesViewModel::delete)
+            deleteEntry?.let(filesWorkspace::delete)
             deleteEntry = null
         },
         onDismiss = { deleteEntry = null },
@@ -207,8 +217,8 @@ internal fun RemoteFilesScreen(
         confirmEnabled = createName.isNotBlank() && !state.isOperationInProgress,
         onConfirm = {
             when (createKind) {
-                FilesCreateKind.FILE -> filesViewModel.createFile(createName)
-                FilesCreateKind.DIRECTORY -> filesViewModel.createDirectory(createName)
+                FilesCreateKind.FILE -> filesWorkspace.createFile(createName)
+                FilesCreateKind.DIRECTORY -> filesWorkspace.createDirectory(createName)
                 null -> Unit
             }
             createKind = null
@@ -227,6 +237,45 @@ internal fun RemoteFilesScreen(
         )
     }
 
+    if (showTransfers) {
+        val transfers by filesWorkspace.transfers.collectAsStateWithLifecycle()
+        FilesTransfersDialog(
+            show = true,
+            tasks = transfers,
+            onDismiss = { showTransfers = false },
+            onCancel = filesWorkspace::cancelTransfer,
+            onRetry = { id -> filesWorkspace.retryTransfer(id)?.let { downloadLauncher.launch(it) } },
+            onClear = filesWorkspace::clearFinishedTransfers,
+            onCancelAll = filesWorkspace::cancelAllTransfers,
+        )
+    }
+    NyaTermDialog(
+        show = confirmDisconnect,
+        title = stringResource(R.string.files_change_host),
+        confirmLabel = stringResource(R.string.files_cancel_and_switch),
+        dismissLabel = stringResource(R.string.close),
+        onConfirm = {
+            confirmDisconnect = false
+            filesWorkspace.disconnect()
+        },
+        onDismiss = { confirmDisconnect = false },
+    ) {
+        NyaTermText(stringResource(R.string.files_switch_transfer_warning))
+    }
+
+    NyaTermDialog(showDrafts, stringResource(R.string.editor_drafts), stringResource(R.string.close), stringResource(R.string.close),
+        onConfirm = { showDrafts = false }, onDismiss = { showDrafts = false }, showDismissButton = false) {
+        if (drafts.isEmpty()) NyaTermText(stringResource(R.string.editor_no_drafts))
+        Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
+            drafts.forEach { draft ->
+                NyaTermListItem(title = draft.target.path, summary = draft.target.label, onClick = {
+                    showDrafts = false
+                    onOpenEditor(filesWorkspace.editor.restore(draft))
+                })
+            }
+        }
+    }
+
     val connected = state.status == FilesConnectionStatus.CONNECTED
     val headerHeight = if (connected) 112.dp else 64.dp
 
@@ -236,12 +285,18 @@ internal fun RemoteFilesScreen(
         header = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 NyaTermPageHeader(title = stringResource(R.string.files_title)) {
+                    FilesHeaderButton(icon = Icons.Outlined.Description, contentDescription = stringResource(R.string.editor_drafts), onClick = { showDrafts = true })
+                    FilesHeaderButton(
+                        icon = Icons.Outlined.SwapVert,
+                        contentDescription = stringResource(R.string.files_transfers),
+                        onClick = { showTransfers = true },
+                    )
                     if (connected) {
                         FilesHeaderButton(
                             icon = Icons.Outlined.Refresh,
                             contentDescription = stringResource(R.string.files_refresh),
                             enabled = !state.isLoadingDirectory,
-                            onClick = filesViewModel::refresh,
+                            onClick = filesWorkspace::refresh,
                         )
                     }
                     if (connected) {
@@ -257,7 +312,10 @@ internal fun RemoteFilesScreen(
                         FilesHeaderButton(
                             icon = Icons.Outlined.SwapHoriz,
                             contentDescription = stringResource(R.string.files_change_host),
-                            onClick = filesViewModel::disconnect,
+                            onClick = {
+                                if (filesWorkspace.hasActiveTransfers) confirmDisconnect = true
+                                else filesWorkspace.disconnect()
+                            },
                         )
                     }
                 }
@@ -265,8 +323,8 @@ internal fun RemoteFilesScreen(
                     FilesPathBar(
                         path = state.currentPath?.value.orEmpty(),
                         canNavigateUp = state.currentPath?.parentOrNull() != null,
-                        onNavigateUp = filesViewModel::navigateUp,
-                        onNavigatePath = filesViewModel::navigateToInput,
+                        onNavigateUp = filesWorkspace::navigateUp,
+                        onNavigatePath = filesWorkspace::navigateToInput,
                     )
                 }
             }
@@ -287,7 +345,7 @@ internal fun RemoteFilesScreen(
             FilesConnectionStatus.CONNECTING -> FilesConnectingState(
                 host = state.host,
                 padding = contentPadding,
-                onCancel = filesViewModel::disconnect,
+                onCancel = filesWorkspace::disconnect,
             )
 
             FilesConnectionStatus.CONNECTED -> {
@@ -299,13 +357,13 @@ internal fun RemoteFilesScreen(
                         padding = contentPadding,
                         onEntryClick = { entry ->
                             if (entry.isDirectory) {
-                                filesViewModel.open(entry)
+                                filesWorkspace.open(entry)
                             } else {
                                 actionEntry = entry
                             }
                         },
                         onEntryLongClick = { actionEntry = it },
-                        onDismissError = filesViewModel::clearError,
+                        onDismissError = filesWorkspace::clearError,
                     )
                     FilesCreateFab(
                         enabled = !state.isOperationInProgress && !state.isLoadingDirectory,
@@ -324,6 +382,7 @@ internal fun RemoteFilesScreen(
                             createKind = FilesCreateKind.DIRECTORY
                         },
                         onUploadFiles = {
+                            filesWorkspace.prepareUpload()
                             uploadLauncher.launch(arrayOf("*/*"))
                         },
                     )

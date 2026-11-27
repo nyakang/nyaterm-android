@@ -374,8 +374,8 @@ internal fun HostEditorCard(
                                 auth = when (authMode) {
                                     SshAuthMode.PASSWORD -> SshAuthConfig(
                                         mode = SshAuthMode.PASSWORD,
-                                        accountId = selectedAccountId
-                                            .takeIf { selectedPasswordSource == PasswordSource.ACCOUNT },
+                                        useAccountUsername = existingAuth?.useAccountUsername ?: true,
+                                        accountId = selectedAccountId,
                                         otpId = selectedOtpId,
                                         autoFillOtp = selectedOtpId != null,
                                         passwordSource = selectedPasswordSource,
@@ -389,6 +389,8 @@ internal fun HostEditorCard(
 
                                     SshAuthMode.PUBLIC_KEY -> SshAuthConfig(
                                         mode = SshAuthMode.PUBLIC_KEY,
+                                        accountId = existingAuth?.accountId,
+                                        useAccountUsername = existingAuth?.useAccountUsername ?: true,
                                         keyId = selectedKeyId,
                                         otpId = selectedOtpId,
                                         autoFillOtp = selectedOtpId != null,
@@ -397,6 +399,8 @@ internal fun HostEditorCard(
 
                                     SshAuthMode.NONE -> SshAuthConfig(
                                         mode = SshAuthMode.NONE,
+                                        accountId = existingAuth?.accountId,
+                                        useAccountUsername = existingAuth?.useAccountUsername ?: true,
                                         otpId = selectedOtpId,
                                         autoFillOtp = selectedOtpId != null,
                                         allowRuntimePrompt = existingAuth?.allowRuntimePrompt ?: true,

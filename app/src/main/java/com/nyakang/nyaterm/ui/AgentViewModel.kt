@@ -510,6 +510,7 @@ class AgentViewModel(
                     output = message,
                 )
             }
+            appendToolMessage(text = message, toolCallId = proposal.toolCallId)
             throw error
         }
     }
@@ -563,6 +564,11 @@ class AgentViewModel(
     private fun userFacingError(error: Throwable): String {
         val application = getApplication<Application>()
         return when (error) {
+            is com.nyakang.nyaterm.core.terminal.AgentCommandTimeoutException ->
+                application.getString(R.string.agent_error_command_timeout)
+            is com.nyakang.nyaterm.core.terminal.AgentCommandFailedException ->
+                if (error.status < 0) application.getString(R.string.agent_error_command_closed)
+                else application.getString(R.string.agent_error_command_failed, error.status, error.output)
             is AgentProviderProtocolException ->
                 application.getString(R.string.agent_error_provider_protocol)
             is AgentModelProtocolException ->

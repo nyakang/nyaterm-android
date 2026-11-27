@@ -12,78 +12,81 @@ object AgentCommandClassifier {
         Regex("""\biptables\s+(-F|--flush)\b""", RegexOption.IGNORE_CASE),
     )
 
+    // Commands with execution, output-file or administrative options are deliberately
+    // excluded. An unfamiliar form is confirmed by the user, never guessed read-only.
     private val readOnlyCommands = setOf(
-        "pwd", "ls", "ll", "la", "cat", "head", "tail", "less", "more",
-        "grep", "egrep", "fgrep", "rg", "find", "locate", "which", "whereis",
-        "stat", "file", "du", "df", "free", "uptime", "uname", "hostname",
-        "whoami", "id", "who", "w", "date", "env", "printenv", "ps", "pgrep",
-        "lsof", "ss", "netstat", "ip", "ifconfig", "mount", "lsblk", "lscpu",
-        "lsmem", "journalctl", "dmesg",
+        "pwd", "ls", "cat", "head", "tail", "grep", "egrep", "fgrep",
+        "du", "df", "free", "uptime", "uname", "whoami", "id", "who", "w",
+        "ps", "pgrep", "lsblk", "lscpu", "lsmem", "which", "whereis",
     )
 
     private val sensitiveReadPatterns = listOf(
         Regex("""(^|[\s/])\.ssh([/\s]|$)""", RegexOption.IGNORE_CASE),
-        Regex("""(^|[\s/])\.env([.\s]|$)""", RegexOption.IGNORE_CASE),
+        Regex("""(^|[\s/])\.env([./\s]|$)""", RegexOption.IGNORE_CASE),
         Regex("""/etc/(shadow|gshadow)(\s|$)""", RegexOption.IGNORE_CASE),
         Regex("""(credentials|secrets?)\.(json|ya?ml|toml|ini|conf)(\s|$)""", RegexOption.IGNORE_CASE),
         Regex("""(id_rsa|id_ed25519|\.pem|\.p12|\.pfx)(\s|$)""", RegexOption.IGNORE_CASE),
+        Regex("""/proc/[^\s]*/(environ|mem)(\s|$)""", RegexOption.IGNORE_CASE),
     )
-    private val sensitiveReadCommands = setOf("env", "printenv")
 
-    private val shellControlPattern = Regex(
-        """(?:;|&&|\|\||\||\n|\$\(|\x60)"""
-    )
+    /** Parse only literal arguments. Expansion, redirection and compound commands
+     * require confirmation, including under the permissive policy. */
+    internal fun literalArguments(command: String): List<String>? {
+        val words = mutableListOf<String>()
+        val word = StringBuilder()
+        var quote: Char? = null
+        var escaped = false
+        var started = false
+        for (char in command) {
+            if (char.code < 0x20 && char != '\t') return null
+            if (char in "$`<>;&|*?{}[]") return null
+            if (escaped) {
+                word.append(char)
+                escaped = false
+            } else if (char == '\\' && quote != '\'') {
+                escaped = true
+                started = true
+            } else if (quote != null) {
+                if (char == quote) quote = null else word.append(char)
+            } else if (char == '\'' || char == '"') {
+                quote = char
+                started = true
+            } else if (char.isWhitespace()) {
+                if (started) words.add(word.toString())
+                word.clear()
+                started = false
+            } else {
+                word.append(char)
+                started = true
+            }
+        }
+        if (quote != null || escaped) return null
+        if (started) words.add(word.toString())
+        return words.takeIf { it.isNotEmpty() && it.first().isNotBlank() }
+    }
 
     fun classify(command: String): AgentCommandRisk {
-        val normalized = command.trim()
+        val arguments = literalArguments(command)
+        val normalized = arguments?.joinToString(" ") ?: command.trim()
         if (dangerousPatterns.any { it.containsMatchIn(normalized) }) {
             return AgentCommandRisk.DANGEROUS
         }
-        if (
-            normalized.contains('>') ||
-            normalized.contains("<<") ||
-            shellControlPattern.containsMatchIn(normalized)
-        ) {
-            return AgentCommandRisk.MUTATING
-        }
-
-        val first = normalized
-            .substringBefore(' ')
-            .substringBefore('\t')
-            .lowercase()
-
-        if (first in readOnlyCommands) {
-            return AgentCommandRisk.READ_ONLY
-        }
-
-        if (first == "git") {
-            val subcommand = normalized.removePrefix(first).trim().substringBefore(' ').lowercase()
-            return if (subcommand in setOf("status", "log", "diff", "show", "branch", "remote")) {
-                AgentCommandRisk.READ_ONLY
-            } else {
-                AgentCommandRisk.MUTATING
+        if (arguments == null) return AgentCommandRisk.MUTATING
+        val first = arguments.first()
+        val args = arguments.drop(1)
+        val readOnly = when {
+            first == "tail" -> args.none { it == "--follow" || it.startsWith("--follow=") ||
+                (it.startsWith("-") && !it.startsWith("--") && ('f' in it || 'F' in it)) }
+            first in readOnlyCommands -> true
+            first in setOf("hostname", "date", "mount", "ifconfig", "dmesg") -> args.isEmpty()
+            first == "git" -> args.firstOrNull() == "status" && args.drop(1).all {
+                it in setOf("--short", "-s", "--branch", "-b", "--porcelain", "--porcelain=v1", "--porcelain=v2")
             }
+            first == "systemctl" -> args.firstOrNull() in setOf("status", "show", "is-active", "is-enabled", "list-units") &&
+                args.drop(1).all { !it.startsWith("-") || it in setOf("--no-pager", "--plain", "--all") }
+            else -> false
         }
-
-        if (first == "docker" || first == "podman") {
-            val subcommand = normalized.removePrefix(first).trim().substringBefore(' ').lowercase()
-            return if (subcommand in setOf("ps", "images", "logs", "inspect", "stats", "info", "version")) {
-                AgentCommandRisk.READ_ONLY
-            } else {
-                AgentCommandRisk.MUTATING
-            }
-        }
-
-        if (first == "systemctl") {
-            val subcommand = normalized.removePrefix(first).trim().substringBefore(' ').lowercase()
-            return if (subcommand in setOf("status", "show", "is-active", "is-enabled", "list-units")) {
-                AgentCommandRisk.READ_ONLY
-            } else {
-                AgentCommandRisk.MUTATING
-            }
-        }
-
-        return AgentCommandRisk.MUTATING
+        return if (readOnly) AgentCommandRisk.READ_ONLY else AgentCommandRisk.MUTATING
     }
 
     fun canAutoExecute(
@@ -92,7 +95,7 @@ object AgentCommandClassifier {
     ): Boolean {
         if (policy == AgentCommandExecutionPolicy.STRICT) return false
         val risk = classify(command)
-        if (risk == AgentCommandRisk.DANGEROUS || isSensitive(command)) return false
+        if (risk == AgentCommandRisk.DANGEROUS || literalArguments(command) == null || isSensitive(command)) return false
         return when (policy) {
             AgentCommandExecutionPolicy.STRICT -> false
             AgentCommandExecutionPolicy.BALANCED -> risk == AgentCommandRisk.READ_ONLY
@@ -101,8 +104,23 @@ object AgentCommandClassifier {
     }
 
     private fun isSensitive(command: String): Boolean {
-        val first = command.trim().substringBefore(' ').substringBefore('\t').lowercase()
-        return first in sensitiveReadCommands ||
-            sensitiveReadPatterns.any { it.containsMatchIn(command) }
+        val arguments = literalArguments(command) ?: return true
+        val pathsNormalized = arguments.joinToString(" ") { argument ->
+            if ('/' !in argument) argument else {
+                val segments = mutableListOf<String>()
+                for (segment in argument.split('/')) {
+                    when (segment) {
+                        "", "." -> Unit
+                        ".." -> if (segments.isNotEmpty()) segments.removeAt(segments.lastIndex)
+                        else -> segments.add(segment)
+                    }
+                }
+                (if (argument.startsWith('/')) "/" else "") + segments.joinToString("/")
+            }
+        }
+        return arguments.first() in setOf("env", "printenv") ||
+            sensitiveReadPatterns.any {
+                it.containsMatchIn(arguments.joinToString(" ")) || it.containsMatchIn(pathsNormalized)
+            }
     }
 }

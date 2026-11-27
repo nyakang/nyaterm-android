@@ -10,6 +10,7 @@ class SshAuthResolver(
     fun resolve(host: HostProfile): ResolvedSshIdentity {
         val account = repository.findAccount(host.auth.accountId)
         val username = account
+            ?.takeIf { host.auth.useAccountUsername }
             ?.username
             ?.trim()
             ?.takeIf(String::isNotEmpty)

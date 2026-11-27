@@ -46,7 +46,7 @@ fun NyaTermApp(
                 sessions = sessions,
                 hostKeyVerificationRequest = hostKeyVerificationRequests.firstOrNull(),
                 sessionViewModel = sessionViewModel,
-                filesViewModel = filesViewModel,
+                filesWorkspace = filesViewModel.workspace,
                 workspaceState = workspaceState,
                 workspaceViewModel = workspaceViewModel,
                 appearanceState = appearanceState,

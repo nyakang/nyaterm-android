@@ -10,6 +10,11 @@ class AuthRepository(context: Context) : AuthMetadataSource, OtpCounterStore {
         Context.MODE_PRIVATE,
     )
 
+    /** A synchronous commit also waits for preceding apply() writes to this file. */
+    internal fun flushImportedMetadata() {
+        check(preferences.edit().commit()) { "Could not persist imported authentication metadata" }
+    }
+
     fun loadAccounts(): List<SavedAccount> {
         val raw = preferences.getString(KEY_ACCOUNTS, null) ?: return emptyList()
         return runCatching {

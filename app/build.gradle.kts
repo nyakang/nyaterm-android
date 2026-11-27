@@ -16,7 +16,11 @@ plugins {
 
 android {
     namespace = "com.nyakang.nyaterm"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.nyakang.nyaterm"
@@ -24,6 +28,7 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0-alpha.1"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -76,6 +81,9 @@ android {
 }
 
 dependencies {
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.sora.editor)
+    implementation(libs.sora.textmate)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.splashscreen)
 
@@ -90,6 +98,13 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
     testImplementation("junit:junit:4.13.2")
+    testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    testImplementation("org.json:json:20250517")
+
+    // Lightweight Argon2id and JSch EdDSA/XDH APIs; keep Android's platform JCA providers.
+    implementation("org.bouncycastle:bcprov-jdk18on:1.80.2")
 
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.runtime.ktx)
@@ -100,8 +115,9 @@ dependencies {
     implementation(libs.miuix.nav)
     implementation(libs.miuix.preference)
     implementation(libs.miuix.blur)
+    implementation(libs.miuix.material)
     implementation(libs.hiddenapibypass)
-    implementation(libs.material.kolor)
+    implementation(libs.material.color.utilities)
     implementation(libs.termux.terminal.view)
     implementation(libs.jsch)
 }

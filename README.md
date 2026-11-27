@@ -21,12 +21,14 @@ NyaTerm Android 是 NyaTerm 的原生 Android 客户端，使用 Kotlin + Jetpac
   - 浏览、创建、重命名、删除
   - 上传/下载与前台传输通知
 - NyaTerm `.nya` 数据导入
-  - 尽量保持与桌面版本的数据语义兼容
+  - 支持 GPUI 的 Argon2id 加密备份及旧版 Tauri / Dragonfly 备份
+  - 恢复 SSH 主机、分组、账户密码、SSH 密钥和 OTP，并保留认证来源设置
   - 不支持的连接类型会安全跳过
 - AI Agent
   - OpenAI-compatible API
   - 流式 Markdown
   - 终端上下文
+  - 命令通过独立 SSH 执行通道运行，按退出码判断结果；Unix 主机跟随已知工作目录，不继承交互终端的临时环境
   - 工具调用与命令风险分级
   - 可配置自动执行策略
 - Android / HyperOS UI
@@ -46,7 +48,7 @@ NyaTerm Android 是 NyaTerm 的原生 Android 客户端，使用 Kotlin + Jetpac
 
 - Android 12 / API 31 或更高
 - 构建 JDK：Java 21
-- Compile SDK：37
+- Compile SDK：37.2（主应用）、37（HyperOS Bridge）
 
 实际依赖版本以 `gradle/libs.versions.toml` 为准。
 
@@ -224,3 +226,11 @@ Licensed under the Apache License, Version 2.0.
 ```
 
 完整条款见 [LICENSE](LICENSE)。
+
+### 远程文本编辑
+
+在文件菜单选择“编辑文本”，可在独立页面编辑不超过 2 MiB 的 UTF-8 文件（含 BOM）。编辑器支持 Shell、JSON、YAML、XML、JavaScript 高亮，以及行号、查找替换、撤销重做、缩进和自动换行。其他扩展名使用普通文本模式；符号链接只读。
+
+未保存内容会在输入停止 500ms 后写入应用私有草稿目录；文件页面的“编辑器草稿”入口可离线恢复，草稿不参与系统备份。异常退出只能恢复最近成功落盘的内容。保存需连接原主机和用户，远端文件发生变化时必须选择重新加载、另存为或确认覆盖。
+
+编辑保存优先使用同目录临时文件和原子替换，并保留 POSIX 权限及 UID/GID；服务器不支持或属性无法保留时，可单次确认后直接覆盖。直接覆盖断线可能留下不完整文件；保存结果不确定时保留草稿，重新连接后核对。SFTP 不提供跨客户端比较交换，原子替换也不保证保留 ACL、扩展属性或硬链接关系。普通文件上传仍拒绝覆盖已有文件。

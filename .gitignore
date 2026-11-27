@@ -12,3 +12,7 @@ sign.properties
 
 # Local reference repositories and test/debug captures
 temp/
+
+# Python test-runner caches
+__pycache__/
+*.py[cod]

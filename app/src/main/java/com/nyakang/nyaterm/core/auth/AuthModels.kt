@@ -44,6 +44,7 @@ data class SshAuthConfig(
     val otpId: String? = null,
     val autoFillOtp: Boolean = false,
     val allowRuntimePrompt: Boolean = true,
+    val useAccountUsername: Boolean = true,
 )
 
 data class SavedAccount(

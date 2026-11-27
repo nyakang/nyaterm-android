@@ -2,6 +2,7 @@ package com.nyakang.nyaterm.service
 
 import android.app.Notification
 import android.content.Context
+import android.os.SystemClock
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -23,11 +24,21 @@ internal class HyperOsTransferNotificationEnhancer(
     private val context: Context,
     private val islandPayloadProvider: HyperOsIslandPayloadProvider? = null,
 ) {
+    private var capabilityCheckedAt: Long? = null
+    private var cachedProtocol = PROTOCOL_UNSUPPORTED
+    private var cachedPermission = false
+
     fun enhance(notification: Notification, content: TransferNotificationContent): Notification {
         attachBridgeMetadata(notification, content)
 
-        val protocol = focusProtocolVersion()
-        if (protocol < PROTOCOL_OS2 || !hasFocusPermission()) return notification
+        val now = SystemClock.elapsedRealtime()
+        if (capabilityCheckedAt?.let { now - it >= 60_000L } != false) {
+            cachedProtocol = focusProtocolVersion()
+            cachedPermission = cachedProtocol >= PROTOCOL_OS2 && hasFocusPermission()
+            capabilityCheckedAt = now
+        }
+        val protocol = cachedProtocol
+        if (protocol < PROTOCOL_OS2 || !cachedPermission) return notification
 
         val payload = when {
             protocol >= PROTOCOL_OS3 -> islandPayloadProvider?.build(content)
@@ -137,7 +148,7 @@ internal data class TransferNotificationContent(
     val progressPercent: Int?
         get() = totalBytes
             ?.takeIf { it > 0L }
-            ?.let { ((transferredBytes * 100L) / it).coerceIn(0L, 100L).toInt() }
+            ?.let { (transferredBytes.toDouble() / it * 100.0).coerceIn(0.0, 100.0).toInt() }
 }
 
 private fun FileTransferDirection.toBridgeValue(): String = when (this) {

@@ -46,6 +46,19 @@ class HostRepository(context: Context) {
     }
 
     fun save(hosts: List<HostProfile>) {
+        preferences.edit().putString(KEY_HOSTS, serializeHosts(hosts)).apply()
+    }
+
+    /** Import runs on the IO dispatcher and must be durable before reporting success. */
+    fun saveImportedSnapshot(hosts: List<HostProfile>, categories: List<String>) {
+        check(preferences.edit()
+            .putString(KEY_HOSTS, serializeHosts(hosts))
+            .putString(KEY_CATEGORIES, serializeCategories(categories))
+            .commit()
+        ) { "Could not persist imported hosts" }
+    }
+
+    private fun serializeHosts(hosts: List<HostProfile>): String {
         val array = JSONArray()
         hosts.forEach { host ->
             array.put(
@@ -68,7 +81,7 @@ class HostRepository(context: Context) {
                     }
             )
         }
-        preferences.edit().putString(KEY_HOSTS, array.toString()).apply()
+        return array.toString()
     }
 
     fun loadSnapshot(): HostRepositorySnapshot {
@@ -95,13 +108,17 @@ class HostRepository(context: Context) {
     }
 
     fun saveCategories(categories: List<String>) {
+        preferences.edit().putString(KEY_CATEGORIES, serializeCategories(categories)).apply()
+    }
+
+    private fun serializeCategories(categories: List<String>): String {
         val array = JSONArray()
         categories
             .map(String::trim)
             .filter(String::isNotEmpty)
             .distinct()
             .forEach(array::put)
-        preferences.edit().putString(KEY_CATEGORIES, array.toString()).apply()
+        return array.toString()
     }
 
     fun newId(): String = UUID.randomUUID().toString()
@@ -121,6 +138,7 @@ class HostRepository(context: Context) {
         otpId = optNullableString("otpId"),
         autoFillOtp = optBoolean("autoFillOtp", false),
         allowRuntimePrompt = optBoolean("allowRuntimePrompt", true),
+        useAccountUsername = optBoolean("useAccountUsername", true),
     )
 
     private fun SshAuthConfig.toJson(): JSONObject = JSONObject()
@@ -128,6 +146,7 @@ class HostRepository(context: Context) {
         .put("passwordSource", passwordSource.name)
         .put("autoFillOtp", autoFillOtp)
         .put("allowRuntimePrompt", allowRuntimePrompt)
+        .put("useAccountUsername", useAccountUsername)
         .also { item ->
             accountId?.let { item.put("accountId", it) }
             connectionPasswordSecretId?.let { item.put("connectionPasswordSecretId", it) }

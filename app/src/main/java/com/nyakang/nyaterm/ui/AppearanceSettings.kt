@@ -19,10 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.rememberDynamicColorScheme
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
@@ -257,35 +256,6 @@ fun rememberAppearanceSettingsState(): AppearanceSettingsState {
     }
 }
 
-private val PaletteStyle.supportsSpec2025: Boolean
-    get() = this == PaletteStyle.TonalSpot ||
-        this == PaletteStyle.Neutral ||
-        this == PaletteStyle.Vibrant ||
-        this == PaletteStyle.Expressive
-
-private fun ColorSpec.SpecVersion.effectiveFor(style: PaletteStyle): ColorSpec.SpecVersion =
-    if (this == ColorSpec.SpecVersion.SPEC_2025 && !style.supportsSpec2025) {
-        ColorSpec.SpecVersion.SPEC_2021
-    } else {
-        this
-    }
-
-private fun ColorScheme.withAmoledBackground(enabled: Boolean): ColorScheme =
-    if (!enabled) {
-        this
-    } else {
-        copy(
-            background = Color.Black,
-            surface = Color.Black,
-            surfaceDim = Color.Black,
-            surfaceContainerLowest = Color.Black,
-            surfaceContainerLow = Color.Black,
-            surfaceContainer = Color.Black,
-            surfaceContainerHigh = Color.Black,
-            surfaceContainerHighest = Color.Black,
-        )
-    }
-
 @Composable
 private fun rememberNyaTermMaterialColorScheme(
     settings: AppearanceSettings,
@@ -301,13 +271,15 @@ private fun rememberNyaTermMaterialColorScheme(
         else -> Color(0xFF2196F3)
     }
 
-    return rememberDynamicColorScheme(
-        seedColor = seed,
-        isDark = dark,
-        isAmoled = amoled,
-        style = settings.paletteStyle,
-        specVersion = settings.colorSpec.effectiveFor(settings.paletteStyle),
-    ).withAmoledBackground(amoled)
+    return remember(seed, dark, amoled, settings.paletteStyle, settings.colorSpec) {
+        nyaTermDynamicColorScheme(
+            seedArgb = seed.toArgb(),
+            isDark = dark,
+            isAmoled = amoled,
+            style = settings.paletteStyle,
+            specVersion = settings.colorSpec,
+        )
+    }
 }
 
 @Composable
@@ -432,7 +404,9 @@ fun NyaTermTheme(
                 )
                 MaterialTheme(colorScheme = materialScheme) {
                     SyncSystemBars(dark)
-                    content()
+                    CompositionLocalProvider(
+                        androidx.compose.material3.LocalContentColor provides materialScheme.onSurface,
+                    ) { content() }
                 }
             }
         } else {

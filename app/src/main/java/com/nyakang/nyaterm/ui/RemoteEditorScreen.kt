@@ -1,0 +1,144 @@
+package com.nyakang.nyaterm.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Redo
+import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nyakang.nyaterm.R
+import com.nyakang.nyaterm.core.files.RemoteEditorController
+import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.EditorSearcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+internal fun RemoteEditorScreen(id: String, controller: RemoteEditorController, onExit: () -> Unit) {
+    val state by controller.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var ready by remember { mutableStateOf(false) }
+    var initializationError by remember { mutableStateOf<String?>(null) }
+    var view by remember { mutableStateOf<CodeEditor?>(null) }
+    var searchVisible by rememberSaveable(id) { mutableStateOf(false) }
+    var query by rememberSaveable(id) { mutableStateOf("") }
+    var replacement by rememberSaveable(id) { mutableStateOf("") }
+    var wrap by rememberSaveable(id) { mutableStateOf(false) }
+    var saveAs by rememberSaveable(id) { mutableStateOf(false) }
+    var newName by rememberSaveable(id) { mutableStateOf("") }
+    var confirmReload by rememberSaveable(id) { mutableStateOf(false) }
+    var exitAfterSave by rememberSaveable(id) { mutableStateOf(false) }
+    val doc = state.document
+    val editable = doc != null && !doc.baseline.symbolicLink && !state.saving && !state.loading
+    val background = if (LocalUiStyle.current == UiStyle.MIUIX) MiuixTheme.colorScheme.surface else MaterialTheme.colorScheme.surface
+    val foreground = nyaTermTextColor(NyaTermTextTone.PRIMARY)
+    val accent = nyaTermTextColor(NyaTermTextTone.ACCENT)
+
+    LaunchedEffect(id) { controller.recoverRoute(id) }
+    LaunchedEffect(Unit) {
+        try { withContext(Dispatchers.IO) { EditorLanguages.prepare(context) }; ready = true }
+        catch (e: Exception) { initializationError = e.message }
+    }
+    LaunchedEffect(state.exitReady) { if (state.exitReady) onExit() }
+    LaunchedEffect(query, searchVisible, view, state.revision) {
+        view?.searcher?.let { searcher ->
+            if (searchVisible && query.isNotEmpty()) searcher.search(query, EditorSearcher.SearchOptions(false, false))
+            else searcher.stopSearch()
+        }
+    }
+    DisposableEffect(lifecycleOwner, controller) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_STOP) controller.flush() }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer); controller.flush() }
+    }
+
+    Column(Modifier.fillMaxSize().background(background).windowInsetsPadding(WindowInsets.systemBars).imePadding()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            IconButton(onClick = controller::requestClose, enabled = !state.saving && !state.loading) {
+                NyaTermIcon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.editor_back))
+            }
+            Column(Modifier.weight(1f)) {
+                NyaTermText((state.target?.path?.substringAfterLast('/') ?: stringResource(R.string.editor_title)) + if (state.dirty) " *" else "", role = NyaTermTextRole.TITLE, maxLines = 1)
+                NyaTermText(state.target?.label.orEmpty(), role = NyaTermTextRole.CAPTION, maxLines = 1)
+            }
+            NyaTermTextButton(stringResource(if (state.saving) R.string.editor_saving else R.string.editor_save), {
+                exitAfterSave = false; controller.save()
+            }, enabled = editable && state.dirty)
+        }
+        NyaTermText(state.target?.path.orEmpty(), modifier = Modifier.padding(horizontal = 16.dp), role = NyaTermTextRole.CAPTION, maxLines = 1)
+        if (doc?.baseline?.symbolicLink == true) NyaTermText(stringResource(R.string.editor_link_readonly), modifier = Modifier.padding(8.dp))
+        if (doc?.uncertain == true) NyaTermText(stringResource(R.string.editor_uncertain), modifier = Modifier.padding(8.dp), tone = NyaTermTextTone.ERROR)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            IconButton(onClick = { view?.undo() }, enabled = editable) { NyaTermIcon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.editor_undo)) }
+            IconButton(onClick = { view?.redo() }, enabled = editable) { NyaTermIcon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.editor_redo)) }
+            IconButton(onClick = { searchVisible = !searchVisible }, enabled = doc != null) { NyaTermIcon(Icons.Outlined.Search, stringResource(R.string.editor_find)) }
+            NyaTermTextButton(stringResource(R.string.editor_indent), { view?.indentOrCommitTab() }, enabled = editable)
+            NyaTermTextButton(stringResource(if (wrap) R.string.editor_unwrap else R.string.editor_wrap), { wrap = !wrap })
+            NyaTermTextButton(stringResource(R.string.editor_save_as), { newName = ""; saveAs = true }, enabled = editable)
+            NyaTermTextButton(stringResource(R.string.editor_reload), { confirmReload = true }, enabled = !state.loading && !state.saving && state.target != null)
+        }
+        if (searchVisible) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                NyaTermTextField(query, { query = it }, stringResource(R.string.editor_find), Modifier.weight(1f))
+                NyaTermTextButton(stringResource(R.string.editor_next), { view?.searcher?.gotoNext() }, enabled = query.isNotEmpty())
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+                NyaTermTextField(replacement, { replacement = it }, stringResource(R.string.editor_replace), Modifier.weight(1f))
+                NyaTermTextButton(stringResource(R.string.editor_replace), { view?.searcher?.replaceCurrentMatch(replacement) }, enabled = editable && query.isNotEmpty())
+                NyaTermTextButton(stringResource(R.string.editor_replace_all), { view?.searcher?.replaceAll(replacement) }, enabled = editable && query.isNotEmpty())
+            }
+        }
+        if (state.loading) NyaTermText(stringResource(R.string.editor_loading), modifier = Modifier.padding(16.dp))
+        if (ready && doc != null) RemoteEditorView(state, controller, background.luminance() < 0.5f, background.toArgb(), foreground.toArgb(), accent.toArgb(), wrap, { view = it }, Modifier.weight(1f).fillMaxWidth())
+        if (initializationError != null) NyaTermText(stringResource(R.string.editor_init_failed) + "\n" + initializationError, modifier = Modifier.padding(16.dp))
+    }
+
+    NyaTermDialog(state.closeRequested, stringResource(R.string.editor_unsaved), stringResource(R.string.editor_save_exit), stringResource(R.string.editor_cancel),
+        onConfirm = { exitAfterSave = true; controller.save(exitAfter = true) }, onDismiss = controller::cancelDialog, confirmEnabled = editable) {
+        NyaTermText(stringResource(R.string.editor_unsaved_message))
+        NyaTermSecondaryButton(stringResource(R.string.editor_keep_exit), { controller.close(true) })
+        NyaTermTextButton(stringResource(R.string.editor_discard), { controller.close(false) })
+    }
+    NyaTermDialog(state.needsDirectOverwrite, stringResource(R.string.editor_direct_title), stringResource(R.string.editor_overwrite), stringResource(R.string.editor_cancel),
+        onConfirm = { controller.save(direct = true, exitAfter = exitAfterSave) }, onDismiss = controller::cancelDialog) {
+        NyaTermText(stringResource(R.string.editor_direct_message))
+        NyaTermTextButton(stringResource(R.string.editor_save_as), { controller.cancelDialog(); saveAs = true })
+    }
+    NyaTermDialog(state.conflict != null, stringResource(R.string.editor_conflict), stringResource(R.string.editor_overwrite), stringResource(R.string.editor_cancel),
+        onConfirm = { controller.save(overwriteConflict = true, exitAfter = exitAfterSave) }, onDismiss = controller::cancelDialog) {
+        NyaTermText(stringResource(R.string.editor_conflict_message))
+        NyaTermSecondaryButton(stringResource(R.string.editor_reload), { controller.cancelDialog(); confirmReload = true })
+        NyaTermTextButton(stringResource(R.string.editor_save_as), { controller.cancelDialog(); saveAs = true })
+    }
+    NyaTermDialog(confirmReload, stringResource(R.string.editor_reload), stringResource(R.string.editor_reload), stringResource(R.string.editor_cancel),
+        onConfirm = { confirmReload = false; controller.reload() }, onDismiss = { confirmReload = false }) {
+        NyaTermText(stringResource(R.string.editor_reload_message))
+    }
+    NyaTermDialog(saveAs, stringResource(R.string.editor_save_as), stringResource(R.string.editor_save), stringResource(R.string.editor_cancel),
+        onConfirm = { saveAs = false; controller.save(newName = newName, exitAfter = exitAfterSave) }, onDismiss = { saveAs = false }, confirmEnabled = newName.isNotBlank()) {
+        NyaTermTextField(newName, { newName = it }, stringResource(R.string.files_name), Modifier.fillMaxWidth())
+    }
+    NyaTermDialog(state.error != null, stringResource(R.string.editor_error), stringResource(R.string.close), stringResource(R.string.close),
+        onConfirm = controller::clearError, onDismiss = controller::clearError, showDismissButton = false) {
+        NyaTermText(state.error.orEmpty())
+    }
+}

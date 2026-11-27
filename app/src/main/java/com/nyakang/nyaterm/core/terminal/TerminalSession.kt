@@ -3,8 +3,6 @@ package com.nyakang.nyaterm.core.terminal
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.view.HapticFeedbackConstants
@@ -34,6 +32,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -86,10 +86,11 @@ internal class TerminalSession(
     private val onCurrentRemoteDirectory: (String) -> Unit,
 ) : TerminalOutput(), TerminalSessionClient {
     private val appContext = context.applicationContext
-    private val mainHandler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val closed = AtomicBoolean(false)
     private val outbound = Channel<ByteArray>(Channel.UNLIMITED)
+    private val inbound = Channel<ByteArray>(8)
+    private val agentCommandMutex = Mutex()
     private var terminalView = WeakReference<View>(null)
     private val remoteSystemProbeMutex = Mutex()
     private var remoteSystemProbeAttempted = false
@@ -121,6 +122,18 @@ internal class TerminalSession(
     )
 
     init {
+        scope.launch(Dispatchers.Main.immediate) {
+            while (!closed.get()) {
+                val first = inbound.receiveCatching().getOrNull() ?: break
+                emulator.append(first, first.size)
+                repeat(3) {
+                    val next = inbound.tryReceive().getOrNull()
+                    if (next != null) emulator.append(next, next.size)
+                }
+                refreshView()
+                delay(16) // Bound parsing work per frame and let input/layout run.
+            }
+        }
         connect()
     }
 
@@ -167,53 +180,54 @@ internal class TerminalSession(
     internal suspend fun executeAgentCommand(
         command: String,
         timeoutMs: Long = AGENT_COMMAND_TIMEOUT_MS,
-    ): String {
-        val normalized = command.trim()
-        require(normalized.isNotBlank()) { "Command must not be blank" }
-        require(normalized.length <= AGENT_MAX_COMMAND_CHARS) { "Command is too long" }
-        require(normalized.none { it == '\r' || it == '\n' || (it.code < 0x20 && it != '\t') }) {
-            "Command contains unsupported control characters"
-        }
-        check(!closed.get()) { "Terminal session is closed" }
-
-        val before = recentTranscript()
-        write((normalized + "\r").toByteArray(Charsets.UTF_8))
-
-        val deadline = SystemClock.elapsedRealtime() + timeoutMs
-        var latest = before
-        var lastChangedAt = SystemClock.elapsedRealtime()
-        var hasChanged = false
-
-        while (!closed.get() && SystemClock.elapsedRealtime() < deadline) {
-            delay(AGENT_COMMAND_POLL_MS)
-            val current = recentTranscript()
-            if (current != latest) {
-                latest = current
-                lastChangedAt = SystemClock.elapsedRealtime()
-                hasChanged = true
-                continue
+    ): String = withContext(Dispatchers.IO) {
+        agentCommandMutex.withLock {
+            val normalized = command.trim()
+            require(normalized.isNotBlank()) { "Command must not be blank" }
+            require(normalized.length <= AGENT_MAX_COMMAND_CHARS) { "Command is too long" }
+            require(normalized.none { it == '\r' || it == '\n' || (it.code < 0x20 && it != '\t') }) {
+                "Command contains unsupported control characters"
             }
-            if (hasChanged && SystemClock.elapsedRealtime() - lastChangedAt >= AGENT_COMMAND_STABLE_MS) {
-                break
+            check(!closed.get()) { "Terminal session is closed" }
+            val session = sshSession?.takeIf { it.isConnected }
+                ?: throw IllegalStateException("SSH connection is unavailable")
+            val directory = currentRemoteDirectory
+            if (directory != null) {
+                val system = probeRemoteSystem()
+                    ?: throw IllegalStateException("Cannot verify remote shell for working-directory execution")
+                check(!system.os.contains("Windows", ignoreCase = true)) {
+                    "Working-directory execution is currently supported on Unix hosts only"
+                }
+            }
+            val channel = session.openChannel("exec") as ChannelExec
+            try {
+                channel.setCommand(agentExecCommand(normalized, directory))
+                channel.setInputStream(null)
+                val stdout = channel.inputStream
+                val stderr = channel.extInputStream
+                channel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
+                currentCoroutineContext().ensureActive()
+                awaitAgentCommand(object : AgentCommandProcess {
+                    override val stdout = stdout
+                    override val stderr = stderr
+                    override val isClosed get() = channel.isClosed || !session.isConnected
+                    override val exitStatus get() = channel.exitStatus
+                }, timeoutMs)
+            } finally {
+                channel.disconnect()
             }
         }
-
-        return agentCommandOutput(before, latest)
     }
 
     private suspend fun recentTranscript(maxChars: Int = AGENT_TRANSCRIPT_CHARS): String =
         withContext(Dispatchers.Main.immediate) {
-            emulator.screen.getTranscriptText()
+            val limit = maxChars.coerceAtLeast(1)
+            val screen = emulator.screen
+            val rowCount = (limit / columns.coerceAtLeast(1) + 2).coerceAtMost(screen.activeRows)
+            screen.getSelectedText(0, rows - rowCount, columns - 1, rows - 1)
                 .trimEnd()
-                .takeLast(maxChars.coerceAtLeast(1))
+                .takeLast(limit)
         }
-
-    private fun agentCommandOutput(before: String, after: String): String {
-        val delta = if (after.startsWith(before)) after.removePrefix(before) else after
-        return delta.trim().takeLast(AGENT_TRANSCRIPT_CHARS).ifBlank {
-            after.trim().takeLast(AGENT_TRANSCRIPT_CHARS)
-        }
-    }
 
     fun resize(
         newColumns: Int,
@@ -279,6 +293,7 @@ internal class TerminalSession(
         if (!closed.compareAndSet(false, true)) return
         onStatus(TerminalSessionStatus.CLOSED, null, null)
         outbound.close()
+        inbound.cancel()
         runCatching { shellChannel?.disconnect() }
         runCatching { sshSession?.disconnect() }
         identity.clearSensitiveData()
@@ -425,6 +440,7 @@ internal class TerminalSession(
                 runCatching { sshSession?.disconnect() }
                 shellChannel = null
                 sshSession = null
+                inbound.close()
                 identity.clearSensitiveData()
             }
         }
@@ -443,7 +459,7 @@ internal class TerminalSession(
         }
     }
 
-    private fun readRemote(channel: ChannelShell, input: InputStream) {
+    private suspend fun readRemote(channel: ChannelShell, input: InputStream) {
         val buffer = ByteArray(REMOTE_READ_BUFFER_BYTES)
         while (!closed.get()) {
             val read = input.read(buffer)
@@ -451,12 +467,8 @@ internal class TerminalSession(
             if (read == 0) continue
             val payload = buffer.copyOf(read)
             currentDirectoryParser.consume(payload)
-            mainHandler.post {
-                if (!closed.get()) {
-                    emulator.append(payload, payload.size)
-                    refreshView()
-                }
-            }
+            // A bounded channel applies backpressure instead of filling the main looper.
+            inbound.send(payload)
         }
 
         if (!closed.get()) {
@@ -558,9 +570,7 @@ internal class TerminalSession(
         const val MAX_PROBE_OUTPUT_BYTES = 32 * 1024
         const val AGENT_TRANSCRIPT_CHARS = 16 * 1024
         const val AGENT_MAX_COMMAND_CHARS = 8 * 1024
-        const val AGENT_COMMAND_TIMEOUT_MS = 15_000L
-        const val AGENT_COMMAND_POLL_MS = 250L
-        const val AGENT_COMMAND_STABLE_MS = 900L
+        const val AGENT_COMMAND_TIMEOUT_MS = 60_000L
         const val PTY_TYPE = "xterm-256color"
         const val DEFAULT_SSH_USER = "root"
         const val UNIX_OS_MARKER = "__NYATERM_OS_RELEASE__"

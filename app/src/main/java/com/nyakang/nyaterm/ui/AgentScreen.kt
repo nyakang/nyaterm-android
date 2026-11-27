@@ -131,6 +131,7 @@ internal fun AgentScreen(
             AgentConversation(
                 modifier = Modifier.weight(1f),
                 messages = state.messages,
+                policy = state.provider.commandExecutionPolicy,
                 runningSession = selectedSession,
                 hasRunningSessions = runningSessions.isNotEmpty(),
                 activity = state.activity,
@@ -221,6 +222,7 @@ private fun AgentSessionStrip(
 private fun AgentConversation(
     modifier: Modifier,
     messages: List<AgentMessage>,
+    policy: com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy,
     runningSession: TerminalSessionSnapshot?,
     hasRunningSessions: Boolean,
     activity: AgentActivity?,
@@ -252,6 +254,7 @@ private fun AgentConversation(
             item {
                 AgentWelcome(
                     hasRunningSessions = hasRunningSessions,
+                    policy = policy,
                     runningSession = runningSession,
                     onSuggestion = onSuggestion,
                 )
@@ -276,6 +279,7 @@ private fun AgentConversation(
 
 @Composable
 private fun AgentWelcome(
+    policy: com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy,
     hasRunningSessions: Boolean,
     runningSession: TerminalSessionSnapshot?,
     onSuggestion: (String) -> Unit,
@@ -326,6 +330,20 @@ private fun AgentWelcome(
         )
 
         if (hasRunningSessions) {
+            NyaTermText(
+                text = stringResource(R.string.agent_execution_summary),
+                tone = NyaTermTextTone.SECONDARY,
+                role = NyaTermTextRole.BODY_SMALL,
+            )
+            NyaTermText(
+                text = stringResource(when (policy) {
+                    com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy.STRICT -> R.string.agent_command_policy_strict_summary
+                    com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy.BALANCED -> R.string.agent_command_policy_balanced_summary
+                    com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy.PERMISSIVE -> R.string.agent_command_policy_permissive_summary
+                }),
+                tone = NyaTermTextTone.SECONDARY,
+                role = NyaTermTextRole.BODY_SMALL,
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()

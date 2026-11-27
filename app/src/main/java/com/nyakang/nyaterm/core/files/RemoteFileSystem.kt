@@ -49,6 +49,7 @@ data class RemoteFileAttributes(
 )
 
 interface RemoteFileSystem : AutoCloseable {
+    val isConnected: Boolean
     suspend fun home(): RemotePath
     suspend fun list(path: RemotePath): List<RemoteFileEntry>
     suspend fun stat(path: RemotePath): RemoteFileAttributes
@@ -68,5 +69,10 @@ interface RemoteFileSystem : AutoCloseable {
         totalBytes: Long?,
         onProgress: (Long) -> Unit,
     )
+    suspend fun readEditorSnapshot(path: RemotePath): EditorSnapshot =
+        throw UnsupportedOperationException("Editing is unavailable")
+    suspend fun saveEditorSnapshot(
+        path: RemotePath, bytes: ByteArray, expected: EditorBaseline, allowDirectOverwrite: Boolean = false,
+    ): EditorSaveResult = throw UnsupportedOperationException("Editing is unavailable")
     suspend fun refreshConnectionState(): Boolean
 }

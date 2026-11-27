@@ -81,7 +81,6 @@ fun NyaTermSettingsScreen(
             NyaTermCard(modifier = Modifier.fillMaxWidth()) {
                 NyaTermChoicePreference(
                     title = stringResource(R.string.interface_style),
-                    summary = stringResource(R.string.interface_style_summary),
                     items = uiStyleLabels,
                     selectedIndex = settings.uiStyle.ordinal,
                     icon = Icons.Rounded.DisplaySettings,
@@ -123,7 +122,6 @@ fun NyaTermSettingsScreen(
                 )
                 NyaTermChoicePreference(
                     title = stringResource(R.string.terminal_font_size),
-                    summary = stringResource(R.string.terminal_font_size_summary),
                     items = terminalTextSizes.map(Int::toString),
                     selectedIndex = terminalTextSizes.indexOf(terminalSettings.textSize).coerceAtLeast(0),
                     icon = Icons.Rounded.Terminal,
@@ -145,34 +143,19 @@ fun NyaTermSettingsScreen(
                             ?.let(terminalSettingsState::setFontFamily)
                     },
                 )
-                NyaTermChoicePreference(
+                NyaTermSwitchPreference(
                     title = stringResource(R.string.terminal_extra_keys),
                     summary = stringResource(R.string.terminal_extra_keys_summary),
-                    items = listOf(
-                        stringResource(R.string.on),
-                        stringResource(R.string.off),
-                    ),
-                    selectedIndex = if (terminalSettings.showExtraKeys) 0 else 1,
+                    checked = terminalSettings.showExtraKeys,
+                    onCheckedChange = terminalSettingsState::setShowExtraKeys,
                     icon = Icons.Rounded.Terminal,
-                    dismissLabel = stringResource(R.string.close),
-                    onSelectedIndexChange = { terminalSettingsState.setShowExtraKeys(it == 0) },
                 )
-                NyaTermChoicePreference(
+                NyaTermSwitchPreference(
                     title = stringResource(R.string.terminal_haptic_feedback),
                     summary = stringResource(R.string.terminal_haptic_feedback_summary),
-                    items = listOf(
-                        stringResource(R.string.on),
-                        stringResource(R.string.off),
-                    ),
-                    selectedIndex = if (terminalSettings.hapticFeedback) 0 else 1,
+                    checked = terminalSettings.hapticFeedback,
+                    onCheckedChange = terminalSettingsState::setHapticFeedback,
                     icon = Icons.Rounded.Vibration,
-                    dismissLabel = stringResource(R.string.close),
-                    onSelectedIndexChange = { terminalSettingsState.setHapticFeedback(it == 0) },
-                )
-                NyaTermListItem(
-                    title = stringResource(R.string.terminal_backend),
-                    summary = stringResource(R.string.terminal_backend_summary),
-                    icon = Icons.Rounded.Terminal,
                 )
             }
         }

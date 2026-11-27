@@ -4,11 +4,13 @@ import android.app.Application
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Build
+import com.nyakang.nyaterm.core.files.RemoteFilesWorkspace
 import com.nyakang.nyaterm.core.files.FileTransferManager
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
 class NyaTermApplication : Application() {
     internal val fileTransferManager by lazy { FileTransferManager() }
+    internal val filesWorkspace by lazy { RemoteFilesWorkspace(this) }
 
     override fun onCreate() {
         super.onCreate()

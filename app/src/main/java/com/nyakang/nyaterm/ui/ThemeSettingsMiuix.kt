@@ -46,8 +46,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.materialkolor.PaletteStyle
-import com.materialkolor.dynamiccolor.ColorSpec
 import com.nyakang.nyaterm.R
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -75,7 +73,7 @@ internal fun NyaTermThemeSettingsMiuix(
     val scrollBehavior = MiuixScrollBehavior()
     val settings = appearanceState.value
     val paletteStyles = PaletteStyle.entries
-    val colorSpecs = ColorSpec.SpecVersion.entries
+    val colorSpecs = supportedColorSpecs
     val blurBackdrop = rememberNyaTermBlurBackdrop(settings.enableBlur)
     val barColor = if (blurBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface
 

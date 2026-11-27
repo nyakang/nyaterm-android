@@ -46,6 +46,7 @@ internal fun FilesEntryActionDialog(
     onRename: (RemoteFileEntry, String) -> Unit,
     onDelete: (RemoteFileEntry) -> Unit,
     onDownload: (RemoteFileEntry) -> Unit,
+    onEdit: (RemoteFileEntry) -> Unit,
 ) {
     var isRenaming by remember(entry) { mutableStateOf(false) }
     val renameFocusRequester = remember { FocusRequester() }
@@ -84,6 +85,7 @@ internal fun FilesEntryActionDialog(
                 }
             } else {
                 if (!target.isDirectory) {
+                    NyaTermListItem(title = stringResource(R.string.editor_edit), icon = Icons.Outlined.Edit, onClick = { onEdit(target) })
                     NyaTermListItem(title = stringResource(R.string.files_download), icon = Icons.Outlined.Download, onClick = { onDownload(target) })
                 }
                 NyaTermListItem(

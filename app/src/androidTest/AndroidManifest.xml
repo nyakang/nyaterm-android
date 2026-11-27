@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver
+            android:name="com.nyakang.nyaterm.core.files.TransferTestGrantReceiver"
+            android:exported="true" />
+        <provider
+            android:name="com.nyakang.nyaterm.core.files.TransferTestDocumentsProvider"
+            android:authorities="com.nyakang.nyaterm.transfer.tests.documents"
+            android:exported="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS"
+            android:grantUriPermissions="true">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+    </application>
+</manifest>

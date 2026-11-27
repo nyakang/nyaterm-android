@@ -1,0 +1,29 @@
+{
+  "name": "NyaTerm dark",
+  "settings": [
+    {
+      "settings": {
+        "background": "#202124",
+        "foreground": "#E8EAED"
+      }
+    },
+    {
+      "scope": "comment",
+      "settings": {
+        "foreground": "#9AA0A6"
+      }
+    },
+    {
+      "scope": "string",
+      "settings": {
+        "foreground": "#A5D6A7"
+      }
+    },
+    {
+      "scope": "keyword, storage",
+      "settings": {
+        "foreground": "#CE93D8"
+      }
+    }
+  ]
+}

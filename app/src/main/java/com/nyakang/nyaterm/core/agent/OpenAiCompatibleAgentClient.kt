@@ -634,7 +634,7 @@ class OpenAiCompatibleAgentClient {
                             .put("type", "string")
                             .put(
                                 "description",
-                                "Exactly one shell command to run in the currently selected interactive SSH terminal."
+                                "Exactly one non-interactive shell command to run through an independent SSH exec channel."
                             )
                     )
                     .put(
@@ -715,7 +715,12 @@ class OpenAiCompatibleAgentClient {
 
     private fun nativeSystemPrompt(terminal: AgentTerminalContext): String = """
         You are NyaTerm Agent, a terminal-aware assistant embedded in an Android SSH client.
-        You help the user understand and operate the currently selected interactive terminal.
+        You help the user understand and operate the selected SSH host.
+        Commands use independent non-interactive SSH exec channels. Each command starts in the
+        reported working directory, or the login directory when unknown. Commands do not share
+        shell state or inherit exports, aliases, virtual environments, or prior cd commands.
+        Include required environment setup in each command. Do not start interactive programs.
+        A timeout does not guarantee the remote process stopped; inspect before retrying.
 
         Tool and safety contract:
         - Use the terminal_exec tool whenever the user's task requires terminal data or a shell action.
@@ -742,7 +747,12 @@ class OpenAiCompatibleAgentClient {
 
     private fun legacySystemPrompt(terminal: AgentTerminalContext): String = """
         You are NyaTerm Agent, a terminal-aware assistant embedded in an Android SSH client.
-        You help the user understand and operate the currently selected interactive terminal.
+        You help the user understand and operate the selected SSH host.
+        Commands use independent non-interactive SSH exec channels. Each command starts in the
+        reported working directory, or the login directory when unknown. Commands do not share
+        shell state or inherit exports, aliases, virtual environments, or prior cd commands.
+        Include required environment setup in each command. Do not start interactive programs.
+        A timeout does not guarantee the remote process stopped; inspect before retrying.
 
         Safety and execution contract:
         - You cannot execute commands yourself. You may only propose one shell command at a time.

@@ -21,6 +21,14 @@
 -keep class com.jcraft.jsch.DHG18 { *; }
 -keep class com.jcraft.jsch.jce.** { *; }
 
+# Android selects JSch's lightweight BC EdDSA/XDH implementations by string name.
+# These are not JCA providers; preserving them keeps Ed25519 authentication and
+# Curve25519 key exchange available in minified builds.
+-keep class com.jcraft.jsch.bc.SignatureEd25519 { *; }
+-keep class com.jcraft.jsch.bc.SignatureEd448 { *; }
+-keep class com.jcraft.jsch.bc.KeyPairGenEdDSA { *; }
+-keep class com.jcraft.jsch.bc.XDH { *; }
+
 # These integrations are optional in the upstream JSch artifact and are not
 # bundled as providers by NyaTerm Android.
 -dontwarn com.sun.jna.**

@@ -125,6 +125,7 @@ internal fun HostsImportDialog(
             NyaBackupImportError.NO_SSH_HOSTS -> R.string.hosts_import_error_no_ssh
             NyaBackupImportError.FILE_TOO_LARGE -> R.string.hosts_import_error_too_large
             NyaBackupImportError.READ_FAILED -> R.string.hosts_import_error_read
+            NyaBackupImportError.CREDENTIALS_FAILED -> R.string.hosts_import_error_credentials
             NyaBackupImportError.INVALID_FILE,
             NyaBackupImportError.SNAPSHOT_MISSING,
             null,
@@ -166,7 +167,7 @@ internal fun HostsImportDialog(
                             result.skippedConnections,
                             result.passwordsByHostId.size +
                                 result.accounts.size +
-                                result.sshKeys.size,
+                                result.sshKeys.size + result.otpAccounts.size,
                         ),
                         Toast.LENGTH_LONG,
                     ).show()

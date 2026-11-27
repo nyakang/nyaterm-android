@@ -9,6 +9,25 @@ import org.junit.Test
 
 class SshAuthResolverTest {
     @Test
+    fun explicitConnectionUsernameStillUsesLinkedAccountPassword() {
+        val account = SavedAccount("account", "Account", "account-user", "secret")
+        val resolver = resolver(
+            accounts = listOf(account),
+            secrets = mapOf(secretKey("secret", SecretType.ACCOUNT_PASSWORD) to "password".toByteArray()),
+        )
+        val identity = resolver.resolve(host(
+            username = "connection-user",
+            auth = SshAuthConfig(
+                accountId = account.id,
+                passwordSource = PasswordSource.ACCOUNT,
+                useAccountUsername = false,
+            ),
+        ))
+        assertEquals("connection-user", identity.username)
+        assertArrayEquals("password".toByteArray(), (identity.auth as ResolvedSshAuth.Password).secret)
+    }
+
+    @Test
     fun accountPasswordUsesAccountUsernameAndSecret() {
         val account = SavedAccount(
             id = "account-1",

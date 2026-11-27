@@ -4,7 +4,6 @@ import android.content.Context
 import com.jcraft.jsch.ChannelSftp
 import com.jcraft.jsch.Session
 import com.jcraft.jsch.SftpATTRS
-import com.jcraft.jsch.SftpException
 import com.jcraft.jsch.SftpProgressMonitor
 import com.nyakang.nyaterm.core.auth.KnownHostRecord
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
@@ -13,22 +12,24 @@ import com.nyakang.nyaterm.core.ssh.SshConnectionFactory
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
-internal class SftpRemoteFileSystem private constructor(
+internal class SftpRemoteFileSystem internal constructor(
     private val session: Session,
     private val channel: ChannelSftp,
 ) : RemoteFileSystem {
+    override val isConnected: Boolean
+        get() = session.isConnected && channel.isConnected
+
     private val operationMutex = Mutex()
-    private val transferSemaphore = Semaphore(MAX_TRANSFER_CHANNELS)
 
     override suspend fun home(): RemotePath = ioOperation {
         RemotePath(channel.home)
@@ -36,7 +37,7 @@ internal class SftpRemoteFileSystem private constructor(
 
     override suspend fun list(path: RemotePath): List<RemoteFileEntry> = ioOperation {
         @Suppress("UNCHECKED_CAST")
-        val entries = channel.ls(path.value) as java.util.Vector<ChannelSftp.LsEntry>
+        val entries = channel.ls(path.sftpLiteral()) as java.util.Vector<ChannelSftp.LsEntry>
         entries.asSequence()
             .filterNot { it.filename == "." || it.filename == ".." }
             .map { entry ->
@@ -58,12 +59,12 @@ internal class SftpRemoteFileSystem private constructor(
     }
 
     override suspend fun stat(path: RemotePath): RemoteFileAttributes = ioOperation {
-        channel.lstat(path.value).toRemoteAttributes(path)
+        channel.lstat(path.sftpLiteral()).toRemoteAttributes(path)
     }
 
     override suspend fun createFile(path: RemotePath): Unit = ioOperation {
         channel.requireMissing(path)
-        channel.put(path.value).use { }
+        channel.put(path.sftpLiteral()).use { }
     }
 
     override suspend fun createDirectory(path: RemotePath): Unit = ioOperation {
@@ -75,15 +76,15 @@ internal class SftpRemoteFileSystem private constructor(
         if (from.value != to.value) {
             channel.requireMissing(to)
         }
-        channel.rename(from.value, to.value)
+        channel.rename(from.sftpLiteral(), to.sftpLiteral())
     }
 
     override suspend fun delete(path: RemotePath): Unit = ioOperation {
-        val attributes = channel.lstat(path.value)
+        val attributes = channel.lstat(path.sftpLiteral())
         if (attributes.isDir) {
-            channel.rmdir(path.value)
+            channel.rmdir(path.sftpLiteral())
         } else {
-            channel.rm(path.value)
+            channel.rm(path.sftpLiteral())
         }
     }
 
@@ -92,23 +93,30 @@ internal class SftpRemoteFileSystem private constructor(
         destination: RemotePath,
         totalBytes: Long?,
         onProgress: (Long) -> Unit,
-    ): Unit = transferOperation { transferChannel, job ->
-        transferChannel.requireMissing(destination)
+    ) {
+        val parent = destination.parentOrNull() ?: error("Cannot upload to the root directory")
+        val temporary = parent.child(".nyaterm-upload-${UUID.randomUUID()}.part")
+        var temporaryMayExist = false
         try {
-            val monitor = ProgressMonitor(job, totalBytes, onProgress)
-            transferChannel.put(
-                source,
-                destination.value,
-                monitor,
-                ChannelSftp.OVERWRITE,
-            )
-            if (job?.isActive == false) {
-                throw CancellationException("SFTP upload canceled")
+            ioOperation { channel.requireMissing(destination) }
+            transferOperation { transferChannel, job ->
+                temporaryMayExist = true
+                val monitor = ProgressMonitor(job, onProgress)
+                runInterruptible {
+                    transferChannel.put(source, temporary.sftpLiteral(), monitor, ChannelSftp.OVERWRITE)
+                }
+                currentCoroutineContext().ensureActive()
             }
-        } catch (error: Throwable) {
-            // A canceled or failed upload must not leave a file that looks complete.
-            runCatching { transferChannel.rm(destination.value) }
-            throw error
+            // Directory mutations and other upload commits share this lock. Never remove destination.
+            ioOperation { channel.publishNewFile(temporary, destination) }
+        } finally {
+            if (temporaryMayExist) {
+                // The transfer channel may already have been closed by cancellation.
+                // A disconnected server can retain a clearly named .part file, never a partial target.
+                withContext(NonCancellable) {
+                    runCatching { ioOperation { channel.rm(temporary.sftpLiteral()) } }
+                }
+            }
         }
     }
 
@@ -118,16 +126,95 @@ internal class SftpRemoteFileSystem private constructor(
         totalBytes: Long?,
         onProgress: (Long) -> Unit,
     ): Unit = transferOperation { transferChannel, job ->
-        val monitor = ProgressMonitor(job, totalBytes, onProgress)
-        transferChannel.get(
-            source.value,
-            destination,
-            monitor,
-        )
-        if (job?.isActive == false) {
-            throw CancellationException("SFTP download canceled")
-        }
+        val monitor = ProgressMonitor(job, onProgress)
+        runInterruptible { transferChannel.get(source.sftpLiteral(), destination, monitor) }
+        currentCoroutineContext().ensureActive()
         destination.flush()
+    }
+
+    override suspend fun readEditorSnapshot(path: RemotePath): EditorSnapshot =
+        operationMutex.withLock {
+            transferOperation { transfer, _ -> runInterruptible { transfer.editorSnapshot(path) } }
+        }
+
+    private fun ChannelSftp.editorSnapshot(path: RemotePath): EditorSnapshot {
+        val before = lstat(path.sftpLiteral())
+        require(before.isReg || before.isLink) { "Only regular text files can be opened" }
+        val followed = if (before.isLink) stat(path.sftpLiteral()) else before
+        require(followed.isReg) { "Only regular text files can be opened" }
+        require(followed.size <= EDITOR_MAX_BYTES) { "File exceeds 2 MiB" }
+        val sink = EditorByteSink()
+        get(path.sftpLiteral(), sink)
+        val after = lstat(path.sftpLiteral())
+        val followedAfter = if (after.isLink) stat(path.sftpLiteral()) else after
+        require(before.permissions == after.permissions && before.mTime == after.mTime &&
+            before.size == after.size && before.uId == after.uId && before.gId == after.gId &&
+            followed.size == followedAfter.size && followed.mTime == followedAfter.mTime &&
+            sink.size().toLong() == followedAfter.size) { "File changed while reading; reload it" }
+        val bytes = sink.toByteArray()
+        return EditorSnapshot(bytes, EditorBaseline.from(bytes, after.toRemoteAttributes(path)))
+    }
+
+    override suspend fun saveEditorSnapshot(
+        path: RemotePath,
+        bytes: ByteArray,
+        expected: EditorBaseline,
+        allowDirectOverwrite: Boolean,
+    ): EditorSaveResult {
+        require(bytes.size <= EDITOR_MAX_BYTES) { "File exceeds 2 MiB" }
+        var commitStarted = false
+        return try {
+            operationMutex.withLock {
+                transferOperation { transfer, _ ->
+                    runInterruptible {
+                        val current = transfer.editorSnapshot(path)
+                        require(!current.baseline.symbolicLink && !expected.symbolicLink) { "Symbolic links are read-only" }
+                        if (current.baseline != expected) return@runInterruptible EditorSaveResult.Conflict(current)
+                        val parent = path.parentOrNull() ?: error("Cannot edit root")
+                        val temporary = parent.child(".nyaterm-editor-${UUID.randomUUID()}.part")
+                        var staged = false
+                        try {
+                            var atomic = channel.getExtension("posix-rename@openssh.com") == "1" &&
+                                transfer.getExtension("posix-rename@openssh.com") == "1"
+                            if (atomic) {
+                                staged = true
+                                transfer.put(java.io.ByteArrayInputStream(byteArrayOf()), temporary.sftpLiteral(), ChannelSftp.OVERWRITE)
+                                transfer.chmod(0x180, temporary.sftpLiteral()) // 0600 before staging any contents.
+                                transfer.put(bytes.inputStream(), temporary.sftpLiteral(), ChannelSftp.OVERWRITE)
+                                // Apply owner/group before mode: chown may clear set-id bits.
+                                atomic = runCatching {
+                                    val attrs = transfer.lstat(temporary.sftpLiteral())
+                                    if (attrs.uId != expected.uid) transfer.chown(expected.uid, temporary.sftpLiteral())
+                                    if (attrs.gId != expected.gid) transfer.chgrp(expected.gid, temporary.sftpLiteral())
+                                    transfer.chmod(expected.permissions and 0xfff, temporary.sftpLiteral())
+                                    val restored = transfer.lstat(temporary.sftpLiteral())
+                                    restored.uId == expected.uid && restored.gId == expected.gid &&
+                                        (restored.permissions and 0xfff) == (expected.permissions and 0xfff)
+                                }.getOrDefault(false)
+                            }
+                            if (!atomic && !allowDirectOverwrite) return@runInterruptible EditorSaveResult.NeedsDirectOverwrite
+                            val checked = transfer.editorSnapshot(path)
+                            if (checked.baseline != expected) return@runInterruptible EditorSaveResult.Conflict(checked)
+                            if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                            commitStarted = true
+                            if (atomic) {
+                                transfer.rename(temporary.sftpLiteral(), path.sftpLiteral())
+                            } else {
+                                transfer.put(bytes.inputStream(), path.sftpLiteral(), ChannelSftp.OVERWRITE)
+                            }
+                            val saved = transfer.editorSnapshot(path)
+                            check(saved.baseline.sha256 == editorDigest(bytes)) { "Saved contents could not be verified" }
+                            EditorSaveResult.Saved(saved)
+                        } finally {
+                            if (staged) runCatching { transfer.rm(temporary.sftpLiteral()) }
+                        }
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            // Cancellation after commit is also uncertain. Never silently retry an overwrite.
+            if (commitStarted) EditorSaveResult.Uncertain(error) else EditorSaveResult.Failed(error)
+        }
     }
 
     override suspend fun refreshConnectionState(): Boolean = withContext(Dispatchers.IO) {
@@ -150,34 +237,18 @@ internal class SftpRemoteFileSystem private constructor(
         }
 
     private suspend fun <T> transferOperation(
-        block: (ChannelSftp, Job?) -> T,
+        block: suspend (ChannelSftp, Job?) -> T,
     ): T = withContext(Dispatchers.IO) {
-        transferSemaphore.withPermit {
-            check(session.isConnected) { "SSH connection is no longer available" }
-            val transferChannel = session.openChannel("sftp") as ChannelSftp
-            try {
-                transferChannel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
-                block(transferChannel, currentCoroutineContext()[Job])
-            } finally {
-                runCatching { transferChannel.disconnect() }
-            }
-        }
-    }
-
-    private fun ChannelSftp.requireMissing(path: RemotePath) {
-        try {
-            lstat(path.value)
-            throw IllegalArgumentException("Remote path already exists: ${path.value}")
-        } catch (error: SftpException) {
-            if (error.id != ChannelSftp.SSH_FX_NO_SUCH_FILE) {
-                throw error
-            }
+        check(session.isConnected) { "SSH connection is no longer available" }
+        val transferChannel = session.openChannel("sftp") as ChannelSftp
+        AutoCloseable { transferChannel.disconnect() }.useForTransfer {
+            runInterruptible { transferChannel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS) }
+            block(transferChannel, currentCoroutineContext()[Job])
         }
     }
 
     private class ProgressMonitor(
         private val job: Job?,
-        private val expectedBytes: Long?,
         private val onProgress: (Long) -> Unit,
     ) : SftpProgressMonitor {
         private var transferred = 0L
@@ -194,17 +265,13 @@ internal class SftpRemoteFileSystem private constructor(
 
         override fun count(count: Long): Boolean {
             transferred += count
-            onProgress(
-                expectedBytes
-                    ?.let { transferred.coerceAtMost(it) }
-                    ?: transferred,
-            )
+            onProgress(transferred)
             return job?.isActive != false
         }
 
         override fun end() {
             if (job?.isActive != false) {
-                expectedBytes?.let(onProgress)
+                onProgress(transferred)
             }
         }
     }
@@ -222,27 +289,34 @@ internal class SftpRemoteFileSystem private constructor(
         )
 
     internal companion object {
-        private const val MAX_TRANSFER_CHANNELS = 2
-
         suspend fun connect(
             context: Context,
             host: HostProfile,
             identity: ResolvedSshIdentity,
             onHostKeyVerification: (KnownHostRecord) -> Boolean,
-        ): SftpRemoteFileSystem = withContext(Dispatchers.IO) {
-            val session = SshConnectionFactory(context).connect(
-                host = host.hostname,
-                port = host.port,
-                identity = identity,
-                connectionId = "sftp-${UUID.randomUUID()}",
-                onHostKeyVerification = onHostKeyVerification,
-            )
+        ): SftpRemoteFileSystem {
+            var result: SftpRemoteFileSystem? = null
             try {
-                val channel = session.openChannel("sftp") as ChannelSftp
-                channel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
-                SftpRemoteFileSystem(session, channel)
+                return withContext(Dispatchers.IO) {
+                    val session = SshConnectionFactory(context).connect(
+                        host = host.hostname,
+                        port = host.port,
+                        identity = identity,
+                        connectionId = "sftp-${UUID.randomUUID()}",
+                        onHostKeyVerification = onHostKeyVerification,
+                    )
+                    try {
+                        val channel = session.openChannel("sftp") as ChannelSftp
+                        channel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
+                        SftpRemoteFileSystem(session, channel).also { result = it }
+                    } catch (error: Throwable) {
+                        runCatching { session.disconnect() }
+                        throw error
+                    }
+                }
             } catch (error: Throwable) {
-                runCatching { session.disconnect() }
+                // withContext may discard a successful result when its caller was canceled.
+                withContext(NonCancellable + Dispatchers.IO) { result?.close() }
                 throw error
             }
         }

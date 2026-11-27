@@ -1,0 +1,29 @@
+{
+  "name": "NyaTerm light",
+  "settings": [
+    {
+      "settings": {
+        "background": "#FAFAFA",
+        "foreground": "#202124"
+      }
+    },
+    {
+      "scope": "comment",
+      "settings": {
+        "foreground": "#687076"
+      }
+    },
+    {
+      "scope": "string",
+      "settings": {
+        "foreground": "#247D35"
+      }
+    },
+    {
+      "scope": "keyword, storage",
+      "settings": {
+        "foreground": "#7B1FA2"
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+json: https://raw.githubusercontent.com/microsoft/vscode/1.100.0/extensions/json/syntaxes/JSON.tmLanguage.json
+yaml: https://raw.githubusercontent.com/microsoft/vscode/1.100.0/extensions/yaml/syntaxes/yaml.tmLanguage.json
+shell: https://raw.githubusercontent.com/microsoft/vscode/1.100.0/extensions/shellscript/syntaxes/shell-unix-bash.tmLanguage.json
+javascript: https://raw.githubusercontent.com/microsoft/vscode/1.100.0/extensions/javascript/syntaxes/JavaScript.tmLanguage.json
+xml: https://raw.githubusercontent.com/microsoft/vscode/1.100.0/extensions/xml/syntaxes/xml.tmLanguage.json
+json original grammar license: https://raw.githubusercontent.com/microsoft/vscode-JSON.tmLanguage/main/LICENSE
+yaml original grammar license: https://raw.githubusercontent.com/RedCMD/YAML-Syntax-Highlighter/main/LICENSE.md
+shell original grammar license: https://raw.githubusercontent.com/jeff-hykin/better-shell-syntax/master/LICENSE
+javascript original grammar license: https://raw.githubusercontent.com/microsoft/TypeScript-TmLanguage/master/LICENSE.txt
+xml original grammar license: https://raw.githubusercontent.com/atom/language-xml/master/LICENSE.md
+yaml-1.0: https://raw.githubusercontent.com/microsoft/vscode/1.100.0/extensions/yaml/syntaxes/yaml-1.0.tmLanguage.json
+yaml-1.1: https://raw.githubusercontent.com/microsoft/vscode/1.100.0/extensions/yaml/syntaxes/yaml-1.1.tmLanguage.json
+yaml-1.2: https://raw.githubusercontent.com/microsoft/vscode/1.100.0/extensions/yaml/syntaxes/yaml-1.2.tmLanguage.json
+yaml-1.3: https://raw.githubusercontent.com/microsoft/vscode/1.100.0/extensions/yaml/syntaxes/yaml-1.3.tmLanguage.json
+yaml-embedded: https://raw.githubusercontent.com/microsoft/vscode/1.100.0/extensions/yaml/syntaxes/yaml-embedded.tmLanguage.json
+yaml-embedded.json: removed 1 non-numeric capture metadata keys for TM4E compatibility; grammar rules unchanged.
+yaml-1.2.json: removed 1 non-numeric capture metadata keys for TM4E compatibility; grammar rules unchanged.
+yaml-1.1.json: removed 1 non-numeric capture metadata keys for TM4E compatibility; grammar rules unchanged.
+xml.json: removed 2 non-numeric capture metadata keys for TM4E compatibility; grammar rules unchanged.

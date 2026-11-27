@@ -180,8 +180,7 @@ class NyaTermWorkspaceViewModel(
         val imported = backupImporter.importHosts(uri, masterPassword)
         val installed = withContext(Dispatchers.IO) {
             val installResult = backupAuthInstaller.install(imported)
-            hostRepository.save(installResult.hosts)
-            hostRepository.saveCategories(imported.categories)
+            hostRepository.saveImportedSnapshot(installResult.hosts, imported.categories)
             NyaTermWorkspaceState(
                 hosts = installResult.hosts,
                 categories = imported.categories,

@@ -106,9 +106,9 @@ internal fun AgentSettingsScreen(
     val autoStepValues = listOf(2, 4, 8, 12, 16)
     val terminalContextValues = listOf(4_000, 8_000, 16_000, 32_000)
     val historyValues = listOf(8, 16, 24, 32, 48)
-    val autoStepItems = autoStepValues.map(Int::toString)
+    val autoStepItems = autoStepValues.map { stringResource(R.string.agent_context_steps, it) }
     val terminalContextItems = terminalContextValues.map {
-        stringResource(R.string.agent_context_kb, it / 1_000)
+        stringResource(R.string.agent_context_kchars, it / 1_000)
     }
     val historyItems = historyValues.map {
         stringResource(R.string.agent_context_messages, it)
@@ -144,11 +144,6 @@ internal fun AgentSettingsScreen(
                             .padding(horizontal = 14.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        NyaTermText(
-                            text = stringResource(R.string.agent_model_settings_summary),
-                            role = NyaTermTextRole.BODY_SMALL,
-                            tone = NyaTermTextTone.SECONDARY,
-                        )
                         NyaTermTextField(
                             value = baseUrl,
                             onValueChange = {
@@ -171,32 +166,30 @@ internal fun AgentSettingsScreen(
                         )
                     }
 
-                    NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                    if (provider.hasApiKey) {
+                        NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
 
-                    NyaTermListItem(
-                        title = stringResource(R.string.agent_api_key_title),
-                        summary = if (clearApiKey) {
-                            stringResource(R.string.agent_api_key_remove_pending)
-                        } else {
-                            stringResource(R.string.agent_api_key_security)
-                        },
-                        trailingText = when {
-                            clearApiKey -> stringResource(R.string.agent_api_key_status_remove_pending) + " ›"
-                            provider.hasApiKey -> stringResource(R.string.agent_api_key_status_saved) + " ›"
-                            else -> stringResource(R.string.agent_api_key_status_not_configured) + " ›"
-                        },
-                        icon = Icons.Rounded.Key,
-                        enabled = providerInteractionEnabled,
-                        onClick = {
-                            if (clearApiKey) {
-                                clearApiKey = false
-                                editingApiKey = false
-                            } else {
-                                editingApiKey = !editingApiKey
-                            }
-                            agentViewModel.clearConnectionTest()
-                        },
-                    )
+                        NyaTermListItem(
+                            title = stringResource(R.string.agent_api_key_title),
+                            summary = if (clearApiKey) stringResource(R.string.agent_api_key_remove_pending) else null,
+                            trailingText = when {
+                                clearApiKey -> stringResource(R.string.agent_api_key_status_remove_pending) + " ›"
+                                provider.hasApiKey -> stringResource(R.string.agent_api_key_status_saved) + " ›"
+                                else -> stringResource(R.string.agent_api_key_status_not_configured) + " ›"
+                            },
+                            icon = Icons.Rounded.Key,
+                            enabled = providerInteractionEnabled,
+                            onClick = {
+                                if (clearApiKey) {
+                                    clearApiKey = false
+                                    editingApiKey = false
+                                } else {
+                                    editingApiKey = !editingApiKey
+                                }
+                                agentViewModel.clearConnectionTest()
+                            },
+                        )
+                    }
 
                     if (editingApiKey || clearApiKey) {
                         Column(
@@ -206,11 +199,6 @@ internal fun AgentSettingsScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             if (clearApiKey) {
-                                NyaTermText(
-                                    text = stringResource(R.string.agent_api_key_remove_pending),
-                                    role = NyaTermTextRole.CAPTION,
-                                    tone = NyaTermTextTone.ERROR,
-                                )
                                 NyaTermTextButton(
                                     text = stringResource(R.string.agent_cancel_api_key_removal),
                                     onClick = {
@@ -270,7 +258,6 @@ internal fun AgentSettingsScreen(
 
                     NyaTermChoicePreference(
                         title = stringResource(R.string.agent_protocol),
-                        summary = stringResource(R.string.agent_protocol_summary),
                         items = protocolItems,
                         selectedIndex = AgentProtocolPreference.entries
                             .indexOf(provider.protocolPreference)
@@ -336,7 +323,6 @@ internal fun AgentSettingsScreen(
                 NyaTermCard(modifier = Modifier.fillMaxWidth()) {
                     NyaTermChoicePreference(
                         title = stringResource(R.string.agent_max_auto_steps),
-                        summary = stringResource(R.string.agent_max_auto_steps_summary),
                         items = autoStepItems,
                         selectedIndex = autoStepValues
                             .indexOf(provider.maxAutoReadOnlySteps)
@@ -352,7 +338,6 @@ internal fun AgentSettingsScreen(
                     NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     NyaTermChoicePreference(
                         title = stringResource(R.string.agent_terminal_context),
-                        summary = stringResource(R.string.agent_terminal_context_summary),
                         items = terminalContextItems,
                         selectedIndex = terminalContextValues
                             .indexOf(provider.terminalContextChars)
@@ -368,7 +353,6 @@ internal fun AgentSettingsScreen(
                     NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     NyaTermChoicePreference(
                         title = stringResource(R.string.agent_history_context),
-                        summary = stringResource(R.string.agent_history_context_summary),
                         items = historyItems,
                         selectedIndex = historyValues
                             .indexOf(provider.historyMessageCount)
@@ -399,13 +383,7 @@ internal fun AgentSettingsScreen(
                             }
                         },
                     )
-                    NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
-                    NyaTermListItem(
-                        title = stringResource(R.string.agent_context_privacy),
-                        summary = stringResource(R.string.agent_context_privacy_summary),
-                        trailingText = stringResource(R.string.agent_context_privacy_state),
-                        icon = Icons.Rounded.Security,
-                    )
+
                 }
             }
         }
@@ -425,7 +403,6 @@ private fun AgentConnectionTestStatus(result: AgentConnectionTestUiState) {
         result.isTesting -> AgentConnectionStatusRow(
             icon = Icons.Outlined.Settings,
             title = stringResource(R.string.agent_test_running),
-            summary = stringResource(R.string.agent_test_running_summary),
             titleTone = NyaTermTextTone.SECONDARY,
         )
 
@@ -465,7 +442,7 @@ private fun AgentConnectionTestStatus(result: AgentConnectionTestUiState) {
 private fun AgentConnectionStatusRow(
     icon: ImageVector,
     title: String,
-    summary: String,
+    summary: String? = null,
     titleTone: NyaTermTextTone,
     summaryTone: NyaTermTextTone = NyaTermTextTone.SECONDARY,
 ) {
@@ -492,11 +469,13 @@ private fun AgentConnectionStatusRow(
                 role = NyaTermTextRole.BODY_SMALL,
                 tone = titleTone,
             )
-            NyaTermText(
-                text = summary,
-                role = NyaTermTextRole.CAPTION,
-                tone = summaryTone,
-            )
+            summary?.let {
+                NyaTermText(
+                    text = it,
+                    role = NyaTermTextRole.CAPTION,
+                    tone = summaryTone,
+                )
+            }
         }
     }
 }
