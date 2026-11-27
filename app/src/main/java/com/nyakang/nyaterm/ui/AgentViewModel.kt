@@ -47,6 +47,8 @@ data class AgentUiState(
     val activity: AgentActivity? = null,
     val errorMessage: String? = null,
     val connectionTest: AgentConnectionTestUiState = AgentConnectionTestUiState(),
+    val conversations: Map<String, AgentConversationSnapshot> = emptyMap(),
+    val sessionLabels: Map<String, String> = emptyMap(),
 ) {
     val isBusy: Boolean
         get() = activity != null
@@ -68,40 +70,19 @@ class AgentViewModel(
         _state.update { it.copy(input = value) }
     }
 
-    fun selectSession(sessionId: String) {
-        _state.update {
-            if (it.isBusy || it.selectedSessionId == sessionId) {
-                it
-            } else {
-                it.copy(
-                    selectedSessionId = sessionId,
-                    input = "",
-                    messages = emptyList(),
-                    errorMessage = null,
-                )
-            }
-        }
+    fun selectSession(sessionId: String, label: String? = null): Boolean {
+        _state.update { it.selectAgentSession(sessionId, label) }
+        return _state.value.selectedSessionId == sessionId
     }
 
-    fun ensureSelectedSession(runningSessionIds: List<String>) {
-        _state.update { current ->
-            val selected = current.selectedSessionId
-            when {
-                selected in runningSessionIds -> current
-                current.isBusy -> current
-                else -> current.copy(
-                    selectedSessionId = runningSessionIds.firstOrNull(),
-                    input = "",
-                    messages = emptyList(),
-                    errorMessage = null,
-                )
-            }
+    fun ensureSelectedSession(runningSessionIds: List<String>, labels: Map<String, String>) {
+        _state.update {
+            it.withAvailableAgentSessions(runningSessionIds, labels)
         }
     }
 
     fun clearConversation() {
-        if (_state.value.isBusy) return
-        _state.update { it.copy(messages = emptyList(), errorMessage = null) }
+        _state.update { it.clearSelectedAgentConversation() }
     }
 
     fun dismissError() {
@@ -353,7 +334,9 @@ class AgentViewModel(
         if (_state.value.activity != AgentActivity.THINKING) return
         activeJob?.cancel()
         activeJob = null
-        _state.update { it.copy(activity = null) }
+        // Remove the unfinished reply before allowing a session switch; cancellation
+        // cleanup may run after the old conversation has already been archived.
+        _state.update { it.copy(activity = null, messages = it.messages.filterNot(AgentMessage::isStreaming)) }
     }
 
     private fun launchAgentLoop(

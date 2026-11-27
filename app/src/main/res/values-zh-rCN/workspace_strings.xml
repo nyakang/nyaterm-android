@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_reconnect">重新连接</string>
+    <string name="session_reconnect_summary">使用已保存的主机配置建立新 Shell，不会恢复原 Shell 状态；原输出和 Agent 对话仍会保留。</string>
+    <string name="session_reconnect_host_missing">此会话已结束，且保存的主机已不可用。请前往主机页添加或连接主机；原输出仍会保留。</string>
+    <string name="session_loading_credentials">正在读取已保存的认证信息…</string>
+    <string name="session_retry_credentials">重新读取认证信息</string>
+    <string name="session_error_details">错误详情</string>
+    <string name="session_open_terminal">打开终端</string>
+    <string name="agent_busy_other_session">Agent 正在另一会话中工作，请等待任务完成或停止回复后再切换。</string>
+    <string name="agent_session_unavailable">会话不可用</string>
+    <string name="agent_session_offline_summary">对话和输入草稿已保留。连接会话后才能发送消息或执行命令。</string>
+    <string name="agent_session_offline_label">%1$s · 未连接</string>
+    <string name="agent_clear_chat_summary">清空此会话的对话记录？其他会话的记录将保留。</string>
+    <string name="terminal_open_agent">打开此会话的 Agent</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_reconnect">Reconnect</string>
+    <string name="session_reconnect_summary">Reconnect with the saved host settings to start a new shell. The previous shell state is not restored; its output and Agent conversation remain available.</string>
+    <string name="session_reconnect_host_missing">This session has ended and its saved host is unavailable. Add or connect a host from Hosts. The previous output remains available.</string>
+    <string name="session_loading_credentials">Loading saved credentials…</string>
+    <string name="session_retry_credentials">Retry loading credentials</string>
+    <string name="session_error_details">Error details</string>
+    <string name="session_open_terminal">Open terminal</string>
+    <string name="agent_busy_other_session">Agent is busy in another session. Wait for it to finish or stop its response before switching.</string>
+    <string name="agent_session_unavailable">Session unavailable</string>
+    <string name="agent_session_offline_summary">Conversation and draft retained. Connect a session to send messages or run commands.</string>
+    <string name="agent_session_offline_label">%1$s · Offline</string>
+    <string name="agent_clear_chat_summary">Clear the conversation for this session? Conversations in other sessions will be kept.</string>
+    <string name="terminal_open_agent">Open Agent for this session</string>
+</resources>

@@ -45,6 +45,7 @@ enum class FilesConnectionStatus {
 data class FilesUiState(
     val status: FilesConnectionStatus = FilesConnectionStatus.DISCONNECTED,
     val host: HostProfile? = null,
+    val connectedUsername: String? = null,
     val linkedSessionId: String? = null,
     val linkedSessionDirectory: RemotePath? = null,
     val homePath: RemotePath? = null,
@@ -205,6 +206,7 @@ internal class RemoteFilesWorkspace(
                 _state.value = FilesUiState(
                     status = FilesConnectionStatus.CONNECTED,
                     host = host,
+                    connectedUsername = identity.username,
                     linkedSessionId = linkedSessionId,
                     linkedSessionDirectory = initialPath?.takeIf { it == openedPath },
                     homePath = home,

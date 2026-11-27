@@ -16,6 +16,7 @@ import com.nyakang.nyaterm.core.terminal.TerminalFileContext
 import com.nyakang.nyaterm.core.terminal.TerminalLaunchSpec
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
+import com.nyakang.nyaterm.core.terminal.TerminalSessionStatus
 import com.nyakang.nyaterm.service.TerminalSessionService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,11 +102,18 @@ class TerminalSessionViewModel(
     internal fun fileContext(id: String): TerminalFileContext? =
         serviceState.value?.fileContext(id)
 
-    internal suspend fun agentContext(id: String): AgentTerminalContext? =
-        awaitService().controller(id)?.agentContext()
+    internal suspend fun agentContext(id: String): AgentTerminalContext? {
+        val service = awaitService()
+        if (service.sessions.value.none { it.id == id && it.status == TerminalSessionStatus.RUNNING }) return null
+        return service.controller(id)?.agentContext()
+    }
 
     internal suspend fun executeAgentCommand(id: String, command: String): String {
-        val controller = awaitService().controller(id)
+        val service = awaitService()
+        check(service.sessions.value.any { it.id == id && it.status == TerminalSessionStatus.RUNNING }) {
+            "Terminal session is not connected"
+        }
+        val controller = service.controller(id)
             ?: throw IllegalStateException("Terminal session is unavailable")
         return controller.executeAgentCommand(command)
     }

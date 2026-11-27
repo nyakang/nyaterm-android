@@ -28,6 +28,8 @@ internal fun SessionsScreen(
     onOpenFiles: (String) -> Unit,
     onCloseSession: (String) -> Unit,
     onRemoveSession: (String) -> Unit,
+    onReconnect: (String) -> Unit,
+    reconnectableSessionIds: Set<String>,
 ) {
     if (sessions.isEmpty()) {
         EmptyPage(
@@ -76,19 +78,25 @@ internal fun SessionsScreen(
                             text = stringResource(R.string.session_open),
                             onClick = { onOpen(session.id) },
                         )
-                        NyaTermTextButton(
-                            text = stringResource(R.string.files_title),
-                            onClick = { onOpenFiles(session.id) },
-                        )
                         if (session.status == TerminalSessionStatus.EXITED ||
                             session.status == TerminalSessionStatus.FAILED ||
                             session.status == TerminalSessionStatus.CLOSED
                         ) {
+                            NyaTermTextButton(
+                                text = stringResource(R.string.session_reconnect),
+                                onClick = { onReconnect(session.id) },
+                                enabled = session.id in reconnectableSessionIds,
+                            )
                             NyaTermSecondaryButton(
                                 text = stringResource(R.string.session_remove),
                                 onClick = { onRemoveSession(session.id) },
                             )
                         } else {
+                            NyaTermTextButton(
+                                text = stringResource(R.string.files_title),
+                                onClick = { onOpenFiles(session.id) },
+                                enabled = session.status == TerminalSessionStatus.RUNNING,
+                            )
                             NyaTermSecondaryButton(
                                 text = stringResource(R.string.session_close),
                                 onClick = { onCloseSession(session.id) },

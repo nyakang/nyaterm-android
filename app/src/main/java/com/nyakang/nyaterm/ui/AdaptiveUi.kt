@@ -735,14 +735,11 @@ fun NyaTermDialog(
     modifier: Modifier = Modifier,
     confirmEnabled: Boolean = true,
     showDismissButton: Boolean = true,
+    useWindowDialog: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (LocalUiStyle.current == UiStyle.MIUIX) {
-        OverlayDialog(
-            show = show,
-            title = title,
-            onDismissRequest = onDismiss,
-        ) {
+        val dialogContent: @Composable () -> Unit = {
             Column(
                 modifier = modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -767,6 +764,11 @@ fun NyaTermDialog(
                     )
                 }
             }
+        }
+        if (useWindowDialog) {
+            MiuixWindowDialog(show = show, title = title, onDismissRequest = onDismiss, content = dialogContent)
+        } else {
+            OverlayDialog(show = show, title = title, onDismissRequest = onDismiss, content = dialogContent)
         }
     } else {
         if (!show) return

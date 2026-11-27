@@ -47,11 +47,16 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,6 +79,10 @@ internal fun AgentScreen(
     sessionViewModel: TerminalSessionViewModel,
     agentViewModel: AgentViewModel,
     onOpenSettings: () -> Unit,
+    sessionLabels: Map<String, String>,
+    onOpenSession: (String) -> Unit,
+    onReconnect: (String) -> Unit,
+    reconnectableSessionIds: Set<String>,
 ) {
     val state by agentViewModel.state.collectAsStateWithLifecycle()
     val runningSessions = remember(sessions) {
@@ -81,9 +90,23 @@ internal fun AgentScreen(
     }
     val runningIds = remember(runningSessions) { runningSessions.map(TerminalSessionSnapshot::id) }
     val selectedSession = runningSessions.firstOrNull { it.id == state.selectedSessionId }
+    val selectedSnapshot = sessions.firstOrNull { it.id == state.selectedSessionId }
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(runningIds, state.activity) {
-        agentViewModel.ensureSelectedSession(runningIds)
+    LaunchedEffect(runningIds, sessionLabels, state.activity) {
+        agentViewModel.ensureSelectedSession(runningIds, sessionLabels)
+    }
+
+    NyaTermDialog(
+        show = confirmClear,
+        title = stringResource(R.string.agent_new_chat),
+        confirmLabel = stringResource(R.string.agent_new_chat),
+        dismissLabel = stringResource(R.string.close),
+        confirmEnabled = !state.isBusy,
+        onConfirm = { agentViewModel.clearConversation(); confirmClear = false },
+        onDismiss = { confirmClear = false },
+    ) {
+        NyaTermText(stringResource(R.string.agent_clear_chat_summary))
     }
 
     NyaTermPageFrame(
@@ -93,7 +116,7 @@ internal fun AgentScreen(
                 title = stringResource(R.string.agent_title),
                 actions = {
                     IconButton(
-                        onClick = agentViewModel::clearConversation,
+                        onClick = { confirmClear = true },
                         enabled = state.messages.isNotEmpty() && !state.isBusy,
                     ) {
                         NyaTermIcon(
@@ -119,13 +142,48 @@ internal fun AgentScreen(
                     bottom = contentPadding.calculateBottomPadding(),
                 ),
         ) {
-            if (runningSessions.isNotEmpty()) {
+            if (state.sessionLabels.isNotEmpty()) {
                 AgentSessionStrip(
-                    sessions = runningSessions,
+                    labels = state.sessionLabels,
+                    runningIds = runningIds,
                     selectedSessionId = state.selectedSessionId,
                     enabled = !state.isBusy,
-                    onSelect = agentViewModel::selectSession,
+                    onSelect = { agentViewModel.selectSession(it) },
                 )
+            }
+
+            state.selectedSessionId?.let { id ->
+                Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                    NyaTermText(
+                        text = state.sessionLabels[id].orEmpty(),
+                        role = NyaTermTextRole.BODY_SMALL,
+                        maxLines = 2,
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        NyaTermText(
+                            text = selectedSnapshot?.let { sessionStatusText(it) }
+                                ?: stringResource(R.string.agent_session_unavailable),
+                            role = NyaTermTextRole.CAPTION,
+                            tone = NyaTermTextTone.SECONDARY,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (selectedSnapshot != null) {
+                            NyaTermTextButton(stringResource(R.string.session_open_terminal), { onOpenSession(id) })
+                        }
+                        if (selectedSession == null && selectedSnapshot?.status != TerminalSessionStatus.STARTING &&
+                            id in reconnectableSessionIds
+                        ) {
+                            NyaTermTextButton(stringResource(R.string.session_reconnect), { onReconnect(id) }, enabled = !state.isBusy)
+                        }
+                    }
+                    if (selectedSession == null) {
+                        NyaTermText(
+                            stringResource(R.string.agent_session_offline_summary),
+                            role = NyaTermTextRole.BODY_SMALL,
+                            tone = NyaTermTextTone.SECONDARY,
+                        )
+                    }
+                }
             }
 
             AgentConversation(
@@ -133,7 +191,8 @@ internal fun AgentScreen(
                 messages = state.messages,
                 policy = state.provider.commandExecutionPolicy,
                 runningSession = selectedSession,
-                hasRunningSessions = runningSessions.isNotEmpty(),
+                hasSelectedConversation = state.selectedSessionId != null,
+                hasRunningSessions = selectedSession != null,
                 activity = state.activity,
                 onSuggestion = agentViewModel::setInput,
                 onApprove = { proposalId ->
@@ -163,6 +222,7 @@ internal fun AgentScreen(
                 input = state.input,
                 provider = state.provider,
                 selectedSession = selectedSession,
+                hasSelectedConversation = state.selectedSessionId != null,
                 activity = state.activity,
                 onInputChange = agentViewModel::setInput,
                 onOpenSettings = onOpenSettings,
@@ -180,7 +240,8 @@ internal fun AgentScreen(
 
 @Composable
 private fun AgentSessionStrip(
-    sessions: List<TerminalSessionSnapshot>,
+    labels: Map<String, String>,
+    runningIds: List<String>,
     selectedSessionId: String?,
     enabled: Boolean,
     onSelect: (String) -> Unit,
@@ -190,13 +251,14 @@ private fun AgentSessionStrip(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        items(sessions, key = TerminalSessionSnapshot::id) { session ->
+        items(labels.entries.toList(), key = { it.key }) { (id, label) ->
             AssistChip(
-                onClick = { onSelect(session.id) },
+                onClick = { onSelect(id) },
                 enabled = enabled,
+                modifier = Modifier.widthIn(max = 280.dp).semantics { selected = id == selectedSessionId },
                 label = {
                     Text(
-                        text = session.title,
+                        text = if (id in runningIds) label else stringResource(R.string.agent_session_offline_label, label),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -208,7 +270,7 @@ private fun AgentSessionStrip(
                         modifier = Modifier.size(18.dp),
                     )
                 },
-                border = if (session.id == selectedSessionId) {
+                border = if (id == selectedSessionId) {
                     BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                 } else {
                     null
@@ -224,6 +286,7 @@ private fun AgentConversation(
     messages: List<AgentMessage>,
     policy: com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy,
     runningSession: TerminalSessionSnapshot?,
+    hasSelectedConversation: Boolean,
     hasRunningSessions: Boolean,
     activity: AgentActivity?,
     onSuggestion: (String) -> Unit,
@@ -250,7 +313,7 @@ private fun AgentConversation(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (visibleMessages.isEmpty()) {
+        if (visibleMessages.isEmpty() && (!hasSelectedConversation || runningSession != null)) {
             item {
                 AgentWelcome(
                     hasRunningSessions = hasRunningSessions,
@@ -264,6 +327,7 @@ private fun AgentConversation(
         items(visibleMessages, key = AgentMessage::id) { message ->
             AgentMessageItem(
                 message = message,
+                commandsEnabled = runningSession != null && activity == null,
                 onApprove = onApprove,
                 onReject = onReject,
             )
@@ -401,6 +465,7 @@ private fun AgentSuggestion(
 @Composable
 private fun AgentMessageItem(
     message: AgentMessage,
+    commandsEnabled: Boolean,
     onApprove: (String) -> Unit,
     onReject: (String) -> Unit,
 ) {
@@ -461,6 +526,7 @@ private fun AgentMessageItem(
                     message.command?.let { proposal ->
                         AgentCommandCard(
                             proposal = proposal,
+                            enabled = commandsEnabled,
                             onApprove = { onApprove(proposal.id) },
                             onReject = { onReject(proposal.id) },
                         )
@@ -476,6 +542,7 @@ private fun AgentMessageItem(
 @Composable
 private fun AgentCommandCard(
     proposal: AgentCommandProposal,
+    enabled: Boolean,
     onApprove: () -> Unit,
     onReject: () -> Unit,
 ) {
@@ -566,10 +633,10 @@ private fun AgentCommandCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
                     ) {
-                        TextButton(onClick = onReject) {
+                        TextButton(onClick = onReject, enabled = enabled) {
                             Text(stringResource(R.string.agent_reject_command))
                         }
-                        TextButton(onClick = onApprove) {
+                        TextButton(onClick = onApprove, enabled = enabled) {
                             Icon(
                                 imageVector = Icons.Outlined.PlayArrow,
                                 contentDescription = null,
@@ -728,6 +795,7 @@ private fun AgentComposer(
     input: String,
     provider: AgentProviderSettings,
     selectedSession: TerminalSessionSnapshot?,
+    hasSelectedConversation: Boolean,
     activity: AgentActivity?,
     onInputChange: (String) -> Unit,
     onOpenSettings: () -> Unit,
@@ -754,7 +822,7 @@ private fun AgentComposer(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 54.dp, max = 150.dp),
-                enabled = activity == null && selectedSession != null,
+                enabled = activity == null && hasSelectedConversation,
                 placeholder = {
                     Text(
                         if (selectedSession == null) {

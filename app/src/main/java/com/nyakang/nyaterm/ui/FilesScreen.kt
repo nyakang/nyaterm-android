@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SwapVert
@@ -277,7 +278,7 @@ internal fun RemoteFilesScreen(
     }
 
     val connected = state.status == FilesConnectionStatus.CONNECTED
-    val headerHeight = if (connected) 112.dp else 64.dp
+    val headerHeight = if (connected) 144.dp else 64.dp
 
     NyaTermPageFrame(
         padding = padding,
@@ -320,6 +321,19 @@ internal fun RemoteFilesScreen(
                     }
                 }
                 if (connected) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 16.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        NyaTermText(
+                            text = state.host?.let { host ->
+                                "${host.name} · ${state.connectedUsername.orEmpty()}@${host.hostname}:${host.port}"
+                            }.orEmpty(),
+                            role = NyaTermTextRole.BODY_SMALL,
+                            tone = NyaTermTextTone.SECONDARY,
+                            maxLines = 1,
+                        )
+                    }
                     FilesPathBar(
                         path = state.currentPath?.value.orEmpty(),
                         canNavigateUp = state.currentPath?.parentOrNull() != null,

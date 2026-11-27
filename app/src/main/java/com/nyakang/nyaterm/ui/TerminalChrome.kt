@@ -20,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Terminal
@@ -73,11 +74,13 @@ internal fun TerminalSystemBars(palette: NyaTerminalPalette) {
 internal fun TerminalToolbar(
     session: TerminalSessionSnapshot,
     sessions: List<TerminalSessionSnapshot>,
+    hostName: String?,
     terminalActive: Boolean,
     palette: NyaTerminalPalette,
     onBack: () -> Unit,
     onSwitchSession: (String) -> Unit,
     onOpenFiles: () -> Unit,
+    onOpenAgent: () -> Unit,
     onClose: () -> Unit,
     onDisconnect: () -> Unit,
     onRemove: () -> Unit,
@@ -85,7 +88,7 @@ internal fun TerminalToolbar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(50.dp)
+            .height(64.dp)
             .background(palette.background),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -98,6 +101,7 @@ internal fun TerminalToolbar(
         TerminalSessionSwitcher(
             session = session,
             sessions = sessions,
+            hostName = hostName,
             palette = palette,
             onSwitchSession = onSwitchSession,
             modifier = Modifier.weight(1f),
@@ -108,14 +112,15 @@ internal fun TerminalToolbar(
                 .background(terminalStatusColor(session.status, palette), CircleShape),
         )
         Spacer(modifier = Modifier.width(6.dp))
-        NyaTermText(
-            text = sessionStatusText(session),
-            role = NyaTermTextRole.CAPTION,
-            color = palette.foreground.copy(alpha = 0.62f),
-            maxLines = 1,
+        TerminalIconButton(
+            icon = Icons.Outlined.AutoAwesome,
+            contentDescription = stringResource(R.string.terminal_open_agent),
+            tint = palette.foreground,
+            onClick = onOpenAgent,
         )
         TerminalOverflowMenu(
             terminalActive = terminalActive,
+            canOpenFiles = session.status == TerminalSessionStatus.RUNNING,
             palette = palette,
             onOpenFiles = onOpenFiles,
             onClose = onClose,
@@ -129,6 +134,7 @@ internal fun TerminalToolbar(
 private fun TerminalSessionSwitcher(
     session: TerminalSessionSnapshot,
     sessions: List<TerminalSessionSnapshot>,
+    hostName: String?,
     palette: NyaTerminalPalette,
     onSwitchSession: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -141,7 +147,7 @@ private fun TerminalSessionSwitcher(
     Box(modifier = modifier) {
         Row(
             modifier = Modifier
-                .height(40.dp)
+                .height(56.dp)
                 .clip(CircleShape)
                 .then(
                     if (canSwitch) {
@@ -153,13 +159,20 @@ private fun TerminalSessionSwitcher(
                 .padding(start = 4.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            NyaTermText(
-                text = session.launchSpec.destination,
-                modifier = Modifier.weight(1f, fill = false),
-                role = NyaTermTextRole.TITLE,
-                color = palette.foreground,
-                maxLines = 1,
-            )
+            Column(modifier = Modifier.weight(1f, fill = false)) {
+                NyaTermText(
+                    text = hostName ?: session.launchSpec.destination,
+                    role = NyaTermTextRole.TITLE,
+                    color = palette.foreground,
+                    maxLines = 1,
+                )
+                NyaTermText(
+                    text = "${session.launchSpec.destination}:${session.launchSpec.port} · ${sessionStatusText(session)}",
+                    role = NyaTermTextRole.CAPTION,
+                    color = palette.foreground.copy(alpha = 0.72f),
+                    maxLines = 1,
+                )
+            }
             if (canSwitch) {
                 Icon(
                     imageVector = Icons.Rounded.ArrowDropDown,
@@ -255,6 +268,7 @@ internal fun TerminalScrollToBottomButton(
 @Composable
 private fun TerminalOverflowMenu(
     terminalActive: Boolean,
+    canOpenFiles: Boolean,
     palette: NyaTerminalPalette,
     onOpenFiles: () -> Unit,
     onClose: () -> Unit,
@@ -282,6 +296,7 @@ private fun TerminalOverflowMenu(
                     NyaTermListItem(
                         title = stringResource(R.string.files_open_for_session),
                         icon = Icons.Outlined.Folder,
+                        enabled = canOpenFiles,
                         onClick = {
                             expanded = false
                             onOpenFiles()
