@@ -28,9 +28,12 @@ def main():
     parser.add_argument("--device", metavar="ADB_SERIAL", help="also run Android instrumentation in a disposable app")
     parser.add_argument("--release", action="store_true", help="test the minified release variant with a disposable debug signature")
     parser.add_argument("--editor", action="store_true", help="run editor instrumentation instead of transfer instrumentation")
+    parser.add_argument("--workspace", action="store_true", help="run session workflow and reconnect instrumentation")
     parser.add_argument("--skip-unit", action="store_true", help="only run device checks")
     parser.add_argument("--all-unit", action="store_true", help="run the full application unit-test suite")
     options = parser.parse_args()
+    if options.editor and options.workspace:
+        parser.error("choose either --editor or --workspace")
     if options.release and not options.device:
         parser.error("--release requires --device")
     if options.skip_unit and not options.device:
@@ -80,13 +83,13 @@ LogLevel ERROR
                     selection = [] if options.all_unit else ["--tests", "com.nyakang.nyaterm.core.files.*"]
                     run("./gradlew", ":app:testDebugUnitTest", *selection, "--console=plain", env=environment)
                 if options.device:
-                    run_device(options.device, directory, client_key, port, options.editor, options.release)
+                    run_device(options.device, directory, client_key, port, options.editor, options.release, options.workspace)
             finally:
                 server.terminate()
                 server.wait(timeout=10)
 
 
-def run_device(serial, directory, client_key, port, editor=False, release=False):
+def run_device(serial, directory, client_key, port, editor=False, release=False, workspace=False):
     adb = ["adb", "-s", serial]
     # Never replace even a pre-existing audit app: each run owns only its new installations.
     for package in (APP_ID, APP_ID + ".test"):
@@ -134,20 +137,23 @@ def run_device(serial, directory, client_key, port, editor=False, release=False)
         # Arguments contain only a disposable test identity. Do not print the command/identity.
         result = subprocess.run([
             *adb, "shell", "am", "instrument", "-w", "-r",
-            "-e", "class", ("com.nyakang.nyaterm.ui.RemoteEditorDeviceTest" if editor else "com.nyakang.nyaterm.core.files.FileTransferDeviceTest"),
+            "-e", "class", ("com.nyakang.nyaterm.ui.WorkspaceDeviceTest" if workspace else "com.nyakang.nyaterm.ui.RemoteEditorDeviceTest" if editor else "com.nyakang.nyaterm.core.files.FileTransferDeviceTest"),
             "-e", "sftpPort", str(port),
             "-e", "sftpUser", getpass.getuser(),
             "-e", "sftpKey", base64.b64encode(client_key.read_bytes()).decode(),
             "-e", "remoteDirectory", str(remote),
             APP_ID + ".test/androidx.test.runner.AndroidJUnitRunner",
         ], capture_output=True, text=True, timeout=240)
-        report = ROOT / ("app/build/reports/editor-device-tests.txt" if editor else "app/build/reports/file-transfer-device-tests.txt")
+        report = ROOT / ("app/build/reports/workspace-device-tests.txt" if workspace else "app/build/reports/editor-device-tests.txt" if editor else "app/build/reports/file-transfer-device-tests.txt")
         report.parent.mkdir(parents=True, exist_ok=True)
         report.write_text(result.stdout)
         print(result.stdout, flush=True)
         if editor:
             subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/editor.png", str(ROOT / "app/build/reports/editor-device.png")], check=False, capture_output=True)
-        expected = "OK (3 tests)" if editor else "OK (6 tests)"
+        if workspace:
+            for name in ("workspace-agent-offline", "workspace-files", "workspace-terminal", "workspace-failure"):
+                subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/{name}.png", str(ROOT / f"app/build/reports/{name}.png")], check=False, capture_output=True)
+        expected = "OK (3 tests)" if editor or workspace else "OK (6 tests)"
         if result.returncode or expected not in result.stdout:
             raise RuntimeError("Android instrumentation failed; see output above")
         if editor:

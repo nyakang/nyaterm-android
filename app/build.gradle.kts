@@ -79,6 +79,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
     testImplementation("org.json:json:20250517")
 
     // Lightweight Argon2id and JSch EdDSA/XDH APIs; keep Android's platform JCA providers.
