@@ -49,8 +49,6 @@ NyaTerm Android 是 [NyaTerm](https://nyaterm.app) 的原生 Android 客户端�
   </tr>
 </table>
 
-截图来自 Xiaomi 13（2211133C）实机；主机名称与 `192.0.2.x` 地址为演示数据。
-
 ## 功能
 
 ### SSH 终端与主机管理
