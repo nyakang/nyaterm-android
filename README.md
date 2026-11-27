@@ -212,7 +212,7 @@ KEY_PASSWORD=your-key-password
 
 `sign.properties`, `*.jks`, and `*.keystore` are excluded by `.gitignore`. Both modules share signing settings and the version declared in `gradle.properties`.
 
-CI saves debug APKs and verification reports. Pushing a matching `v*` version tag runs verification, signs both APKs, and publishes a GitHub Release with SHA-256 checksums. See the [CI and release guide (Chinese)](docs/releasing.md) for signing Secrets, version increments, and retries.
+CI runs on pushes to `master`, pull requests, and manual dispatches, and saves debug APKs and verification reports. Automatic runs skip changes limited to root Markdown files and `docs/`; other branches can be built manually from Actions. Pushing a matching `v*` version tag runs verification, signs both APKs, and publishes a GitHub Release with SHA-256 checksums. See the [CI and release guide (Chinese)](docs/releasing.md) for signing Secrets, version increments, and retries.
 
 ## Technology and project structure
 

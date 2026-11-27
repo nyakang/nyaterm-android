@@ -2,7 +2,9 @@
 
 ## 日常验证
 
-[Android CI](../.github/workflows/ci.yml) 在分支 push、pull request 和手动触发时运行。同一个分支或 PR 的旧任务会被新提交取消。标签交由独立的 Release 工作流处理。
+[Android CI](../.github/workflows/ci.yml) 在 push 到 `master`、创建或更新 pull request，以及手动触发时运行。其他分支的普通 push 不触发 CI，需要测试包时可在 Actions 页面选择分支手动运行。push 和 pull request 如果仅修改根目录的 Markdown 文件或 `docs/` 下的文件，则跳过 CI；文档与代码一起修改时仍运行完整检查。手动触发和 Release 调用不受文档过滤影响。
+
+同一个分支或 PR 的旧任务会被新提交取消。标签交由独立的 Release 工作流处理。
 
 Release 通过 `workflow_call` 复用 [ci.yml](../.github/workflows/ci.yml) 和统一的 Android 环境：JDK 21、Gradle Wrapper、Android API 37.0 / 37.2、Build Tools 37.0.0。Gradle 缓存和 Wrapper 校验由 `gradle/actions/setup-gradle` 管理，PR 仅读缓存。
 

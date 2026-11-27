@@ -2,8 +2,14 @@ name: Android CI
 
 on:
   push:
-    branches: ['**']
+    branches: [master]
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
   pull_request:
+    paths-ignore:
+      - '*.md'
+      - 'docs/**'
   workflow_dispatch:
   workflow_call:
 
