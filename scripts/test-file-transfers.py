@@ -117,7 +117,7 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
 }
 """.replace("RELEASE_CONFIGURATION", f"extension.testBuildType = 'release'; extension.buildTypes.release.signingConfig = extension.signingConfigs.debug; extension.buildTypes.release.proguardFile('{test_rules}')" if release else ""))
     variant = "Release" if release else "Debug"
-    run("./gradlew", f":app:assemble{variant}", f":app:assemble{variant}AndroidTest", "-I", str(init_script), "--console=plain")
+    run("./gradlew", "--no-daemon", "-Dorg.gradle.jvmargs=-Xmx4096m", f":app:assemble{variant}", f":app:assemble{variant}AndroidTest", "-I", str(init_script), "--console=plain")
     remote = directory / "remote"
     remote.mkdir()
     (remote / "remote.txt").write_text("device-transfer-test")
@@ -151,9 +151,9 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
         if editor:
             subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/editor.png", str(ROOT / "app/build/reports/editor-device.png")], check=False, capture_output=True)
         if workspace:
-            for name in ("workspace-agent-offline", "workspace-files", "workspace-terminal", "workspace-failure"):
+            for name in ("workspace-agent-offline", "workspace-files", "workspace-terminal", "workspace-failure", "workspace-hosts-material", "workspace-hosts-miuix"):
                 subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/{name}.png", str(ROOT / f"app/build/reports/{name}.png")], check=False, capture_output=True)
-        expected = "OK (3 tests)" if editor or workspace else "OK (6 tests)"
+        expected = "OK (7 tests)" if workspace else "OK (3 tests)" if editor else "OK (6 tests)"
         if result.returncode or expected not in result.stdout:
             raise RuntimeError("Android instrumentation failed; see output above")
         if editor:

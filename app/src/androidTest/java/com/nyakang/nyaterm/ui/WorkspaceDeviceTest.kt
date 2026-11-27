@@ -20,6 +20,7 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
@@ -37,6 +38,8 @@ import com.nyakang.nyaterm.core.terminal.TerminalLaunchSpec
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
 import com.nyakang.nyaterm.core.terminal.TerminalSessionStatus
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -230,6 +233,185 @@ class WorkspaceDeviceTest {
         capture("workspace-terminal")
         compose.onNodeWithContentDescription(app.getString(R.string.terminal_open_agent)).performClick()
         until { openedAgent }
+    }
+
+    @Test fun encryptedBackupRoundTripAndFailedInstallPreserveCredentials() = runBlocking {
+        val hosts = com.nyakang.nyaterm.core.host.HostRepository(app)
+        val auth = com.nyakang.nyaterm.core.auth.AuthRepository(app)
+        val secrets = com.nyakang.nyaterm.core.auth.SecretStore(app)
+        val secretId = secrets.put(com.nyakang.nyaterm.core.auth.SecretType.ACCOUNT_PASSWORD, "backup-device-secret".toByteArray())
+        val account = com.nyakang.nyaterm.core.auth.SavedAccount("backup-account", "Backup account", "alice", secretId)
+        auth.replaceAccounts(listOf(account))
+        val host = HostProfile("backup-host", "Backup server", "example.org", username = "alice", favorite = true,
+            auth = com.nyakang.nyaterm.core.auth.SshAuthConfig(accountId = account.id, passwordSource = com.nyakang.nyaterm.core.auth.PasswordSource.ACCOUNT))
+        hosts.saveImportedSnapshot(listOf(host), listOf("work"))
+        val file = File(app.cacheDir, "roundtrip.nyaa")
+        try {
+            com.nyakang.nyaterm.core.backup.NyaBackupExporter(app).export(android.net.Uri.fromFile(file), "device backup password")
+            assertFalse(file.readText().contains("backup-device-secret"))
+            val decoded = com.nyakang.nyaterm.core.backup.NyaBackupImporter(app).importHosts(android.net.Uri.fromFile(file), "device backup password")
+            assertEquals("backup-device-secret", decoded.accounts.single().password)
+            assertTrue(decoded.hosts.single().favorite)
+            val prepared = com.nyakang.nyaterm.core.backup.prepareBackupImport(decoded, listOf(host), com.nyakang.nyaterm.core.backup.BackupMergeMode.KEEP_BOTH)
+            val installer = com.nyakang.nyaterm.core.backup.NyaBackupAuthInstaller(auth, secrets)
+            try { installer.install(prepared, true) { throw IllegalStateException("simulated storage failure") }; fail("Expected failure") }
+            catch (expected: IllegalStateException) { assertEquals("simulated storage failure", expected.message) }
+            assertEquals(listOf(account), auth.loadAccounts())
+            assertEquals("backup-device-secret", secrets.read(secretId)!!.toString(Charsets.UTF_8))
+            val installed = installer.install(prepared, true) { hosts.saveImportedSnapshot(listOf(host) + it, listOf("work")) }
+            assertEquals(2, hosts.load().size)
+            assertNotEquals(host.id, installed.hosts.single().id)
+            assertEquals(2, auth.loadAccounts().size)
+            val resolved = com.nyakang.nyaterm.core.auth.SshAuthResolver(auth, secrets).resolve(installed.hosts.single())
+            try { assertEquals("backup-device-secret", (resolved.auth as ResolvedSshAuth.Password).secret!!.toString(Charsets.UTF_8)) }
+            finally { resolved.clearSensitiveData() }
+        } finally { file.delete(); hosts.save(emptyList()); auth.clear(); secrets.clear() }
+    }
+
+    @Test fun encryptedHistoryRestoresReadOnlyAndDisablingDeletesArchive() {
+        val store = AgentHistoryStore(app)
+        try {
+            store.enabled = true
+            val proposal = com.nyakang.nyaterm.core.agent.AgentMessage(role = com.nyakang.nyaterm.core.agent.AgentMessageRole.ASSISTANT, text = "sensitive-history-output",
+                command = com.nyakang.nyaterm.core.agent.AgentCommandProposal(command = "touch /tmp/test", reason = "test", risk = com.nyakang.nyaterm.core.agent.AgentCommandRisk.MUTATING))
+            store.save(AgentArchive(mapOf("old-session" to AgentConversationSnapshot(input = "draft", messages = listOf(proposal))), mapOf("old-session" to "alice@host"), "old-session"))
+            assertFalse(File(app.noBackupFilesDir, "agent-history.enc").readText().contains("sensitive-history-output"))
+            val restored = AgentHistoryStore(app).load()
+            assertEquals("draft", restored.conversations.getValue("old-session").input)
+            assertEquals(com.nyakang.nyaterm.core.agent.AgentCommandStatus.REJECTED, restored.conversations.getValue("old-session").messages.single().command!!.status)
+            store.enabled = false
+            assertFalse(File(app.noBackupFilesDir, "agent-history.enc").exists())
+        } finally { store.enabled = false }
+    }
+
+    @Test fun jumpHostForwardingTmuxRecoveryAndPastePreview() = runBlocking {
+        assumeTrue(args.containsKey("sftpPort"))
+        val port = args.getString("sftpPort")!!.toInt()
+        val user = args.getString("sftpUser")!!
+        val hosts = com.nyakang.nyaterm.core.host.HostRepository(app)
+        val auth = com.nyakang.nyaterm.core.auth.AuthRepository(app)
+        val secrets = com.nyakang.nyaterm.core.auth.SecretStore(app)
+        val keyBytes = Base64.decode(args.getString("sftpKey"), Base64.DEFAULT)
+        val keyId = secrets.put(com.nyakang.nyaterm.core.auth.SecretType.PRIVATE_KEY, keyBytes)
+        auth.replaceKeys(listOf(com.nyakang.nyaterm.core.auth.SshKey("jump-key", "Jump key", keyId)))
+        val jump = HostProfile("jump-test", "Jump", "127.0.0.1", port, user,
+            auth = com.nyakang.nyaterm.core.auth.SshAuthConfig(mode = com.nyakang.nyaterm.core.auth.SshAuthMode.PUBLIC_KEY, keyId = "jump-key"))
+        val tmux = "nyaterm_audit_${System.currentTimeMillis()}"
+        val target = HostProfile("target-test", "Target", "localhost", port, user, jumpHostId = jump.id, tmuxSession = tmux)
+        hosts.saveImportedSnapshot(listOf(jump, target), emptyList())
+        com.nyakang.nyaterm.core.auth.KnownHostRepository(app).clear()
+        fun identity() = ResolvedSshIdentity(user, ResolvedSshAuth.PublicKey(keyBytes.copyOf(), null))
+        val verified = mutableSetOf<String>()
+        suspend fun connect(): String {
+            val id = terminals.createSession(target.launchSpec(), identity(), target.id)
+            createdSessions += id
+            until("jump and target connection") {
+                terminals.hostKeyVerificationRequests.value.forEach { request ->
+                    verified += request.hostIdentifier
+                    onMain { terminals.respondHostKeyVerification(request.requestId, true) }
+                }
+                val snapshot = terminals.sessions.value.firstOrNull { it.id == id }
+                assertNotEquals(snapshot?.errorMessage, TerminalSessionStatus.FAILED, snapshot?.status)
+                snapshot?.status == TerminalSessionStatus.RUNNING
+            }
+            return id
+        }
+        var controller: com.nyakang.nyaterm.core.terminal.TerminalSession? = null
+        try {
+            val first = connect()
+            controller = terminals.controller(first)!!
+            assertEquals(2, verified.size)
+            until("tmux started") { runCatching { controller!!.executeAgentCommand("tmux has-session -t '$tmux' 2>/dev/null && printf tmux-ready").contains("tmux-ready") }.getOrDefault(false) }
+            val before = controller!!.executeAgentCommand("tmux display-message -p -t '$tmux' '#{pane_pid}'")
+            val listen = java.net.ServerSocket(0).use { it.localPort }
+            val local = com.nyakang.nyaterm.core.terminal.PortForward(false, listen, "127.0.0.1", port)
+            controller!!.addPortForward(local)
+            java.net.Socket("127.0.0.1", listen).use { socket ->
+                socket.soTimeout = 5000
+                assertTrue(socket.getInputStream().bufferedReader().readLine().startsWith("SSH-"))
+            }
+            controller!!.removePortForward(local)
+            assertTrue(controller!!.portForwards.value.isEmpty())
+            assertTrue(runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress("127.0.0.1", listen), 1000) } }.isFailure)
+
+            java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
+                server.soTimeout = 10000
+                val remotePort = controller!!.executeAgentCommand("python3 -c \"import socket; s=socket.socket(); s.bind(('127.0.0.1',0)); print(s.getsockname()[1]); s.close()\"").trim().toInt()
+                val remote = com.nyakang.nyaterm.core.terminal.PortForward(true, remotePort, "127.0.0.1", server.localPort)
+                controller!!.addPortForward(remote)
+                val response = async(Dispatchers.IO) { server.accept().use { it.getOutputStream().write("remote-forward-ok".toByteArray()) } }
+                val output = controller!!.executeAgentCommand("python3 -c \"import socket; s=socket.create_connection(('127.0.0.1',$remotePort),5); print(s.recv(100).decode()); s.close()\"")
+                assertEquals("remote-forward-ok", output.trim())
+                response.await()
+                controller!!.removePortForward(remote)
+            }
+            val snapshot = terminals.sessions.value.first { it.id == first }
+            val terminalController = controller!!
+            onMain {
+                activity!!.setContent { NyaTermTheme(AppearanceSettings(uiStyle = UiStyle.MIUIX)) {
+                    TerminalScreen(WindowInsets.systemBars.asPaddingValues(), snapshot, listOf(snapshot), terminalController, "Jump target",
+                        {}, {}, {}, {}, onReconnect = {}, canReconnect = true, terminalSettings = TerminalSettings(),
+                        onTerminalTextSizeChange = {}, onClose = {}, onDisconnect = {}, onRemove = {})
+                } }
+                terminalController.requestPaste("printf paste-preview-marker")
+            }
+            until("paste preview") { nodes().any { it.text?.toString() == app.getString(R.string.terminal_preview_paste) } }
+            assertEquals("printf paste-preview-marker", terminalController.pendingPaste.value)
+            clickText(app.getString(R.string.close))
+            assertNull(terminalController.pendingPaste.value)
+            onMain { terminals.closeSession(first) }
+            val second = connect()
+            controller = terminals.controller(second)!!
+            until("tmux recovery") { controller!!.executeAgentCommand("tmux display-message -p -t '$tmux' '#{pane_pid}'") == before }
+        } finally {
+            runCatching { controller?.executeAgentCommand("tmux kill-session -t '$tmux'") }
+            keyBytes.fill(0); hosts.save(emptyList()); auth.clear(); secrets.clear()
+            com.nyakang.nyaterm.core.auth.KnownHostRepository(app).clear()
+        }
+    }
+
+    @Test fun hostFavoritesRecentAndQuickConnectWorkInBothThemes() = runBlocking {
+        for (style in listOf(UiStyle.MATERIAL, UiStyle.MIUIX)) {
+            val hosts = mutableStateOf(listOf(
+                HostProfile("alpha", "Alpha", "alpha.example"),
+                HostProfile("bravo", "Bravo", "bravo.example", favorite = true, lastConnectedAt = 1),
+            ))
+            var connected: HostProfile? = null
+            onMain {
+                activity!!.setContent {
+                    NyaTermTheme(AppearanceSettings(uiStyle = style)) {
+                        NyaTermAppShell("", emptyList(), 0, {}, showTopBar = false, showBottomBar = false) { padding ->
+                            HostsScreen(
+                                padding, hosts.value, emptyList(), emptyList(), emptyList(), emptyList(), true,
+                                onOpenHost = { host, identity -> connected = host; identity.clearSensitiveData() },
+                                onSaveHost = { host -> hosts.value = hosts.value.map { if (it.id == host.id) host else it } },
+                                onAddKey = { _, _, _ -> false }, onSaveHostFromEditor = { _, _ -> },
+                                onReplaceHosts = { hosts.value = it }, onImportBackup = { _, _ -> error("not used") },
+                                onApplyBackup = { _, _ -> }, onExportBackup = { _, _ -> }, onReplaceCategories = {},
+                                onResolveHostIdentity = { host -> ResolvedSshIdentity(host.username, ResolvedSshAuth.None) }, onOpenSecurity = {},
+                            )
+                        }
+                    }
+                }
+            }
+            until("host cards") { nodes().any { it.text?.toString() == "Alpha" } }
+            compose.onNode(hasText("Alpha") and hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick) { it() }
+            clickText(app.getString(R.string.host_favorite))
+            until { hosts.value.first().favorite }
+            clickText(app.getString(R.string.host_recent))
+            compose.onNode(hasText("★ Alpha")).assertDoesNotExist()
+            clickText(app.getString(R.string.host_all))
+            compose.onNodeWithContentDescription(app.getString(R.string.hosts_add)).performClick()
+            clickText(app.getString(R.string.quick_connect))
+            compose.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("ssh -p 2222 alice@quick.example")
+            clickText(app.getString(R.string.hosts_connect_action))
+            until { connected != null }
+            assertEquals("quick.example", connected!!.hostname)
+            assertEquals("alice", connected!!.username)
+            assertEquals(2222, connected!!.port)
+            assertEquals(2, hosts.value.size)
+            capture("workspace-hosts-${style.name.lowercase()}")
+        }
     }
 
     private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
