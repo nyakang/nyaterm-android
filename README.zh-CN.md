@@ -144,6 +144,7 @@ Agent 结合当前 SSH 会话的终端上下文，协助解释输出、分析错
 | 组件 | 要求 |
 | --- | --- |
 | JDK | Java 21 |
+| Python | 3.11+，用于 CI 与发版脚本 |
 | Android SDK | 主应用使用 API 37.2；HyperOS Bridge 使用 API 37 |
 | Gradle | 使用仓库自带的 `./gradlew` |
 | 开发工具 | 支持当前 Android Gradle Plugin 的 Android Studio 或命令行工具 |
@@ -173,14 +174,14 @@ APK 输出位置：`app/build/outputs/apk/debug/app-debug.apk`。连接 Android 
 以下任务与 [GitHub Actions CI](.github/workflows/ci.yml) 一致：
 
 ```bash
-./gradlew \
-  :app:testDebugUnitTest \
-  :hyperos-bridge:testDebugUnitTest \
-  :app:lintDebug \
-  :hyperos-bridge:lintDebug \
-  :app:assembleDebug \
-  :app:verifyDebugApkNativeLibs \
-  :hyperos-bridge:assembleDebug
+python3 -m unittest discover -s scripts -p 'test_release.py'
+python3 scripts/release.py check
+./gradlew --no-daemon --stacktrace --continue -PunsignedRelease=true \
+  :app:testDebugUnitTest :hyperos-bridge:testDebugUnitTest \
+  :app:lintDebug :hyperos-bridge:lintDebug \
+  :app:lintRelease :hyperos-bridge:lintRelease \
+  :app:verifyDebugApkNativeLibs :app:verifyReleaseApkNativeLibs \
+  :hyperos-bridge:assembleDebug :hyperos-bridge:assembleRelease
 ```
 
 真实 SFTP 与编辑器设备测试的运行方式见 [远程编辑器说明](docs/remote-editor.md#verification)。
@@ -197,10 +198,12 @@ KEY_PASSWORD=your-key-password
 ```
 
 ```bash
-./gradlew :app:assembleRelease
+./gradlew -PrequireReleaseSigning=true :app:assembleRelease :hyperos-bridge:assembleRelease
 ```
 
-`sign.properties` 和根目录的 `key.jks` 已加入 `.gitignore`；使用其他密钥文件名时也应将其排除。正式分发的 APK 需要有效签名。
+`sign.properties`、`*.jks` 和 `*.keystore` 已加入 `.gitignore`。两个模块共用签名配置和 `gradle.properties` 中的版本号。
+
+CI 会保存 Debug APK 和测试报告；推送与版本号一致的 `v*` 标签可自动构建、签名并发布两个 APK。Secret 配置、版本递增、校验和与失败重试见 [CI 与发版指南](docs/releasing.md)。
 
 ## 技术与目录
 
@@ -220,7 +223,7 @@ README.md       # English
 README.zh-CN.md # 简体中文
 ```
 
-主应用包名为 `com.nyakang.nyaterm`。应用只使用 Termux 的终端模拟与渲染能力，SSH / PTY 由 JSch 管理；构建会排除未使用的 `libtermux.so`，并通过 `verifyDebugApkNativeLibs` 检查，避免引入该库的 16 KB page-size 兼容问题。
+主应用包名为 `com.nyakang.nyaterm`。应用只使用 Termux 的终端模拟与渲染能力，SSH / PTY 由 JSch 管理；构建会排除未使用的 `libtermux.so`，并通过 `verifyDebugApkNativeLibs` / `verifyReleaseApkNativeLibs` 检查，避免引入该库的 16 KB page-size 兼容问题。
 
 ## 可选：HyperOS Bridge
 

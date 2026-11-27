@@ -1,0 +1,19 @@
+name: Set up Android build
+description: Install the shared JDK, Gradle cache and Android SDK for CI and releases.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: "21"
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        cache-read-only: ${{ github.event_name == 'pull_request' }}
+    - uses: android-actions/setup-android@v3
+      with:
+        # The default includes the obsolete SDK package "tools".
+        packages: platform-tools
+    - name: Install Android platforms and build tools
+      shell: bash
+      run: sdkmanager "platforms;android-37.0" "platforms;android-37.2" "build-tools;37.0.0"

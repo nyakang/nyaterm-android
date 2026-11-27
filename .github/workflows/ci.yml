@@ -2,41 +2,57 @@ name: Android CI
 
 on:
   push:
+    branches: ['**']
   pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-
+    timeout-minutes: 40
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
         with:
-          distribution: temurin
-          java-version: "21"
-          cache: gradle
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          # The default includes the obsolete SDK package "tools".
-          packages: platform-tools
-
-      - name: Install Android platform
-        run: sdkmanager "platforms;android-37.0" "platforms;android-37.2"
-
-      - name: Verify
+          persist-credentials: false
+      - uses: ./.github/actions/setup-android
+      - name: Check release tooling and version metadata
         run: |
-          chmod +x gradlew
-          ./gradlew --stacktrace \
-            :app:testDebugUnitTest \
-            :hyperos-bridge:testDebugUnitTest \
-            :app:lintDebug \
-            :hyperos-bridge:lintDebug \
-            :app:assembleDebug \
-            :app:verifyDebugApkNativeLibs \
-            :hyperos-bridge:assembleDebug
+          python3 -m unittest discover -s scripts -p 'test_release.py'
+          python3 scripts/release.py check
+      - name: Test, lint and build both variants
+        run: |
+          ./gradlew --no-daemon --stacktrace --continue -PunsignedRelease=true \
+            :app:testDebugUnitTest :hyperos-bridge:testDebugUnitTest \
+            :app:lintDebug :hyperos-bridge:lintDebug \
+            :app:lintRelease :hyperos-bridge:lintRelease \
+            :app:verifyDebugApkNativeLibs :app:verifyReleaseApkNativeLibs \
+            :hyperos-bridge:assembleDebug :hyperos-bridge:assembleRelease
+      - name: Upload verification reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-reports
+          path: |
+            app/build/reports/
+            app/build/test-results/
+            hyperos-bridge/build/reports/
+            hyperos-bridge/build/test-results/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Upload debug APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apks-${{ github.sha }}
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            hyperos-bridge/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7

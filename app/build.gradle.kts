@@ -1,12 +1,4 @@
-import java.util.Properties
 import java.util.zip.ZipFile
-
-val releaseSigningProperties = Properties().apply {
-    val propertiesFile = rootProject.file("sign.properties")
-    if (propertiesFile.isFile) {
-        propertiesFile.inputStream().use(::load)
-    }
-}
 
 plugins {
     alias(libs.plugins.agp.app)
@@ -26,27 +18,13 @@ android {
         applicationId = "com.nyakang.nyaterm"
         minSdk = 31
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0-alpha.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    }
-
-    signingConfigs {
-        create("release") {
-            if (releaseSigningProperties.isNotEmpty()) {
-                storeFile = rootProject.file(releaseSigningProperties.getProperty("KEYSTORE_FILE"))
-                storePassword = releaseSigningProperties.getProperty("KEYSTORE_PASSWORD")
-                keyAlias = releaseSigningProperties.getProperty("KEY_ALIAS")
-                keyPassword = releaseSigningProperties.getProperty("KEY_PASSWORD")
-            }
-        }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -122,26 +100,29 @@ dependencies {
     implementation(libs.jsch)
 }
 
-val debugApk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
+listOf("Debug", "Release").forEach { variant ->
+    tasks.register("verify${variant}ApkNativeLibs") {
+        group = "verification"
+        description = "Verifies that unused Termux JNI subprocess libraries are not packaged."
+        dependsOn("assemble$variant")
+        val apks = fileTree(layout.buildDirectory.dir("outputs/apk/${variant.lowercase()}")) {
+            include("*.apk")
+        }
+        inputs.files(apks)
 
-tasks.register("verifyDebugApkNativeLibs") {
-    group = "verification"
-    description = "Verifies that unused Termux JNI subprocess libraries are not packaged."
-    dependsOn("assembleDebug")
-    inputs.file(debugApk)
-
-    doLast {
-        val apk = debugApk.get().asFile
-        check(apk.isFile) { "Debug APK was not produced: $apk" }
-
-        ZipFile(apk).use { zip ->
-            val termuxNativeEntries = zip.entries()
-                .asSequence()
-                .map { it.name }
-                .filter { it.endsWith("/libtermux.so") }
-                .toList()
-            check(termuxNativeEntries.isEmpty()) {
-                "Unused Termux JNI libraries were packaged: $termuxNativeEntries"
+        doLast {
+            check(!apks.isEmpty) { "$variant APK was not produced" }
+            apks.forEach { apk ->
+                ZipFile(apk).use { zip ->
+                    val termuxNativeEntries = zip.entries()
+                        .asSequence()
+                        .map { it.name }
+                        .filter { it.endsWith("/libtermux.so") }
+                        .toList()
+                    check(termuxNativeEntries.isEmpty()) {
+                        "Unused Termux JNI libraries were packaged: $termuxNativeEntries"
+                    }
+                }
             }
         }
     }

@@ -7,7 +7,8 @@ Thanks for contributing to NyaTerm Android.
 Requirements:
 
 - JDK 21
-- Android SDK with API 37
+- Python 3.11+ for CI and release tooling
+- Android SDK with API 37.0 / 37.2 and Build Tools 37.0.0
 - Android Studio / command-line Android tooling capable of building the current AGP version
 
 Useful commands:
@@ -18,6 +19,8 @@ Useful commands:
 ./gradlew :app:lintDebug :hyperos-bridge:lintDebug
 ./gradlew :app:assembleDebug :hyperos-bridge:assembleDebug
 ```
+
+See the [CI and release guide](docs/releasing.md) for the complete verification command, downloadable artifacts, and the tag-based release process.
 
 ## Contribution principles
 

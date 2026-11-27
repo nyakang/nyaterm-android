@@ -2,7 +2,7 @@
 
 All notable changes to NyaTerm Android will be documented in this file.
 
-## [0.1.0-alpha.1] - 2026-10-07
+## [0.1.0-alpha.1] - 2026-11-27
 
 First public alpha baseline.
 
@@ -11,6 +11,9 @@ First public alpha baseline.
 - Native SSH terminal sessions with TOFU / Known Hosts verification.
 - Host management, categories, search, saved credentials, SSH keys and OTP.
 - SFTP file browser and foreground file transfers.
+- Remote text editing with syntax highlighting, recoverable local drafts and conflict detection.
+- Import of encrypted and legacy NyaTerm desktop backups.
+- English, Simplified Chinese and Traditional Chinese interfaces.
 - Session-to-files navigation and remote working-directory awareness.
 - Theme support for Material 3 and Miuix, including Monet, blur and floating navigation.
 - Terminal color schemes, bundled terminal fonts and extra keys.
@@ -25,6 +28,8 @@ First public alpha baseline.
 - SSH host-key verification remains enabled.
 
 ### Packaging
+
+- Signed main app and optional HyperOS Bridge APKs, with SHA-256 checksums and automated release verification.
 
 - The unused Termux local-subprocess JNI library `libtermux.so` is excluded from NyaTerm APKs. NyaTerm uses JSch for remote PTY transport and does not use Termux's native local `TerminalSession`, avoiding the upstream 16 KB page-alignment blocker.
 

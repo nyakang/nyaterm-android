@@ -144,6 +144,7 @@ Editor drafts contain plaintext file contents in the app's private directory and
 | Component | Requirement |
 | --- | --- |
 | JDK | Java 21 |
+| Python | 3.11+ for CI and release tooling |
 | Android SDK | API 37.2 for the main app; API 37 for HyperOS Bridge |
 | Gradle | Use the included `./gradlew` wrapper |
 | Development tools | Android Studio or command-line tools compatible with the current Android Gradle Plugin |
@@ -173,14 +174,14 @@ The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. To install di
 These tasks match [GitHub Actions CI](.github/workflows/ci.yml):
 
 ```bash
-./gradlew \
-  :app:testDebugUnitTest \
-  :hyperos-bridge:testDebugUnitTest \
-  :app:lintDebug \
-  :hyperos-bridge:lintDebug \
-  :app:assembleDebug \
-  :app:verifyDebugApkNativeLibs \
-  :hyperos-bridge:assembleDebug
+python3 -m unittest discover -s scripts -p 'test_release.py'
+python3 scripts/release.py check
+./gradlew --no-daemon --stacktrace --continue -PunsignedRelease=true \
+  :app:testDebugUnitTest :hyperos-bridge:testDebugUnitTest \
+  :app:lintDebug :hyperos-bridge:lintDebug \
+  :app:lintRelease :hyperos-bridge:lintRelease \
+  :app:verifyDebugApkNativeLibs :app:verifyReleaseApkNativeLibs \
+  :hyperos-bridge:assembleDebug :hyperos-bridge:assembleRelease
 ```
 
 See the [remote editor documentation](docs/remote-editor.md#verification) for real SFTP integration tests and editor device tests.
@@ -197,10 +198,12 @@ KEY_PASSWORD=your-key-password
 ```
 
 ```bash
-./gradlew :app:assembleRelease
+./gradlew -PrequireReleaseSigning=true :app:assembleRelease :hyperos-bridge:assembleRelease
 ```
 
-`sign.properties` and the root `key.jks` are already in `.gitignore`; exclude any differently named keystore files as well. APKs intended for distribution require a valid signature.
+`sign.properties`, `*.jks`, and `*.keystore` are excluded by `.gitignore`. Both modules share signing settings and the version declared in `gradle.properties`.
+
+CI saves debug APKs and verification reports. Pushing a matching `v*` version tag runs verification, signs both APKs, and publishes a GitHub Release with SHA-256 checksums. See the [CI and release guide (Chinese)](docs/releasing.md) for signing Secrets, version increments, and retries.
 
 ## Technology and project structure
 
@@ -220,7 +223,7 @@ README.md       # English
 README.zh-CN.md # 简体中文
 ```
 
-The main application ID is `com.nyakang.nyaterm`. The app uses Termux for terminal emulation and rendering, with SSH / PTY transport handled by JSch. Builds exclude the unused `libtermux.so` and check this through `verifyDebugApkNativeLibs`, avoiding that library's 16 KB page-size compatibility issue.
+The main application ID is `com.nyakang.nyaterm`. The app uses Termux for terminal emulation and rendering, with SSH / PTY transport handled by JSch. Builds exclude the unused `libtermux.so` and check this through `verifyDebugApkNativeLibs` / `verifyReleaseApkNativeLibs`, avoiding that library's 16 KB page-size compatibility issue.
 
 ## Optional: HyperOS Bridge
 
