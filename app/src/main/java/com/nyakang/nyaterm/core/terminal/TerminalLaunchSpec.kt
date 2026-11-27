@@ -1,7 +1,7 @@
 package com.nyakang.nyaterm.core.terminal
 
 enum class ShellKind {
-    SSH,
+    SSH
 }
 
 data class TerminalLaunchSpec(
@@ -13,11 +13,9 @@ data class TerminalLaunchSpec(
     val tmuxSession: String? = null,
 ) {
     val destination: String
-        get() = username
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?.let { "$it@${host.trim()}" }
-            ?: host.trim()
+        get() =
+            username?.trim()?.takeIf { it.isNotEmpty() }?.let { "$it@${host.trim()}" }
+                ?: host.trim()
 
     val displayCommand: String
         get() = "ssh -p $port $destination"
@@ -39,3 +37,14 @@ data class TerminalLaunchSpec(
         }
     }
 }
+
+/** Connection coordinates always come from the running session's immutable launch spec. */
+internal fun TerminalLaunchSpec.fileHost(id: String, label: String? = null) =
+    com.nyakang.nyaterm.core.host.HostProfile(
+        id = id,
+        name = label ?: destination,
+        hostname = host,
+        port = port,
+        username = username.orEmpty(),
+        jumpHostId = jumpHostId,
+    )

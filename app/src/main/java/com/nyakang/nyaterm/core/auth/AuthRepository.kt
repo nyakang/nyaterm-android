@@ -5,10 +5,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class AuthRepository(context: Context) : AuthMetadataSource, OtpCounterStore {
-    private val preferences = context.applicationContext.getSharedPreferences(
-        PREFERENCES_NAME,
-        Context.MODE_PRIVATE,
-    )
+    private val preferences =
+        context.applicationContext.getSharedPreferences(
+            PREFERENCES_NAME,
+            Context.MODE_PRIVATE,
+        )
 
     /** A synchronous commit also waits for preceding apply() writes to this file. */
     internal fun flushImportedMetadata() {
@@ -18,82 +19,90 @@ class AuthRepository(context: Context) : AuthMetadataSource, OtpCounterStore {
     fun loadAccounts(): List<SavedAccount> {
         val raw = preferences.getString(KEY_ACCOUNTS, null) ?: return emptyList()
         return runCatching {
-            val array = JSONArray(raw)
-            buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.getJSONObject(index)
-                    add(
-                        SavedAccount(
-                            id = item.getString("id"),
-                            name = item.getString("name"),
-                            username = item.optString("username"),
-                            passwordSecretId = item.optNullableString("passwordSecretId"),
+                val array = JSONArray(raw)
+                buildList {
+                    for (index in 0 until array.length()) {
+                        val item = array.getJSONObject(index)
+                        add(
+                            SavedAccount(
+                                id = item.getString("id"),
+                                name = item.getString("name"),
+                                username = item.optString("username"),
+                                passwordSecretId = item.optNullableString("passwordSecretId"),
+                            )
                         )
-                    )
+                    }
                 }
             }
-        }.getOrDefault(emptyList())
+            .getOrDefault(emptyList())
     }
 
     fun loadKeys(): List<SshKey> {
         val raw = preferences.getString(KEY_KEYS, null) ?: return emptyList()
         return runCatching {
-            val array = JSONArray(raw)
-            buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.getJSONObject(index)
-                    add(
-                        SshKey(
-                            id = item.getString("id"),
-                            name = item.getString("name"),
-                            privateKeySecretId = item.getString("privateKeySecretId"),
-                            passphraseSecretId = item.optNullableString("passphraseSecretId"),
-                            certificateSecretId = item.optNullableString("certificateSecretId"),
-                            publicKey = item.optNullableString("publicKey"),
-                            fingerprintSha256 = item.optNullableString("fingerprintSha256"),
+                val array = JSONArray(raw)
+                buildList {
+                    for (index in 0 until array.length()) {
+                        val item = array.getJSONObject(index)
+                        add(
+                            SshKey(
+                                id = item.getString("id"),
+                                name = item.getString("name"),
+                                privateKeySecretId = item.getString("privateKeySecretId"),
+                                passphraseSecretId = item.optNullableString("passphraseSecretId"),
+                                certificateSecretId = item.optNullableString("certificateSecretId"),
+                                publicKey = item.optNullableString("publicKey"),
+                                fingerprintSha256 = item.optNullableString("fingerprintSha256"),
+                            )
                         )
-                    )
+                    }
                 }
             }
-        }.getOrDefault(emptyList())
+            .getOrDefault(emptyList())
     }
 
     fun loadOtpAccounts(): List<OtpAccount> {
         val raw = preferences.getString(KEY_OTP, null) ?: return emptyList()
         return runCatching {
-            val array = JSONArray(raw)
-            buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.getJSONObject(index)
-                    add(
-                        OtpAccount(
-                            id = item.getString("id"),
-                            type = enumValueOrDefault(item.optString("type"), OtpType.TOTP),
-                            issuer = item.optString("issuer"),
-                            username = item.optString("username"),
-                            secretId = item.getString("secretId"),
-                            algorithm = enumValueOrDefault(
-                                item.optString("algorithm"),
-                                OtpAlgorithm.SHA1,
-                            ),
-                            digits = item.optInt("digits", 6).coerceIn(6, 8),
-                            periodSeconds = item.optLong("periodSeconds", 30L).coerceAtLeast(1L),
-                            counter = item.optLong("counter", 0L).coerceAtLeast(0L),
+                val array = JSONArray(raw)
+                buildList {
+                    for (index in 0 until array.length()) {
+                        val item = array.getJSONObject(index)
+                        add(
+                            OtpAccount(
+                                id = item.getString("id"),
+                                type = enumValueOrDefault(item.optString("type"), OtpType.TOTP),
+                                issuer = item.optString("issuer"),
+                                username = item.optString("username"),
+                                secretId = item.getString("secretId"),
+                                algorithm =
+                                    enumValueOrDefault(
+                                        item.optString("algorithm"),
+                                        OtpAlgorithm.SHA1,
+                                    ),
+                                digits = item.optInt("digits", 6).coerceIn(6, 8),
+                                periodSeconds =
+                                    item.optLong("periodSeconds", 30L).coerceAtLeast(1L),
+                                counter = item.optLong("counter", 0L).coerceAtLeast(0L),
+                            )
                         )
-                    )
+                    }
                 }
             }
-        }.getOrDefault(emptyList())
+            .getOrDefault(emptyList())
     }
 
-    override fun findAccount(id: String?): SavedAccount? =
-        id?.let { accountId -> loadAccounts().firstOrNull { it.id == accountId } }
+    override fun findAccount(id: String?): SavedAccount? = id?.let { accountId ->
+        loadAccounts().firstOrNull { it.id == accountId }
+    }
 
-    override fun findKey(id: String?): SshKey? =
-        id?.let { keyId -> loadKeys().firstOrNull { it.id == keyId } }
+    override fun findKey(id: String?): SshKey? = id?.let { keyId ->
+        loadKeys().firstOrNull { it.id == keyId }
+    }
 
-    override fun findOtp(id: String?): OtpAccount? =
-        id?.let { otpId -> loadOtpAccounts().firstOrNull { it.id == otpId } }
+    override fun findOtp(id: String?): OtpAccount? = id?.let { otpId ->
+        loadOtpAccounts().firstOrNull { it.id == otpId }
+    }
 
     fun replaceAccounts(accounts: List<SavedAccount>) {
         val array = JSONArray()
@@ -106,7 +115,9 @@ class AuthRepository(context: Context) : AuthMetadataSource, OtpCounterStore {
                     .putNullable("passwordSecretId", account.passwordSecretId)
             )
         }
-        preferences.edit().putString(KEY_ACCOUNTS, array.toString()).commit()
+        check(preferences.edit().putString(KEY_ACCOUNTS, array.toString()).commit()) {
+            "Could not persist authentication metadata"
+        }
     }
 
     fun replaceKeys(keys: List<SshKey>) {
@@ -123,7 +134,9 @@ class AuthRepository(context: Context) : AuthMetadataSource, OtpCounterStore {
                     .putNullable("fingerprintSha256", key.fingerprintSha256)
             )
         }
-        preferences.edit().putString(KEY_KEYS, array.toString()).commit()
+        check(preferences.edit().putString(KEY_KEYS, array.toString()).commit()) {
+            "Could not persist authentication metadata"
+        }
     }
 
     fun replaceOtpAccounts(entries: List<OtpAccount>) {
@@ -142,7 +155,9 @@ class AuthRepository(context: Context) : AuthMetadataSource, OtpCounterStore {
                     .put("counter", entry.counter)
             )
         }
-        preferences.edit().putString(KEY_OTP, array.toString()).commit()
+        check(preferences.edit().putString(KEY_OTP, array.toString()).commit()) {
+            "Could not persist authentication metadata"
+        }
     }
 
     @Synchronized

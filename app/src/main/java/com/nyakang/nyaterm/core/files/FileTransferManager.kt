@@ -19,10 +19,19 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
-enum class FileTransferDirection { UPLOAD, DOWNLOAD }
+enum class FileTransferDirection {
+    UPLOAD,
+    DOWNLOAD,
+}
 
 enum class FileTransferStatus {
-    QUEUED, RUNNING, FINALIZING, CANCELING, COMPLETED, FAILED, CANCELED;
+    QUEUED,
+    RUNNING,
+    FINALIZING,
+    CANCELING,
+    COMPLETED,
+    FAILED,
+    CANCELED;
 
     val isActive: Boolean
         get() = this == QUEUED || this == RUNNING || this == FINALIZING || this == CANCELING
@@ -46,7 +55,9 @@ data class FileTransferTask(
 
 fun interface FileTransferProgress : (Long) -> Unit {
     override fun invoke(bytes: Long)
+
     fun metadata(name: String, path: RemotePath, totalBytes: Long?) {}
+
     fun finalizing() {}
 }
 
@@ -70,7 +81,9 @@ class FileTransferManager(
     private val _tasks = MutableStateFlow<List<FileTransferTask>>(emptyList())
     val tasks: StateFlow<List<FileTransferTask>> = _tasks.asStateFlow()
 
-    init { require(maxFinishedTasks >= 0) }
+    init {
+        require(maxFinishedTasks >= 0)
+    }
 
     fun enqueue(
         direction: FileTransferDirection,
@@ -84,24 +97,26 @@ class FileTransferManager(
         onFailure: suspend () -> Unit = {},
         onDiscard: () -> Unit = {},
         transfer: suspend (onProgress: FileTransferProgress) -> Unit,
-    ): String = synchronized(lock) {
-        enqueueLocked(
-            Request(
-                task = FileTransferTask(
-                    id = "",
-                    direction = direction,
-                    name = name,
-                    remotePath = remotePath,
-                    totalBytes = totalBytes?.takeIf { it >= 0 },
-                    connectionKey = connectionKey,
-                    hostLabel = hostLabel,
-                    retryNeedsDestination = retryNeedsDestination,
-                ),
-                canRetry = canRetry,
-                operation = FileTransferOperation(transfer, onFailure, onDiscard),
-            ),
-        )
-    }
+    ): String =
+        synchronized(lock) {
+            enqueueLocked(
+                Request(
+                    task =
+                        FileTransferTask(
+                            id = "",
+                            direction = direction,
+                            name = name,
+                            remotePath = remotePath,
+                            totalBytes = totalBytes?.takeIf { it >= 0 },
+                            connectionKey = connectionKey,
+                            hostLabel = hostLabel,
+                            retryNeedsDestination = retryNeedsDestination,
+                        ),
+                    canRetry = canRetry,
+                    operation = FileTransferOperation(transfer, onFailure, onDiscard),
+                )
+            )
+        }
 
     private fun enqueueLocked(request: Request): String {
         scope.ensureActive()
@@ -109,80 +124,114 @@ class FileTransferManager(
         val ready = CompletableDeferred<Unit>()
         requests[id] = request
         // Enter try/finally synchronously: even cancellation before dispatch must run cleanup.
-        val job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            var actualBytes = 0L
-            var outcome = FileTransferStatus.CANCELED
-            var failure: String? = null
-            try {
-                ready.await()
-                slots.withPermit {
-                    ensureActive()
-                    updateTask(id) {
-                        if (it.status == FileTransferStatus.QUEUED) it.copy(status = FileTransferStatus.RUNNING) else it
-                    }
-                    val startedAt = nanoTime()
-                    var lastPublishedAt = startedAt
-                    request.operation.transfer(object : FileTransferProgress {
-                        override fun invoke(bytes: Long) {
-                            actualBytes = maxOf(actualBytes, bytes)
-                            val now = nanoTime()
-                            if (now - lastPublishedAt >= PROGRESS_INTERVAL_NANOS) {
-                                lastPublishedAt = now
-                                updateTask(id) {
-                                    if (it.status == FileTransferStatus.RUNNING) it.copy(transferredBytes = actualBytes, bytesPerSecond = (actualBytes.toDouble() * 1_000_000_000 / (now - startedAt).coerceAtLeast(1)).toLong()) else it
+        val job =
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                var actualBytes = 0L
+                var outcome = FileTransferStatus.CANCELED
+                var failure: String? = null
+                try {
+                    ready.await()
+                    slots.withPermit {
+                        ensureActive()
+                        updateTask(id) {
+                            if (it.status == FileTransferStatus.QUEUED)
+                                it.copy(status = FileTransferStatus.RUNNING)
+                            else it
+                        }
+                        val startedAt = nanoTime()
+                        var lastPublishedAt = startedAt
+                        request.operation.transfer(
+                            object : FileTransferProgress {
+                                override fun invoke(bytes: Long) {
+                                    actualBytes = maxOf(actualBytes, bytes)
+                                    val now = nanoTime()
+                                    if (now - lastPublishedAt >= PROGRESS_INTERVAL_NANOS) {
+                                        lastPublishedAt = now
+                                        updateTask(id) {
+                                            if (it.status == FileTransferStatus.RUNNING)
+                                                it.copy(
+                                                    transferredBytes = actualBytes,
+                                                    bytesPerSecond =
+                                                        (actualBytes.toDouble() * 1_000_000_000 /
+                                                                (now - startedAt).coerceAtLeast(1))
+                                                            .toLong(),
+                                                )
+                                            else it
+                                        }
+                                    }
+                                }
+
+                                override fun metadata(
+                                    name: String,
+                                    path: RemotePath,
+                                    totalBytes: Long?,
+                                ) {
+                                    updateTask(id) {
+                                        it.copy(
+                                            name = name,
+                                            remotePath = path,
+                                            totalBytes = totalBytes?.takeIf { size -> size >= 0 },
+                                        )
+                                    }
+                                }
+
+                                override fun finalizing() {
+                                    updateTask(id) {
+                                        if (it.status == FileTransferStatus.RUNNING) {
+                                            it.copy(
+                                                status = FileTransferStatus.FINALIZING,
+                                                transferredBytes = actualBytes,
+                                            )
+                                        } else it
+                                    }
                                 }
                             }
-                        }
-
-                        override fun metadata(name: String, path: RemotePath, totalBytes: Long?) {
-                            updateTask(id) { it.copy(name = name, remotePath = path, totalBytes = totalBytes?.takeIf { size -> size >= 0 }) }
-                        }
-
-                        override fun finalizing() {
-                            updateTask(id) {
-                                if (it.status == FileTransferStatus.RUNNING) {
-                                    it.copy(status = FileTransferStatus.FINALIZING, transferredBytes = actualBytes)
-                                } else it
+                        )
+                        ensureActive()
+                        outcome = FileTransferStatus.COMPLETED
+                    }
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    if (coroutineContext[Job]?.isActive == true) {
+                        outcome = FileTransferStatus.FAILED
+                        failure = error.message ?: error.javaClass.simpleName
+                    }
+                } finally {
+                    if (outcome != FileTransferStatus.COMPLETED) {
+                        withContext(NonCancellable) {
+                            try {
+                                request.operation.onFailure()
+                            } catch (error: Exception) {
+                                failure =
+                                    listOfNotNull(
+                                            failure,
+                                            error.message ?: error.javaClass.simpleName,
+                                        )
+                                        .joinToString("\n")
                             }
                         }
-                    })
-                    ensureActive()
-                    outcome = FileTransferStatus.COMPLETED
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                if (coroutineContext[Job]?.isActive == true) {
-                    outcome = FileTransferStatus.FAILED
-                    failure = error.message ?: error.javaClass.simpleName
-                }
-            } finally {
-                if (outcome != FileTransferStatus.COMPLETED) {
-                    withContext(NonCancellable) {
-                        try {
-                            request.operation.onFailure()
-                        } catch (error: Exception) {
-                            failure = listOfNotNull(failure, error.message ?: error.javaClass.simpleName).joinToString("\n")
-                        }
+                    }
+                    updateTask(id) {
+                        it.copy(
+                            status = outcome,
+                            transferredBytes = actualBytes,
+                            totalBytes =
+                                if (outcome == FileTransferStatus.COMPLETED) actualBytes
+                                else it.totalBytes,
+                            errorMessage = failure,
+                        )
                     }
                 }
-                updateTask(id) {
-                    it.copy(
-                        status = outcome,
-                        transferredBytes = actualBytes,
-                        totalBytes = if (outcome == FileTransferStatus.COMPLETED) actualBytes else it.totalBytes,
-                        errorMessage = failure,
-                    )
-                }
             }
-        }
         jobs[id] = job
         _tasks.value = _tasks.value + request.task.copy(id = id)
         job.invokeOnCompletion {
             synchronized(lock) {
                 jobs.remove(id)
                 val task = _tasks.value.firstOrNull { it.id == id }
-                if (task == null || task.status == FileTransferStatus.COMPLETED) discardRequestLocked(id)
+                if (task == null || task.status == FileTransferStatus.COMPLETED)
+                    discardRequestLocked(id)
                 refreshRetryAvailabilityLocked()
                 trimHistoryLocked()
             }
@@ -191,43 +240,58 @@ class FileTransferManager(
         return id
     }
 
-    fun retry(id: String, replacement: FileTransferOperation? = null): String? = synchronized(lock) {
-        val task = _tasks.value.firstOrNull { it.id == id } ?: return null
-        val request = requests[id] ?: return null
-        if (jobs.containsKey(id) || !task.retryAvailable || !request.canRetry()) return null
-        if (task.retryNeedsDestination && replacement == null) return null
-        val newId = enqueueLocked(request.copy(operation = replacement ?: request.operation))
-        if (replacement != null) discardRequestLocked(id) else requests.remove(id)
-        _tasks.value = _tasks.value.filterNot { it.id == id }
-        newId
-    }
+    fun retry(id: String, replacement: FileTransferOperation? = null): String? =
+        synchronized(lock) {
+            val task = _tasks.value.firstOrNull { it.id == id } ?: return null
+            val request = requests[id] ?: return null
+            if (jobs.containsKey(id) || !task.retryAvailable || !request.canRetry()) return null
+            if (task.retryNeedsDestination && replacement == null) return null
+            val newId = enqueueLocked(request.copy(operation = replacement ?: request.operation))
+            if (replacement != null) discardRequestLocked(id) else requests.remove(id)
+            _tasks.value = _tasks.value.filterNot { it.id == id }
+            newId
+        }
 
     fun refreshRetryAvailability() = synchronized(lock) { refreshRetryAvailabilityLocked() }
 
     private fun refreshRetryAvailabilityLocked() {
-        _tasks.value = _tasks.value.map { task ->
-            val retryable = (task.status == FileTransferStatus.FAILED || task.status == FileTransferStatus.CANCELED) &&
-                !jobs.containsKey(task.id) && requests[task.id]?.canRetry?.invoke() == true
-            if (task.retryAvailable == retryable) task else task.copy(retryAvailable = retryable)
+        _tasks.value =
+            _tasks.value.map { task ->
+                val retryable =
+                    (task.status == FileTransferStatus.FAILED ||
+                        task.status == FileTransferStatus.CANCELED) &&
+                        !jobs.containsKey(task.id) &&
+                        requests[task.id]?.canRetry?.invoke() == true
+                if (task.retryAvailable == retryable) task
+                else task.copy(retryAvailable = retryable)
+            }
+    }
+
+    fun cancel(id: String): Unit =
+        synchronized(lock) {
+            val task = _tasks.value.firstOrNull { it.id == id } ?: return
+            if (!task.status.isActive || task.status == FileTransferStatus.CANCELING) return
+            updateTask(id) {
+                it.copy(status = FileTransferStatus.CANCELING, retryAvailable = false)
+            }
+            jobs[id]?.cancel()
         }
-    }
 
-    fun cancel(id: String): Unit = synchronized(lock) {
-        val task = _tasks.value.firstOrNull { it.id == id } ?: return
-        if (!task.status.isActive || task.status == FileTransferStatus.CANCELING) return
-        updateTask(id) { it.copy(status = FileTransferStatus.CANCELING, retryAvailable = false) }
-        jobs[id]?.cancel()
-    }
+    fun cancelActive() =
+        synchronized(lock) {
+            _tasks.value.filter { it.status.isActive }.forEach { cancel(it.id) }
+        }
 
-    fun cancelActive() = synchronized(lock) {
-        _tasks.value.filter { it.status.isActive }.forEach { cancel(it.id) }
-    }
-
-    fun clearFinished() = synchronized(lock) {
-        val ids = _tasks.value.filter { !it.status.isActive && !jobs.containsKey(it.id) }.map { it.id }.toSet()
-        ids.forEach(::discardRequestLocked)
-        _tasks.value = _tasks.value.filterNot { it.id in ids }
-    }
+    fun clearFinished() =
+        synchronized(lock) {
+            val ids =
+                _tasks.value
+                    .filter { !it.status.isActive && !jobs.containsKey(it.id) }
+                    .map { it.id }
+                    .toSet()
+            ids.forEach(::discardRequestLocked)
+            _tasks.value = _tasks.value.filterNot { it.id in ids }
+        }
 
     override fun close() {
         cancelActive()
@@ -236,19 +300,22 @@ class FileTransferManager(
 
     private fun trimHistoryLocked() {
         val finished = _tasks.value.filter { !it.status.isActive && !jobs.containsKey(it.id) }
-        val ids = finished.take((finished.size - maxFinishedTasks).coerceAtLeast(0)).map { it.id }.toSet()
+        val ids =
+            finished.take((finished.size - maxFinishedTasks).coerceAtLeast(0)).map { it.id }.toSet()
         ids.forEach(::discardRequestLocked)
         if (ids.isNotEmpty()) _tasks.value = _tasks.value.filterNot { it.id in ids }
     }
 
-    private fun updateTask(id: String, transform: (FileTransferTask) -> FileTransferTask) = synchronized(lock) {
-        val current = _tasks.value
-        val index = current.indexOfFirst { it.id == id }
-        if (index >= 0) {
-            val updated = transform(current[index])
-            if (updated != current[index]) _tasks.value = current.toMutableList().also { it[index] = updated }
+    private fun updateTask(id: String, transform: (FileTransferTask) -> FileTransferTask) =
+        synchronized(lock) {
+            val current = _tasks.value
+            val index = current.indexOfFirst { it.id == id }
+            if (index >= 0) {
+                val updated = transform(current[index])
+                if (updated != current[index])
+                    _tasks.value = current.toMutableList().also { it[index] = updated }
+            }
         }
-    }
 
     private fun discardRequestLocked(id: String) {
         requests.remove(id)?.operation?.onDiscard?.invoke()
@@ -260,5 +327,7 @@ class FileTransferManager(
         val operation: FileTransferOperation,
     )
 
-    private companion object { const val PROGRESS_INTERVAL_NANOS = 100_000_000L }
+    private companion object {
+        const val PROGRESS_INTERVAL_NANOS = 100_000_000L
+    }
 }

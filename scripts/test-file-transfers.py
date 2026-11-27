@@ -81,7 +81,7 @@ LogLevel ERROR
                 environment = dict(os.environ, NYATERM_SFTP_TEST_PORT=str(port), NYATERM_SFTP_TEST_IDENTITY=str(client_key))
                 if not options.skip_unit:
                     selection = [] if options.all_unit else ["--tests", "com.nyakang.nyaterm.core.files.*"]
-                    run("./gradlew", ":app:testDebugUnitTest", *selection, "--console=plain", env=environment)
+                    run("./gradlew", ":app:testDebugUnitTest", "--rerun", *selection, "--console=plain", env=environment)
                 if options.device:
                     run_device(options.device, directory, client_key, port, options.editor, options.release, options.workspace)
             finally:

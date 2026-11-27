@@ -3,17 +3,15 @@ package com.nyakang.nyaterm.ui
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -39,20 +37,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
 import com.nyakang.nyaterm.core.files.RemoteFilesWorkspace
-import com.nyakang.nyaterm.core.files.RemotePath
-import com.nyakang.nyaterm.core.host.HostIconKeyResolver
 import com.nyakang.nyaterm.core.host.HostProfile
 import com.nyakang.nyaterm.core.terminal.HostKeyVerificationRequest
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
-import com.nyakang.nyaterm.core.terminal.TerminalSessionStatus
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
@@ -64,10 +58,15 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 @Serializable
 private sealed interface NyaTermRoute : NavKey {
     @Serializable data object Main : NyaTermRoute
+
     @Serializable data object Theme : NyaTermRoute
+
     @Serializable data object Security : NyaTermRoute
+
     @Serializable data object AgentSettings : NyaTermRoute
+
     @Serializable data class Editor(val documentId: String) : NyaTermRoute
+
     @Serializable data class Terminal(val sessionId: String) : NyaTermRoute
 }
 
@@ -94,13 +93,13 @@ internal fun NyaTermScaffold(
     terminalSettingsState: TerminalSettingsState,
 ) {
     var selectedSectionName by rememberSaveable { mutableStateOf(MainSection.HOSTS.name) }
-    val initialPage = MainSection.entries
-        .indexOfFirst { it.name == selectedSectionName }
-        .coerceAtLeast(0)
-    val pagerState = rememberPagerState(
-        initialPage = initialPage,
-        pageCount = { MainSection.entries.size },
-    )
+    val initialPage =
+        MainSection.entries.indexOfFirst { it.name == selectedSectionName }.coerceAtLeast(0)
+    val pagerState =
+        rememberPagerState(
+            initialPage = initialPage,
+            pageCount = { MainSection.entries.size },
+        )
     val mainPagerState = rememberMainPagerState(pagerState)
     val navBackStack = rememberNavBackStack<NyaTermRoute>(NyaTermRoute.Main)
     val coroutineScope = rememberCoroutineScope()
@@ -111,12 +110,17 @@ internal fun NyaTermScaffold(
     var reconnectSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     val sessionLabels = sessions.associate { session ->
         val name = workspaceState.hosts.firstOrNull { it.id == session.sourceHostId }?.name
-        session.id to listOfNotNull(name, "${session.launchSpec.destination}:${session.launchSpec.port}")
-            .joinToString(" · ")
+        session.id to
+            listOfNotNull(name, "${session.launchSpec.destination}:${session.launchSpec.port}")
+                .joinToString(" · ")
     }
-    val reconnectableSessionIds = sessions.filter { session ->
-        workspaceState.hosts.any { it.id == session.sourceHostId }
-    }.map { it.id }.toSet()
+    val reconnectableSessionIds =
+        sessions
+            .filter { session ->
+                workspaceState.hosts.any { it.id == session.sourceHostId }
+            }
+            .map { it.id }
+            .toSet()
 
     fun push(route: NyaTermRoute) {
         if (navBackStack.lastOrNull() != route) {
@@ -146,60 +150,15 @@ internal fun NyaTermScaffold(
     }
 
     suspend fun createSession(host: HostProfile, identity: ResolvedSshIdentity) {
-        val sessionId = sessionViewModel.createSession(host.launchSpec().copy(username = identity.username), identity, host.id)
+        val sessionId = sessionViewModel.createHostSession(host, identity)
         mainPagerState.animateToPage(MainSection.SESSIONS.ordinal)
         push(NyaTermRoute.Terminal(sessionId))
-
-        coroutineScope.launch {
-            val settled = sessionViewModel.sessions.first { current ->
-                current.none { it.id == sessionId && it.status == TerminalSessionStatus.STARTING }
-            }
-            if (settled.any { it.id == sessionId && it.status == TerminalSessionStatus.RUNNING }) {
-                workspaceViewModel.recordConnection(host.id)
-            }
-        }
-        if (host.iconAutoDetect) {
-            coroutineScope.launch {
-                val settledSessions = sessionViewModel.sessions.first { current ->
-                    val session = current.firstOrNull { it.id == sessionId }
-                    session == null || session.status != TerminalSessionStatus.STARTING
-                }
-                val session = settledSessions.firstOrNull { it.id == sessionId }
-                    ?: return@launch
-                if (session.status != TerminalSessionStatus.RUNNING) return@launch
-
-                val remoteSystem = sessionViewModel.probeRemoteSystem(sessionId)
-                    ?: return@launch
-                val detectedIcon = HostIconKeyResolver.inferFromRemoteSystem(
-                    os = remoteSystem.os,
-                    arch = remoteSystem.arch,
-                ) ?: return@launch
-                workspaceViewModel.applyAutoDetectedHostIcon(
-                    hostId = host.id,
-                    iconKey = detectedIcon,
-                )
-            }
-        }
     }
 
     fun openFilesForSession(sessionId: String) {
         coroutineScope.launch {
-            val context = sessionViewModel.fileContext(sessionId) ?: return@launch
-            val host = workspaceState.hosts.firstOrNull { it.id == context.sourceHostId }
-                ?: HostProfile(
-                    id = context.sourceHostId ?: "session-$sessionId",
-                    name = context.launchSpec.destination,
-                    hostname = context.launchSpec.host,
-                    port = context.launchSpec.port,
-                    username = context.launchSpec.username.orEmpty(),
-                    jumpHostId = context.launchSpec.jumpHostId,
-                )
-            filesWorkspace.connect(
-                host = host,
-                identity = context.identity,
-                initialPath = context.currentRemoteDirectory?.let(::RemotePath),
-                linkedSessionId = sessionId,
-            )
+            if (!sessionViewModel.connectFilesForSession(sessionId, sessionLabels[sessionId]))
+                return@launch
             if (navBackStack.lastOrNull() is NyaTermRoute.Terminal) {
                 pop()
             }
@@ -219,96 +178,101 @@ internal fun NyaTermScaffold(
     @Composable
     fun MainContent(section: MainSection, innerPadding: PaddingValues) {
         when (section) {
-            MainSection.HOSTS -> HostsScreen(
-                padding = innerPadding,
-                hosts = workspaceState.hosts,
-                categories = workspaceState.categories,
-                savedAccounts = workspaceState.savedAccounts,
-                sshKeys = workspaceState.sshKeys,
-                otpAccounts = workspaceState.otpAccounts,
-                hostsReady = workspaceState.hostsReady,
-                onOpenHost = { host, identity -> createSession(host, identity) },
-                onSaveHost = workspaceViewModel::saveHost,
-                onAddKey = workspaceViewModel::addKey,
-                onSaveHostFromEditor = workspaceViewModel::saveHostFromEditor,
-                onReplaceHosts = workspaceViewModel::replaceHosts,
-                onImportBackup = workspaceViewModel::previewBackup,
-                onApplyBackup = workspaceViewModel::applyBackup,
-                onExportBackup = workspaceViewModel::exportBackup,
-                onReplaceCategories = workspaceViewModel::replaceCategories,
-                onResolveHostIdentity = workspaceViewModel::resolveHostIdentity,
-                onOpenSecurity = { push(NyaTermRoute.Security) },
-            )
+            MainSection.HOSTS ->
+                HostsScreen(
+                    padding = innerPadding,
+                    hosts = workspaceState.hosts,
+                    categories = workspaceState.categories,
+                    savedAccounts = workspaceState.savedAccounts,
+                    sshKeys = workspaceState.sshKeys,
+                    otpAccounts = workspaceState.otpAccounts,
+                    hostsReady = workspaceState.hostsReady,
+                    onOpenHost = { host, identity -> createSession(host, identity) },
+                    onSaveHost = { host ->
+                        workspaceViewModel.saveHost(
+                            host,
+                            workspaceState.hosts.firstOrNull { it.id == host.id },
+                        )
+                    },
+                    onAddKey = workspaceViewModel::addKey,
+                    onSaveHostFromEditor = workspaceViewModel::saveHostFromEditor,
+                    onReplaceHosts = { workspaceViewModel.replaceHosts(it, workspaceState.hosts) },
+                    onImportBackup = workspaceViewModel::previewBackup,
+                    onApplyBackup = workspaceViewModel::applyBackup,
+                    onExportBackup = workspaceViewModel::exportBackup,
+                    onReplaceCategories = workspaceViewModel::replaceCategories,
+                    onResolveHostIdentity = workspaceViewModel::resolveHostIdentity,
+                    onOpenSecurity = { push(NyaTermRoute.Security) },
+                )
 
-            MainSection.SESSIONS -> SessionsScreen(
-                padding = innerPadding,
-                sessions = sessions,
-                onOpen = { push(NyaTermRoute.Terminal(it)) },
-                onOpenFiles = ::openFilesForSession,
-                onCloseSession = sessionViewModel::closeSession,
-                onRemoveSession = sessionViewModel::removeSession,
-                onReconnect = { reconnectSessionId = it },
-                reconnectableSessionIds = reconnectableSessionIds,
-            )
+            MainSection.SESSIONS ->
+                SessionsScreen(
+                    padding = innerPadding,
+                    sessions = sessions,
+                    onOpen = { push(NyaTermRoute.Terminal(it)) },
+                    onOpenFiles = ::openFilesForSession,
+                    onCloseSession = sessionViewModel::closeSession,
+                    onRemoveSession = sessionViewModel::removeSession,
+                    onReconnect = { reconnectSessionId = it },
+                    reconnectableSessionIds = reconnectableSessionIds,
+                )
 
-            MainSection.FILES -> RemoteFilesScreen(
-                padding = innerPadding,
-                hosts = workspaceState.hosts,
-                sessions = sessions,
-                filesWorkspace = filesWorkspace,
-                onResolveHostIdentity = workspaceViewModel::resolveHostIdentity,
-                onConnectSession = ::openFilesForSession,
-                onOpenSession = { push(NyaTermRoute.Terminal(it)) },
-                onOpenEditor = { push(NyaTermRoute.Editor(it)) },
-            )
-            MainSection.AGENT -> AgentScreen(
-                padding = innerPadding,
-                sessions = sessions,
-                sessionViewModel = sessionViewModel,
-                agentViewModel = agentViewModel,
-                onOpenSettings = { push(NyaTermRoute.AgentSettings) },
-                sessionLabels = sessionLabels,
-                onOpenSession = { push(NyaTermRoute.Terminal(it)) },
-                onReconnect = { reconnectSessionId = it },
-                reconnectableSessionIds = reconnectableSessionIds,
-            )
-            MainSection.SETTINGS -> NyaTermSettingsScreen(
-                padding = innerPadding,
-                appearanceState = appearanceState,
-                terminalSettingsState = terminalSettingsState,
-                onOpenTheme = { push(NyaTermRoute.Theme) },
-                onOpenSecurity = { push(NyaTermRoute.Security) },
-            )
+            MainSection.FILES ->
+                RemoteFilesScreen(
+                    padding = innerPadding,
+                    hosts = workspaceState.hosts,
+                    sessions = sessions,
+                    filesWorkspace = filesWorkspace,
+                    onResolveHostIdentity = workspaceViewModel::resolveHostIdentity,
+                    onConnectSession = ::openFilesForSession,
+                    onOpenSession = { push(NyaTermRoute.Terminal(it)) },
+                    onOpenEditor = { push(NyaTermRoute.Editor(it)) },
+                )
+            MainSection.AGENT ->
+                AgentScreen(
+                    padding = innerPadding,
+                    sessions = sessions,
+                    sessionViewModel = sessionViewModel,
+                    agentViewModel = agentViewModel,
+                    onOpenSettings = { push(NyaTermRoute.AgentSettings) },
+                    sessionLabels = sessionLabels,
+                    onOpenSession = { push(NyaTermRoute.Terminal(it)) },
+                    onReconnect = { reconnectSessionId = it },
+                    reconnectableSessionIds = reconnectableSessionIds,
+                )
+            MainSection.SETTINGS ->
+                NyaTermSettingsScreen(
+                    padding = innerPadding,
+                    appearanceState = appearanceState,
+                    terminalSettingsState = terminalSettingsState,
+                    onOpenTheme = { push(NyaTermRoute.Theme) },
+                    onOpenSecurity = { push(NyaTermRoute.Security) },
+                )
         }
     }
 
-    val navigationItems = MainSection.entries.map { section ->
-        NyaTermNavigationItem(
-            label = stringResource(section.labelRes),
-            icon = section.icon,
-        )
-    }
+    val navigationItems =
+        MainSection.entries.map { section ->
+            NyaTermNavigationItem(
+                label = stringResource(section.labelRes),
+                icon = section.icon,
+            )
+        }
 
     val mainBackEventState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         state = mainBackEventState,
-        isBackEnabled = navBackStack.size == 1 &&
-            mainPagerState.selectedPage != MainSection.HOSTS.ordinal,
+        isBackEnabled =
+            navBackStack.size == 1 && mainPagerState.selectedPage != MainSection.HOSTS.ordinal,
         onBackCompleted = {
             mainPagerState.animateToPage(MainSection.HOSTS.ordinal)
         },
     )
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
+    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         NavDisplay(
             backStack = navBackStack,
-            effects = NavDisplayEffects(
-                cornerClipRadius = rememberNavSystemCornerRadius(),
-            ),
+            effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
             onBack = ::pop,
         ) {
             entry<NyaTermRoute.Main> {
@@ -316,7 +280,8 @@ internal fun NyaTermScaffold(
                     title = stringResource(R.string.app_name),
                     navigationItems = navigationItems,
                     selectedIndex = mainPagerState.selectedPage,
-                    // Root pages own compact headers so pager geometry never changes mid-transition.
+                    // Root pages own compact headers so pager geometry never changes
+                    // mid-transition.
                     showTopBar = false,
                     showBottomBar = true,
                     floatingBottomBar = appearanceState.value.enableFloatingBottomBar,
@@ -373,9 +338,13 @@ internal fun NyaTermScaffold(
             }
 
             entry<NyaTermRoute.Editor> { route ->
-                RemoteEditorScreen(route.documentId, filesWorkspace.editor, onExit = {
-                    if (navBackStack.lastOrNull() == route) navBackStack.removeLastOrNull()
-                })
+                RemoteEditorScreen(
+                    route.documentId,
+                    filesWorkspace.editor,
+                    onExit = {
+                        if (navBackStack.lastOrNull() == route) navBackStack.removeLastOrNull()
+                    },
+                )
             }
 
             entry<NyaTermRoute.Terminal> { route ->
@@ -385,48 +354,79 @@ internal fun NyaTermScaffold(
                     TerminalPaneLayout(
                         master = {
                             SessionsScreen(
-                                padding = detailPadding, sessions = sessions,
-                                onOpen = { target -> navBackStack.removeLastOrNull(); push(NyaTermRoute.Terminal(target)) },
-                                onOpenFiles = ::openFilesForSession, onCloseSession = sessionViewModel::closeSession,
-                                onRemoveSession = sessionViewModel::removeSession, onReconnect = { reconnectSessionId = it },
+                                padding = detailPadding,
+                                sessions = sessions,
+                                onOpen = { target ->
+                                    navBackStack.removeLastOrNull()
+                                    push(NyaTermRoute.Terminal(target))
+                                },
+                                onOpenFiles = ::openFilesForSession,
+                                onCloseSession = sessionViewModel::closeSession,
+                                onRemoveSession = sessionViewModel::removeSession,
+                                onReconnect = { reconnectSessionId = it },
                                 reconnectableSessionIds = reconnectableSessionIds,
                             )
                         },
                         detail = {
-                    TerminalScreen(
-                        padding = detailPadding,
-                        session = session,
-                        sessions = sessions,
-                        controller = controller,
-                        hostName = workspaceState.hosts.firstOrNull { it.id == session.sourceHostId }?.name,
-                        onBack = ::pop,
-                        onSwitchSession = { targetId ->
-                            // Replace rather than push so Back still exits to the main screen.
-                            if (navBackStack.lastOrNull() is NyaTermRoute.Terminal) {
-                                navBackStack.removeLastOrNull()
-                            }
-                            push(NyaTermRoute.Terminal(targetId))
-                        },
-                        onOpenFiles = { openFilesForSession(session.id) },
-                        onOpenAgent = { openAgentForSession(session.id) },
-                        onExplainSelection = { selection ->
-                            if (agentViewModel.selectSession(session.id, sessionLabels[session.id])) {
-                                val previous = agentViewModel.state.value.input
-                                agentViewModel.setInput(listOf(previous, resources.getString(R.string.agent_explain_prompt, selection.take(16000))).filter { it.isNotBlank() }.joinToString("\n\n"))
-                                openAgentForSession(session.id)
-                            } else Toast.makeText(context, R.string.agent_busy_other_session, Toast.LENGTH_LONG).show()
-                        },
-                        onReconnect = { reconnectSessionId = session.id },
-                        canReconnect = session.id in reconnectableSessionIds,
-                        terminalSettings = terminalSettingsState.value,
-                        onTerminalTextSizeChange = terminalSettingsState::setTextSize,
-                        onClose = ::pop,
-                        onDisconnect = sessionViewModel::closeSession,
-                        onRemove = {
-                            sessionViewModel.removeSession(it)
-                            pop()
-                        },
-                    )
+                            TerminalScreen(
+                                padding = detailPadding,
+                                session = session,
+                                sessions = sessions,
+                                controller = controller,
+                                hostName =
+                                    workspaceState.hosts
+                                        .firstOrNull { it.id == session.sourceHostId }
+                                        ?.name,
+                                onBack = ::pop,
+                                onSwitchSession = { targetId ->
+                                    // Replace rather than push so Back still exits to the main
+                                    // screen.
+                                    if (navBackStack.lastOrNull() is NyaTermRoute.Terminal) {
+                                        navBackStack.removeLastOrNull()
+                                    }
+                                    push(NyaTermRoute.Terminal(targetId))
+                                },
+                                onOpenFiles = { openFilesForSession(session.id) },
+                                onOpenAgent = { openAgentForSession(session.id) },
+                                onExplainSelection = { selection ->
+                                    if (
+                                        agentViewModel.selectSession(
+                                            session.id,
+                                            sessionLabels[session.id],
+                                        )
+                                    ) {
+                                        val previous = agentViewModel.state.value.input
+                                        agentViewModel.setInput(
+                                            listOf(
+                                                    previous,
+                                                    resources.getString(
+                                                        R.string.agent_explain_prompt,
+                                                        selection.take(16000),
+                                                    ),
+                                                )
+                                                .filter { it.isNotBlank() }
+                                                .joinToString("\n\n")
+                                        )
+                                        openAgentForSession(session.id)
+                                    } else
+                                        Toast.makeText(
+                                                context,
+                                                R.string.agent_busy_other_session,
+                                                Toast.LENGTH_LONG,
+                                            )
+                                            .show()
+                                },
+                                onReconnect = { reconnectSessionId = session.id },
+                                canReconnect = session.id in reconnectableSessionIds,
+                                terminalSettings = terminalSettingsState.value,
+                                onTerminalTextSizeChange = terminalSettingsState::setTextSize,
+                                onClose = ::pop,
+                                onDisconnect = sessionViewModel::closeSession,
+                                onRemove = {
+                                    sessionViewModel.removeSession(it)
+                                    pop()
+                                },
+                            )
                         },
                     )
                 } else {
@@ -438,13 +438,15 @@ internal fun NyaTermScaffold(
         }
 
         val reconnectSession = sessions.firstOrNull { it.id == reconnectSessionId }
-        val reconnectHost = workspaceState.hosts.firstOrNull { it.id == reconnectSession?.sourceHostId }
+        val reconnectHost =
+            workspaceState.hosts.firstOrNull { it.id == reconnectSession?.sourceHostId }
         if (reconnectSession != null && reconnectHost != null) {
             SessionReconnectDialog(
                 host = reconnectHost,
                 onResolveIdentity = workspaceViewModel::resolveHostIdentity,
                 onConnect = { host, identity ->
-                    if (navBackStack.lastOrNull() is NyaTermRoute.Terminal) navBackStack.removeLastOrNull()
+                    if (navBackStack.lastOrNull() is NyaTermRoute.Terminal)
+                        navBackStack.removeLastOrNull()
                     createSession(host, identity)
                 },
                 onDismiss = { reconnectSessionId = null },
@@ -471,7 +473,7 @@ internal fun NyaTermScaffold(
                     TextButton(
                         onClick = {
                             sessionViewModel.respondHostKeyVerification(request.requestId, true)
-                        },
+                        }
                     ) {
                         Text(stringResource(R.string.host_key_trust_connect))
                     }
@@ -480,7 +482,7 @@ internal fun NyaTermScaffold(
                     TextButton(
                         onClick = {
                             sessionViewModel.respondHostKeyVerification(request.requestId, false)
-                        },
+                        }
                     ) {
                         Text(stringResource(R.string.close))
                     }

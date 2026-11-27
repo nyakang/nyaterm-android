@@ -4,9 +4,9 @@ import android.content.Context
 import com.nyakang.nyaterm.core.auth.PasswordSource
 import com.nyakang.nyaterm.core.auth.SshAuthConfig
 import com.nyakang.nyaterm.core.auth.SshAuthMode
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.UUID
 
 data class HostRepositorySnapshot(
     val hosts: List<HostProfile>,
@@ -19,47 +19,57 @@ class HostRepository(context: Context) {
     fun load(): List<HostProfile> {
         val raw = preferences.getString(KEY_HOSTS, null) ?: return emptyList()
         return runCatching {
-            val array = JSONArray(raw)
-            buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.getJSONObject(index)
-                    val icon = item.optString("icon").trim().takeIf(String::isNotEmpty)
-                    add(
-                        HostProfile(
-                            id = item.getString("id"),
-                            name = item.getString("name"),
-                            hostname = item.getString("hostname"),
-                            port = item.optInt("port", 22),
-                            username = item.optString("username"),
-                            protocol = HostProtocol.valueOf(item.optString("protocol", HostProtocol.SSH.name)),
-                            category = item.optString("category")
-                                .trim()
-                                .takeIf(String::isNotEmpty),
-                            icon = icon,
-                            iconAutoDetect = item.optBoolean("icon_auto_detect", icon == null),
-                            jumpHostId = item.optNullableString("jump_host_id"),
-                            tmuxSession = item.optNullableString("tmux_session"),
-                            favorite = item.optBoolean("favorite", false),
-                            lastConnectedAt = item.optLong("last_connected_at", 0),
-                            auth = item.optJSONObject("auth")?.toAuthConfig() ?: SshAuthConfig(),
+                val array = JSONArray(raw)
+                buildList {
+                    for (index in 0 until array.length()) {
+                        val item = array.getJSONObject(index)
+                        val icon = item.optString("icon").trim().takeIf(String::isNotEmpty)
+                        add(
+                            HostProfile(
+                                id = item.getString("id"),
+                                name = item.getString("name"),
+                                hostname = item.getString("hostname"),
+                                port = item.optInt("port", 22),
+                                username = item.optString("username"),
+                                protocol =
+                                    HostProtocol.valueOf(
+                                        item.optString("protocol", HostProtocol.SSH.name)
+                                    ),
+                                category =
+                                    item.optString("category").trim().takeIf(String::isNotEmpty),
+                                icon = icon,
+                                iconAutoDetect = item.optBoolean("icon_auto_detect", icon == null),
+                                jumpHostId = item.optNullableString("jump_host_id"),
+                                tmuxSession = item.optNullableString("tmux_session"),
+                                favorite = item.optBoolean("favorite", false),
+                                lastConnectedAt = item.optLong("last_connected_at", 0),
+                                auth =
+                                    item.optJSONObject("auth")?.toAuthConfig() ?: SshAuthConfig(),
+                            )
                         )
-                    )
+                    }
                 }
             }
-        }.getOrDefault(emptyList())
+            .getOrDefault(emptyList())
     }
 
     fun save(hosts: List<HostProfile>) {
-        preferences.edit().putString(KEY_HOSTS, serializeHosts(hosts)).apply()
+        check(preferences.edit().putString(KEY_HOSTS, serializeHosts(hosts)).commit()) {
+            "Could not persist hosts"
+        }
     }
 
     /** Import runs on the IO dispatcher and must be durable before reporting success. */
     fun saveImportedSnapshot(hosts: List<HostProfile>, categories: List<String>) {
-        check(preferences.edit()
-            .putString(KEY_HOSTS, serializeHosts(hosts))
-            .putString(KEY_CATEGORIES, serializeCategories(categories))
-            .commit()
-        ) { "Could not persist imported hosts" }
+        check(
+            preferences
+                .edit()
+                .putString(KEY_HOSTS, serializeHosts(hosts))
+                .putString(KEY_CATEGORIES, serializeCategories(categories))
+                .commit()
+        ) {
+            "Could not persist imported hosts"
+        }
     }
 
     private fun serializeHosts(hosts: List<HostProfile>): String {
@@ -103,64 +113,67 @@ class HostRepository(context: Context) {
             return hostsFallback.mapNotNull(HostProfile::category).distinct()
         }
         return runCatching {
-            val array = JSONArray(raw)
-            buildList {
-                for (index in 0 until array.length()) {
-                    array.optString(index)
-                        .trim()
-                        .takeIf(String::isNotEmpty)
-                        ?.let(::add)
+                val array = JSONArray(raw)
+                buildList {
+                    for (index in 0 until array.length()) {
+                        array.optString(index).trim().takeIf(String::isNotEmpty)?.let(::add)
+                    }
                 }
-            }.distinct()
-        }.getOrDefault(emptyList())
+                    .distinct()
+            }
+            .getOrDefault(emptyList())
     }
 
     fun saveCategories(categories: List<String>) {
-        preferences.edit().putString(KEY_CATEGORIES, serializeCategories(categories)).apply()
+        check(
+            preferences.edit().putString(KEY_CATEGORIES, serializeCategories(categories)).commit()
+        ) {
+            "Could not persist categories"
+        }
     }
 
     private fun serializeCategories(categories: List<String>): String {
         val array = JSONArray()
-        categories
-            .map(String::trim)
-            .filter(String::isNotEmpty)
-            .distinct()
-            .forEach(array::put)
+        categories.map(String::trim).filter(String::isNotEmpty).distinct().forEach(array::put)
         return array.toString()
     }
 
     fun newId(): String = UUID.randomUUID().toString()
 
-    private fun JSONObject.toAuthConfig(): SshAuthConfig = SshAuthConfig(
-        mode = enumValueOrDefault(
-            optString("mode"),
-            SshAuthMode.PASSWORD,
-        ),
-        accountId = optNullableString("accountId"),
-        passwordSource = enumValueOrDefault(
-            optString("passwordSource"),
-            PasswordSource.PROMPT,
-        ),
-        connectionPasswordSecretId = optNullableString("connectionPasswordSecretId"),
-        keyId = optNullableString("keyId"),
-        otpId = optNullableString("otpId"),
-        autoFillOtp = optBoolean("autoFillOtp", false),
-        allowRuntimePrompt = optBoolean("allowRuntimePrompt", true),
-        useAccountUsername = optBoolean("useAccountUsername", true),
-    )
+    private fun JSONObject.toAuthConfig(): SshAuthConfig =
+        SshAuthConfig(
+            mode =
+                enumValueOrDefault(
+                    optString("mode"),
+                    SshAuthMode.PASSWORD,
+                ),
+            accountId = optNullableString("accountId"),
+            passwordSource =
+                enumValueOrDefault(
+                    optString("passwordSource"),
+                    PasswordSource.PROMPT,
+                ),
+            connectionPasswordSecretId = optNullableString("connectionPasswordSecretId"),
+            keyId = optNullableString("keyId"),
+            otpId = optNullableString("otpId"),
+            autoFillOtp = optBoolean("autoFillOtp", false),
+            allowRuntimePrompt = optBoolean("allowRuntimePrompt", true),
+            useAccountUsername = optBoolean("useAccountUsername", true),
+        )
 
-    private fun SshAuthConfig.toJson(): JSONObject = JSONObject()
-        .put("mode", mode.name)
-        .put("passwordSource", passwordSource.name)
-        .put("autoFillOtp", autoFillOtp)
-        .put("allowRuntimePrompt", allowRuntimePrompt)
-        .put("useAccountUsername", useAccountUsername)
-        .also { item ->
-            accountId?.let { item.put("accountId", it) }
-            connectionPasswordSecretId?.let { item.put("connectionPasswordSecretId", it) }
-            keyId?.let { item.put("keyId", it) }
-            otpId?.let { item.put("otpId", it) }
-        }
+    private fun SshAuthConfig.toJson(): JSONObject =
+        JSONObject()
+            .put("mode", mode.name)
+            .put("passwordSource", passwordSource.name)
+            .put("autoFillOtp", autoFillOtp)
+            .put("allowRuntimePrompt", allowRuntimePrompt)
+            .put("useAccountUsername", useAccountUsername)
+            .also { item ->
+                accountId?.let { item.put("accountId", it) }
+                connectionPasswordSecretId?.let { item.put("connectionPasswordSecretId", it) }
+                keyId?.let { item.put("keyId", it) }
+                otpId?.let { item.put("otpId", it) }
+            }
 
     private fun JSONObject.optNullableString(key: String): String? =
         optString(key).trim().takeIf(String::isNotEmpty)

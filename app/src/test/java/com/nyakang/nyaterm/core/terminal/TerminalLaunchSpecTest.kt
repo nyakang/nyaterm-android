@@ -7,11 +7,12 @@ import org.junit.Test
 class TerminalLaunchSpecTest {
     @Test
     fun sshNormalizesHostAndUsername() {
-        val spec = TerminalLaunchSpec.ssh(
-            host = "  example.com  ",
-            port = 2222,
-            username = "  nya  ",
-        )
+        val spec =
+            TerminalLaunchSpec.ssh(
+                host = "  example.com  ",
+                port = 2222,
+                username = "  nya  ",
+            )
 
         assertEquals(ShellKind.SSH, spec.kind)
         assertEquals("example.com", spec.host)
@@ -23,10 +24,11 @@ class TerminalLaunchSpecTest {
 
     @Test
     fun sshWithoutUsernameUsesBareHost() {
-        val spec = TerminalLaunchSpec.ssh(
-            host = "server.internal",
-            username = "   ",
-        )
+        val spec =
+            TerminalLaunchSpec.ssh(
+                host = "server.internal",
+                username = "   ",
+            )
 
         assertEquals(null, spec.username)
         assertEquals("server.internal", spec.destination)
@@ -48,5 +50,16 @@ class TerminalLaunchSpecTest {
         assertThrows(IllegalArgumentException::class.java) {
             TerminalLaunchSpec.ssh(host = "example.com", port = 65_536)
         }
+    }
+
+    @org.junit.Test
+    fun fileConnectionUsesOriginalSessionCoordinates() {
+        val session =
+            TerminalLaunchSpec.ssh("original.example", 2222, "alice").copy(jumpHostId = "jump")
+        val host = session.fileHost("saved-id", "Edited display label")
+        org.junit.Assert.assertEquals("original.example", host.hostname)
+        org.junit.Assert.assertEquals(2222, host.port)
+        org.junit.Assert.assertEquals("alice", host.username)
+        org.junit.Assert.assertEquals("jump", host.jumpHostId)
     }
 }

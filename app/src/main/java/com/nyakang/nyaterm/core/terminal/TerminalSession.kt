@@ -3,7 +3,6 @@ package com.nyakang.nyaterm.core.terminal
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.os.SystemClock
 import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -20,7 +19,6 @@ import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalOutput
 import com.termux.terminal.TerminalSession as TermuxTerminalSession
 import com.termux.terminal.TerminalSessionClient
-import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.lang.ref.WeakReference
@@ -30,10 +28,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -76,11 +74,12 @@ internal class TerminalSession(
     context: Context,
     private val snapshot: TerminalSessionSnapshot,
     private val identity: ResolvedSshIdentity,
-    private val onStatus: (
-        status: TerminalSessionStatus,
-        exitCode: Int?,
-        errorMessage: String?,
-    ) -> Unit,
+    private val onStatus:
+        (
+            status: TerminalSessionStatus,
+            exitCode: Int?,
+            errorMessage: String?,
+        ) -> Unit,
     private val onStartupPhase: (TerminalStartupPhase) -> Unit,
     private val onHostKeyVerification: (KnownHostRecord) -> Boolean,
     private val onCurrentRemoteDirectory: (String) -> Unit,
@@ -92,34 +91,29 @@ internal class TerminalSession(
     private val inbound = Channel<ByteArray>(8)
     private val agentCommandMutex = Mutex()
     private var terminalView = WeakReference<View>(null)
-    private val remoteSystemProbeMutex = Mutex()
-    private var remoteSystemProbeAttempted = false
-    private var cachedRemoteSystemInfo: RemoteSystemInfo? = null
-    @Volatile
-    private var currentRemoteDirectory: String? = snapshot.currentRemoteDirectory
+    @Volatile private var currentRemoteDirectory: String? = snapshot.currentRemoteDirectory
     private val currentDirectoryParser = Osc7CurrentDirectoryParser { directory ->
         currentRemoteDirectory = directory
         onCurrentRemoteDirectory(directory)
     }
 
-    @Volatile
-    private var sshSession: Session? = null
+    @Volatile private var sshSession: Session? = null
 
-    @Volatile
-    private var shellChannel: ChannelShell? = null
+    @Volatile private var shellChannel: ChannelShell? = null
 
     private var columns = DEFAULT_COLUMNS
     private var rows = DEFAULT_ROWS
     private var cellWidthPixels = DEFAULT_CELL_WIDTH
     private var cellHeightPixels = DEFAULT_CELL_HEIGHT
 
-    val emulator = TerminalEmulator(
-        this,
-        columns,
-        rows,
-        TRANSCRIPT_ROWS,
-        this,
-    )
+    val emulator =
+        TerminalEmulator(
+            this,
+            columns,
+            rows,
+            TRANSCRIPT_ROWS,
+            this,
+        )
 
     init {
         scope.launch(Dispatchers.Main.immediate) {
@@ -159,92 +153,138 @@ internal class TerminalSession(
         terminalView.get()?.postInvalidateOnAnimation()
     }
 
-    internal fun fileContext(): TerminalFileContext = TerminalFileContext(
-        sessionId = snapshot.id,
-        sourceHostId = snapshot.sourceHostId,
-        launchSpec = snapshot.launchSpec,
-        identity = identity.copySensitive(),
-        currentRemoteDirectory = currentRemoteDirectory,
-    )
+    internal fun fileContext(): TerminalFileContext =
+        TerminalFileContext(
+            sessionId = snapshot.id,
+            sourceHostId = snapshot.sourceHostId,
+            launchSpec = snapshot.launchSpec,
+            identity = identity.copySensitive(),
+            currentRemoteDirectory = currentRemoteDirectory,
+        )
 
     internal suspend fun agentContext(
-        maxTranscriptChars: Int = AGENT_TRANSCRIPT_CHARS,
-    ): AgentTerminalContext = AgentTerminalContext(
-        sessionId = snapshot.id,
-        title = snapshot.title,
-        destination = snapshot.launchSpec.destination,
-        currentDirectory = currentRemoteDirectory,
-        transcript = recentTranscript(maxTranscriptChars),
-    )
+        maxTranscriptChars: Int = AGENT_TRANSCRIPT_CHARS
+    ): AgentTerminalContext =
+        AgentTerminalContext(
+            sessionId = snapshot.id,
+            title = snapshot.title,
+            destination = snapshot.launchSpec.destination,
+            currentDirectory = currentRemoteDirectory,
+            transcript = recentTranscript(maxTranscriptChars),
+        )
 
     internal suspend fun executeAgentCommand(
         command: String,
         timeoutMs: Long = AGENT_COMMAND_TIMEOUT_MS,
-    ): String = withContext(Dispatchers.IO) {
-        agentCommandMutex.withLock {
-            val normalized = command.trim()
-            require(normalized.isNotBlank()) { "Command must not be blank" }
-            require(normalized.length <= AGENT_MAX_COMMAND_CHARS) { "Command is too long" }
-            require(normalized.none { it == '\r' || it == '\n' || (it.code < 0x20 && it != '\t') }) {
-                "Command contains unsupported control characters"
-            }
-            check(!closed.get()) { "Terminal session is closed" }
-            val session = sshSession?.takeIf { it.isConnected }
-                ?: throw IllegalStateException("SSH connection is unavailable")
-            val directory = currentRemoteDirectory
-            if (directory != null) {
-                val system = probeRemoteSystem()
-                    ?: throw IllegalStateException("Cannot verify remote shell for working-directory execution")
-                check(!system.os.contains("Windows", ignoreCase = true)) {
-                    "Working-directory execution is currently supported on Unix hosts only"
+    ): String =
+        withContext(Dispatchers.IO) {
+            agentCommandMutex.withLock {
+                val normalized = command.trim()
+                require(normalized.isNotBlank()) { "Command must not be blank" }
+                require(normalized.length <= AGENT_MAX_COMMAND_CHARS) { "Command is too long" }
+                require(
+                    normalized.none { it == '\r' || it == '\n' || (it.code < 0x20 && it != '\t') }
+                ) {
+                    "Command contains unsupported control characters"
+                }
+                check(!closed.get()) { "Terminal session is closed" }
+                val session =
+                    sshSession?.takeIf { it.isConnected }
+                        ?: throw IllegalStateException("SSH connection is unavailable")
+                val directory = currentRemoteDirectory
+                if (directory != null) {
+                    val system =
+                        probeRemoteSystem()
+                            ?: throw IllegalStateException(
+                                "Cannot verify remote shell for working-directory execution"
+                            )
+                    check(!system.os.contains("Windows", ignoreCase = true)) {
+                        "Working-directory execution is currently supported on Unix hosts only"
+                    }
+                }
+                val channel = session.openChannel("exec") as ChannelExec
+                try {
+                    channel.setCommand(agentExecCommand(normalized, directory))
+                    channel.setInputStream(null)
+                    val stdout = channel.inputStream
+                    val stderr = channel.extInputStream
+                    channel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
+                    currentCoroutineContext().ensureActive()
+                    awaitAgentCommand(
+                        object : AgentCommandProcess {
+                            override val stdout = stdout
+                            override val stderr = stderr
+                            override val isClosed
+                                get() = channel.isClosed || !session.isConnected
+
+                            override val exitStatus
+                                get() = channel.exitStatus
+                        },
+                        timeoutMs,
+                    )
+                } finally {
+                    channel.disconnect()
                 }
             }
-            val channel = session.openChannel("exec") as ChannelExec
-            try {
-                channel.setCommand(agentExecCommand(normalized, directory))
-                channel.setInputStream(null)
-                val stdout = channel.inputStream
-                val stderr = channel.extInputStream
-                channel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
-                currentCoroutineContext().ensureActive()
-                awaitAgentCommand(object : AgentCommandProcess {
-                    override val stdout = stdout
-                    override val stderr = stderr
-                    override val isClosed get() = channel.isClosed || !session.isConnected
-                    override val exitStatus get() = channel.exitStatus
-                }, timeoutMs)
-            } finally {
-                channel.disconnect()
-            }
         }
-    }
 
     private val forwardingMutex = Mutex()
-    private val _portForwards = kotlinx.coroutines.flow.MutableStateFlow<List<PortForward>>(emptyList())
+    private val _portForwards =
+        kotlinx.coroutines.flow.MutableStateFlow<List<PortForward>>(emptyList())
     internal val portForwards: kotlinx.coroutines.flow.StateFlow<List<PortForward>> = _portForwards
-    internal suspend fun addPortForward(rule: PortForward) = withContext(Dispatchers.IO) {
-        forwardingMutex.withLock {
-            val session = checkNotNull(sshSession?.takeIf { it.isConnected }) { "Session disconnected" }
-            require(_portForwards.value.none { it.remote == rule.remote && it.listenPort == rule.listenPort }) { "Port already forwarded" }
-            if (rule.remote) session.setPortForwardingR("127.0.0.1", rule.listenPort, rule.targetHost, rule.targetPort)
-            else session.setPortForwardingL("127.0.0.1", rule.listenPort, rule.targetHost, rule.targetPort)
-            check(session.isConnected && sshSession === session) { "Session disconnected" }
-            _portForwards.value = _portForwards.value + rule
+
+    internal suspend fun addPortForward(rule: PortForward) =
+        withContext(Dispatchers.IO) {
+            forwardingMutex.withLock {
+                val session =
+                    checkNotNull(sshSession?.takeIf { it.isConnected }) { "Session disconnected" }
+                require(
+                    _portForwards.value.none {
+                        it.remote == rule.remote && it.listenPort == rule.listenPort
+                    }
+                ) {
+                    "Port already forwarded"
+                }
+                if (rule.remote)
+                    session.setPortForwardingR(
+                        "127.0.0.1",
+                        rule.listenPort,
+                        rule.targetHost,
+                        rule.targetPort,
+                    )
+                else
+                    session.setPortForwardingL(
+                        "127.0.0.1",
+                        rule.listenPort,
+                        rule.targetHost,
+                        rule.targetPort,
+                    )
+                check(session.isConnected && sshSession === session) { "Session disconnected" }
+                _portForwards.value = _portForwards.value + rule
+            }
         }
-    }
-    internal suspend fun removePortForward(rule: PortForward) = withContext(Dispatchers.IO) {
-        forwardingMutex.withLock {
-            val session = sshSession ?: return@withLock
-            if (rule.remote) session.delPortForwardingR("127.0.0.1", rule.listenPort)
-            else session.delPortForwardingL("127.0.0.1", rule.listenPort)
-            _portForwards.value = _portForwards.value - rule
+
+    internal suspend fun removePortForward(rule: PortForward) =
+        withContext(Dispatchers.IO) {
+            forwardingMutex.withLock {
+                val session = sshSession ?: return@withLock
+                if (rule.remote) session.delPortForwardingR("127.0.0.1", rule.listenPort)
+                else session.delPortForwardingL("127.0.0.1", rule.listenPort)
+                _portForwards.value = _portForwards.value - rule
+            }
         }
-    }
 
     private val _pendingPaste = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val pendingPaste: kotlinx.coroutines.flow.StateFlow<String?> = _pendingPaste
-    fun requestPaste(text: String) { _pendingPaste.value = text }
-    fun cancelPaste() { _pendingPaste.value = null }
+
+    fun requestPaste(text: String) {
+        _pendingPaste.value = text
+    }
+
+    fun cancelPaste() {
+        _pendingPaste.value = null
+    }
+
     internal suspend fun transcriptSnapshot(): String = recentTranscript(1_000_000)
 
     private suspend fun recentTranscript(maxChars: Int = AGENT_TRANSCRIPT_CHARS): String =
@@ -252,7 +292,8 @@ internal class TerminalSession(
             val limit = maxChars.coerceAtLeast(1)
             val screen = emulator.screen
             val rowCount = (limit / columns.coerceAtLeast(1) + 2).coerceAtMost(screen.activeRows)
-            screen.getSelectedText(0, rows - rowCount, columns - 1, rows - 1)
+            screen
+                .getSelectedText(0, rows - rowCount, columns - 1, rows - 1)
                 .trimEnd()
                 .takeLast(limit)
         }
@@ -269,10 +310,11 @@ internal class TerminalSession(
         val normalizedCellHeight = newCellHeightPixels.coerceAtLeast(1)
         if (
             normalizedColumns == columns &&
-            normalizedRows == rows &&
-            normalizedCellWidth == cellWidthPixels &&
-            normalizedCellHeight == cellHeightPixels
-        ) return
+                normalizedRows == rows &&
+                normalizedCellWidth == cellWidthPixels &&
+                normalizedCellHeight == cellHeightPixels
+        )
+            return
 
         columns = normalizedColumns
         rows = normalizedRows
@@ -283,39 +325,17 @@ internal class TerminalSession(
         scope.launch {
             runCatching {
                 shellChannel?.setPtySize(columns, rows, cellWidthPixels, cellHeightPixels)
-            }.onFailure { error ->
-                Log.w(LOG_TAG, "Failed to resize SSH PTY", error)
             }
+                .onFailure { error ->
+                    Log.w(LOG_TAG, "Failed to resize SSH PTY", error)
+                }
         }
         refreshView()
     }
 
-    suspend fun probeRemoteSystem(): RemoteSystemInfo? = withContext(Dispatchers.IO) {
-        remoteSystemProbeMutex.withLock {
-            cachedRemoteSystemInfo?.let { return@withLock it }
-            if (remoteSystemProbeAttempted) return@withLock null
+    private val systemProbe = RemoteSystemProbe { sshSession }
 
-            val session = sshSession?.takeIf { it.isConnected } ?: return@withLock null
-            remoteSystemProbeAttempted = true
-
-            val unixInfo = runCatching {
-                executeProbeCommand(session, UNIX_SYSTEM_PROBE_COMMAND)
-            }.onFailure { error ->
-                Log.d(LOG_TAG, "Unix remote-system probe failed", error)
-            }.getOrNull()
-                ?.let(::parseUnixProbeOutput)
-
-            val detected = unixInfo ?: runCatching {
-                executeProbeCommand(session, WINDOWS_SYSTEM_PROBE_COMMAND)
-            }.onFailure { error ->
-                Log.d(LOG_TAG, "Windows remote-system probe failed", error)
-            }.getOrNull()
-                ?.let(::parseWindowsProbeOutput)
-
-            cachedRemoteSystemInfo = detected
-            detected
-        }
-    }
+    suspend fun probeRemoteSystem(): RemoteSystemInfo? = systemProbe.probe()
 
     fun close() {
         cancelPaste()
@@ -345,7 +365,8 @@ internal class TerminalSession(
         val clipboard = view.context.getSystemService(ClipboardManager::class.java) ?: return
         val clip = clipboard.primaryClip ?: return
         if (clip.itemCount == 0) return
-        clip.getItemAt(0)
+        clip
+            .getItemAt(0)
             .coerceToText(view.context)
             ?.toString()
             ?.takeIf(String::isNotEmpty)
@@ -359,7 +380,6 @@ internal class TerminalSession(
     override fun onColorsChanged() {
         refreshView()
     }
-
 
     override fun onTextChanged(changedSession: TermuxTerminalSession) {
         refreshView()
@@ -424,21 +444,23 @@ internal class TerminalSession(
     private fun connect() {
         scope.launch {
             try {
-                val session = SshConnectionFactory(appContext).connect(
-                    host = snapshot.launchSpec.host,
-                    port = snapshot.launchSpec.port,
-                    identity = identity,
-                    connectionId = snapshot.id,
-                    jumpHostId = snapshot.launchSpec.jumpHostId,
-                    onHostKeyVerification = { record ->
-                        onStartupPhase(TerminalStartupPhase.VERIFYING_HOST_KEY)
-                        val accepted = onHostKeyVerification(record)
-                        if (accepted) {
-                            onStartupPhase(TerminalStartupPhase.CONNECTING)
-                        }
-                        accepted
-                    },
-                )
+                val session =
+                    SshConnectionFactory(appContext)
+                        .connect(
+                            host = snapshot.launchSpec.host,
+                            port = snapshot.launchSpec.port,
+                            identity = identity,
+                            connectionId = snapshot.id,
+                            jumpHostId = snapshot.launchSpec.jumpHostId,
+                            onHostKeyVerification = { record ->
+                                onStartupPhase(TerminalStartupPhase.VERIFYING_HOST_KEY)
+                                val accepted = onHostKeyVerification(record)
+                                if (accepted) {
+                                    onStartupPhase(TerminalStartupPhase.CONNECTING)
+                                }
+                                accepted
+                            },
+                        )
                 sshSession = session
                 if (closed.get()) return@launch
 
@@ -512,83 +534,6 @@ internal class TerminalSession(
         }
     }
 
-    private fun executeProbeCommand(session: Session, command: String): String? {
-        val channel = session.openChannel("exec") as ChannelExec
-        return try {
-            channel.setCommand(command)
-            val input = channel.inputStream
-            channel.connect(PROBE_CONNECT_TIMEOUT_MS)
-
-            val output = ByteArrayOutputStream()
-            val buffer = ByteArray(PROBE_READ_BUFFER_BYTES)
-            val deadline = SystemClock.elapsedRealtime() + PROBE_READ_TIMEOUT_MS
-
-            while (
-                channel.isConnected &&
-                SystemClock.elapsedRealtime() < deadline &&
-                output.size() < MAX_PROBE_OUTPUT_BYTES
-            ) {
-                val available = input.available()
-                if (available > 0) {
-                    val remaining = MAX_PROBE_OUTPUT_BYTES - output.size()
-                    val read = input.read(
-                        buffer,
-                        0,
-                        minOf(buffer.size, available, remaining),
-                    )
-                    if (read > 0) output.write(buffer, 0, read)
-                    continue
-                }
-                if (channel.isClosed) break
-                Thread.sleep(PROBE_POLL_INTERVAL_MS)
-            }
-
-            while (input.available() > 0 && output.size() < MAX_PROBE_OUTPUT_BYTES) {
-                val remaining = MAX_PROBE_OUTPUT_BYTES - output.size()
-                val read = input.read(
-                    buffer,
-                    0,
-                    minOf(buffer.size, input.available(), remaining),
-                )
-                if (read <= 0) break
-                output.write(buffer, 0, read)
-            }
-
-            output.toString(Charsets.UTF_8.name()).trim().takeIf(String::isNotEmpty)
-        } finally {
-            runCatching { channel.disconnect() }
-        }
-    }
-
-    private fun parseUnixProbeOutput(output: String): RemoteSystemInfo? {
-        val osMarker = output.indexOf(UNIX_OS_MARKER)
-        val unameMarker = output.indexOf(UNIX_UNAME_MARKER)
-        val archMarker = output.indexOf(UNIX_ARCH_MARKER)
-        if (osMarker < 0 || unameMarker <= osMarker || archMarker <= unameMarker) return null
-
-        val osRelease = output.substring(
-            osMarker + UNIX_OS_MARKER.length,
-            unameMarker,
-        ).trim()
-        val uname = output.substring(
-            unameMarker + UNIX_UNAME_MARKER.length,
-            archMarker,
-        ).trim()
-        val arch = output.substring(archMarker + UNIX_ARCH_MARKER.length).trim()
-        val os = listOf(osRelease, uname)
-            .filter(String::isNotBlank)
-            .joinToString(" ")
-        return if (os.isBlank() && arch.isBlank()) null else RemoteSystemInfo(os = os, arch = arch)
-    }
-
-    private fun parseWindowsProbeOutput(output: String): RemoteSystemInfo? {
-        val archMarker = output.indexOf(WINDOWS_ARCH_MARKER)
-        if (archMarker < 0) return null
-        val os = output.substring(0, archMarker).trim()
-        val arch = output.substring(archMarker + WINDOWS_ARCH_MARKER.length).trim()
-        return if (os.isBlank() && arch.isBlank()) null else RemoteSystemInfo(os = os, arch = arch)
-    }
-
     private companion object {
         const val LOG_TAG = "NyaTermSshSession"
         const val TRANSCRIPT_ROWS = 5_000
@@ -598,25 +543,10 @@ internal class TerminalSession(
         const val DEFAULT_CELL_HEIGHT = 16
         const val MIN_TERMINAL_DIMENSION = 4
         const val REMOTE_READ_BUFFER_BYTES = 16 * 1024
-        const val PROBE_CONNECT_TIMEOUT_MS = 3_000
-        const val PROBE_READ_TIMEOUT_MS = 3_000L
-        const val PROBE_POLL_INTERVAL_MS = 25L
-        const val PROBE_READ_BUFFER_BYTES = 4 * 1024
-        const val MAX_PROBE_OUTPUT_BYTES = 32 * 1024
         const val AGENT_TRANSCRIPT_CHARS = 16 * 1024
         const val AGENT_MAX_COMMAND_CHARS = 8 * 1024
         const val AGENT_COMMAND_TIMEOUT_MS = 60_000L
         const val PTY_TYPE = "xterm-256color"
         const val DEFAULT_SSH_USER = "root"
-        const val UNIX_OS_MARKER = "__NYATERM_OS_RELEASE__"
-        const val UNIX_UNAME_MARKER = "__NYATERM_UNAME_S__"
-        const val UNIX_ARCH_MARKER = "__NYATERM_UNAME_M__"
-        const val WINDOWS_ARCH_MARKER = "__NYATERM_ARCH__"
-        const val UNIX_SYSTEM_PROBE_COMMAND =
-            "printf '$UNIX_OS_MARKER\\n'; cat /etc/os-release 2>/dev/null; " +
-                "printf '\\n$UNIX_UNAME_MARKER\\n'; uname -s 2>/dev/null; " +
-                "printf '\\n$UNIX_ARCH_MARKER\\n'; uname -m 2>/dev/null"
-        const val WINDOWS_SYSTEM_PROBE_COMMAND =
-            "cmd /c \"ver & echo $WINDOWS_ARCH_MARKER & echo %PROCESSOR_ARCHITECTURE%\""
     }
 }

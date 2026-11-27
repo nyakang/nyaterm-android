@@ -6,55 +6,67 @@ import com.nyakang.nyaterm.core.auth.SecretType
 
 class AgentSettingsRepository(context: Context) {
     private val appContext = context.applicationContext
-    private val preferences = appContext.getSharedPreferences(
-        PREFERENCES_NAME,
-        Context.MODE_PRIVATE,
-    )
-    private val secretStore = SecretStore(
-        context = appContext,
-        preferencesName = AGENT_SECRET_PREFERENCES_NAME,
-    )
+    private val preferences =
+        appContext.getSharedPreferences(
+            PREFERENCES_NAME,
+            Context.MODE_PRIVATE,
+        )
+    private val secretStore =
+        SecretStore(
+            context = appContext,
+            preferencesName = AGENT_SECRET_PREFERENCES_NAME,
+        )
 
-    fun load(): AgentProviderSettings = AgentProviderSettings(
-        baseUrl = preferences.getString(KEY_BASE_URL, null)
-            ?.trim()
-            ?.takeIf(String::isNotEmpty)
-            ?: AgentProviderSettings.DEFAULT_BASE_URL,
-        model = preferences.getString(KEY_MODEL, null).orEmpty().trim(),
-        apiKeySecretId = preferences.getString(KEY_API_KEY_SECRET_ID, null)
-            ?.trim()
-            ?.takeIf(String::isNotEmpty),
-        protocolPreference = preferences.getString(KEY_PROTOCOL_PREFERENCE, null)
-            ?.let { stored ->
-                runCatching { AgentProtocolPreference.valueOf(stored) }.getOrNull()
-            }
-            ?: AgentProtocolPreference.AUTO,
-        commandExecutionPolicy = preferences.getString(KEY_COMMAND_EXECUTION_POLICY, null)
-            ?.let { stored ->
-                runCatching { AgentCommandExecutionPolicy.valueOf(stored) }.getOrNull()
-            }
-            ?: if (preferences.contains(KEY_AUTO_EXECUTE_READ_ONLY)) {
-                if (preferences.getBoolean(KEY_AUTO_EXECUTE_READ_ONLY, true)) {
-                    AgentCommandExecutionPolicy.BALANCED
-                } else {
-                    AgentCommandExecutionPolicy.STRICT
+    fun load(): AgentProviderSettings =
+        AgentProviderSettings(
+            baseUrl =
+                preferences.getString(KEY_BASE_URL, null)?.trim()?.takeIf(String::isNotEmpty)
+                    ?: AgentProviderSettings.DEFAULT_BASE_URL,
+            model = preferences.getString(KEY_MODEL, null).orEmpty().trim(),
+            apiKeySecretId =
+                preferences
+                    .getString(KEY_API_KEY_SECRET_ID, null)
+                    ?.trim()
+                    ?.takeIf(String::isNotEmpty),
+            protocolPreference =
+                preferences.getString(KEY_PROTOCOL_PREFERENCE, null)?.let { stored ->
+                    runCatching { AgentProtocolPreference.valueOf(stored) }.getOrNull()
+                } ?: AgentProtocolPreference.AUTO,
+            commandExecutionPolicy =
+                preferences.getString(KEY_COMMAND_EXECUTION_POLICY, null)?.let { stored ->
+                    runCatching { AgentCommandExecutionPolicy.valueOf(stored) }.getOrNull()
                 }
-            } else {
-                AgentCommandExecutionPolicy.BALANCED
-            },
-        maxAutoReadOnlySteps = preferences.getInt(
-            KEY_MAX_AUTO_READ_ONLY_STEPS,
-            AgentProviderSettings.DEFAULT_MAX_AUTO_READ_ONLY_STEPS,
-        ).coerceIn(MIN_AUTO_READ_ONLY_STEPS, MAX_AUTO_READ_ONLY_STEPS),
-        terminalContextChars = preferences.getInt(
-            KEY_TERMINAL_CONTEXT_CHARS,
-            AgentProviderSettings.DEFAULT_TERMINAL_CONTEXT_CHARS,
-        ).coerceIn(MIN_TERMINAL_CONTEXT_CHARS, MAX_TERMINAL_CONTEXT_CHARS),
-        historyMessageCount = preferences.getInt(
-            KEY_HISTORY_MESSAGE_COUNT,
-            AgentProviderSettings.DEFAULT_HISTORY_MESSAGE_COUNT,
-        ).coerceIn(MIN_HISTORY_MESSAGE_COUNT, MAX_HISTORY_MESSAGE_COUNT),
-    )
+                    ?: if (preferences.contains(KEY_AUTO_EXECUTE_READ_ONLY)) {
+                        if (preferences.getBoolean(KEY_AUTO_EXECUTE_READ_ONLY, true)) {
+                            AgentCommandExecutionPolicy.BALANCED
+                        } else {
+                            AgentCommandExecutionPolicy.STRICT
+                        }
+                    } else {
+                        AgentCommandExecutionPolicy.BALANCED
+                    },
+            maxAutoReadOnlySteps =
+                preferences
+                    .getInt(
+                        KEY_MAX_AUTO_READ_ONLY_STEPS,
+                        AgentProviderSettings.DEFAULT_MAX_AUTO_READ_ONLY_STEPS,
+                    )
+                    .coerceIn(MIN_AUTO_READ_ONLY_STEPS, MAX_AUTO_READ_ONLY_STEPS),
+            terminalContextChars =
+                preferences
+                    .getInt(
+                        KEY_TERMINAL_CONTEXT_CHARS,
+                        AgentProviderSettings.DEFAULT_TERMINAL_CONTEXT_CHARS,
+                    )
+                    .coerceIn(MIN_TERMINAL_CONTEXT_CHARS, MAX_TERMINAL_CONTEXT_CHARS),
+            historyMessageCount =
+                preferences
+                    .getInt(
+                        KEY_HISTORY_MESSAGE_COUNT,
+                        AgentProviderSettings.DEFAULT_HISTORY_MESSAGE_COUNT,
+                    )
+                    .coerceIn(MIN_HISTORY_MESSAGE_COUNT, MAX_HISTORY_MESSAGE_COUNT),
+        )
 
     fun save(
         baseUrl: String,
@@ -62,36 +74,48 @@ class AgentSettingsRepository(context: Context) {
         newApiKey: String?,
         clearApiKey: Boolean = false,
     ): AgentProviderSettings {
-        val current = load()
-        var secretId = current.apiKeySecretId
-
-        if (clearApiKey) {
-            secretId?.let(secretStore::delete)
-            secretId = null
+        return synchronized(settingsLock) {
+            val current = load()
+            var saved = current
+            com.nyakang.nyaterm.core.auth.replaceSecret(
+                previous = current.apiKeySecretId,
+                create = {
+                    val key = newApiKey?.trim()?.takeIf(String::isNotEmpty)
+                    when {
+                        key != null -> {
+                            val bytes = key.toByteArray(Charsets.UTF_8)
+                            try {
+                                secretStore.put(SecretType.AGENT_API_KEY, bytes)
+                            } finally {
+                                bytes.fill(0)
+                            }
+                        }
+                        clearApiKey -> null
+                        else -> current.apiKeySecretId
+                    }
+                },
+                commitReference = { id ->
+                    saved =
+                        current.copy(
+                            baseUrl = baseUrl.trim().trimEnd('/'),
+                            model = model.trim(),
+                            apiKeySecretId = id,
+                        )
+                    check(
+                        preferences
+                            .edit()
+                            .putString(KEY_BASE_URL, saved.baseUrl)
+                            .putString(KEY_MODEL, saved.model)
+                            .putString(KEY_API_KEY_SECRET_ID, id)
+                            .commit()
+                    ) {
+                        "Could not persist Agent settings"
+                    }
+                },
+                delete = secretStore::delete,
+            )
+            saved
         }
-
-        newApiKey
-            ?.trim()
-            ?.takeIf(String::isNotEmpty)
-            ?.let { apiKey ->
-                secretId?.let(secretStore::delete)
-                secretId = secretStore.put(
-                    type = SecretType.AGENT_API_KEY,
-                    value = apiKey.toByteArray(Charsets.UTF_8),
-                )
-            }
-
-        val normalized = current.copy(
-            baseUrl = baseUrl.trim().trimEnd('/'),
-            model = model.trim(),
-            apiKeySecretId = secretId,
-        )
-        preferences.edit()
-            .putString(KEY_BASE_URL, normalized.baseUrl)
-            .putString(KEY_MODEL, normalized.model)
-            .putString(KEY_API_KEY_SECRET_ID, normalized.apiKeySecretId)
-            .apply()
-        return normalized
     }
 
     fun saveAgentPreferences(
@@ -102,17 +126,28 @@ class AgentSettingsRepository(context: Context) {
         historyMessageCount: Int,
     ): AgentProviderSettings {
         val current = load()
-        val normalized = current.copy(
-            protocolPreference = protocolPreference,
-            commandExecutionPolicy = commandExecutionPolicy,
-            maxAutoReadOnlySteps = maxAutoReadOnlySteps
-                .coerceIn(MIN_AUTO_READ_ONLY_STEPS, MAX_AUTO_READ_ONLY_STEPS),
-            terminalContextChars = terminalContextChars
-                .coerceIn(MIN_TERMINAL_CONTEXT_CHARS, MAX_TERMINAL_CONTEXT_CHARS),
-            historyMessageCount = historyMessageCount
-                .coerceIn(MIN_HISTORY_MESSAGE_COUNT, MAX_HISTORY_MESSAGE_COUNT),
-        )
-        preferences.edit()
+        val normalized =
+            current.copy(
+                protocolPreference = protocolPreference,
+                commandExecutionPolicy = commandExecutionPolicy,
+                maxAutoReadOnlySteps =
+                    maxAutoReadOnlySteps.coerceIn(
+                        MIN_AUTO_READ_ONLY_STEPS,
+                        MAX_AUTO_READ_ONLY_STEPS,
+                    ),
+                terminalContextChars =
+                    terminalContextChars.coerceIn(
+                        MIN_TERMINAL_CONTEXT_CHARS,
+                        MAX_TERMINAL_CONTEXT_CHARS,
+                    ),
+                historyMessageCount =
+                    historyMessageCount.coerceIn(
+                        MIN_HISTORY_MESSAGE_COUNT,
+                        MAX_HISTORY_MESSAGE_COUNT,
+                    ),
+            )
+        preferences
+            .edit()
             .putString(KEY_PROTOCOL_PREFERENCE, normalized.protocolPreference.name)
             .putString(KEY_COMMAND_EXECUTION_POLICY, normalized.commandExecutionPolicy.name)
             .remove(KEY_AUTO_EXECUTE_READ_ONLY)
@@ -134,6 +169,7 @@ class AgentSettingsRepository(context: Context) {
     }
 
     private companion object {
+        val settingsLock = Any()
         const val PREFERENCES_NAME = "nya_agent_settings"
         const val AGENT_SECRET_PREFERENCES_NAME = "nya_agent_secrets"
         const val KEY_BASE_URL = "base_url"

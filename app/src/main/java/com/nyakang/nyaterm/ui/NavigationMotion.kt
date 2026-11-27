@@ -3,14 +3,12 @@ package com.nyakang.nyaterm.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.MutatorMutex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -52,7 +50,6 @@ import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -63,17 +60,16 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastFirstOrNull
 import androidx.compose.ui.util.lerp
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.android.awaitFrame
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
@@ -81,10 +77,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.springAnimateToPage
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlin.math.sign
-import kotlin.time.TimeSource
 
 class MainPagerState(
     val pagerState: PagerState,
@@ -137,28 +129,31 @@ fun rememberMainPagerState(
     pagerState: PagerState,
     coroutineScope: CoroutineScope = rememberCoroutineScope(),
     animatePageChanges: Boolean = true,
-): MainPagerState = remember(pagerState, coroutineScope, animatePageChanges) {
-    MainPagerState(pagerState, coroutineScope, animatePageChanges)
-}
+): MainPagerState =
+    remember(pagerState, coroutineScope, animatePageChanges) {
+        MainPagerState(pagerState, coroutineScope, animatePageChanges)
+    }
 
-private suspend fun PointerInputScope.inspectDragGestures(
+internal suspend fun PointerInputScope.inspectDragGestures(
     onDragStart: (down: PointerInputChange) -> Unit = {},
     onDragEnd: (change: PointerInputChange) -> Unit = {},
     onDragCancel: () -> Unit = {},
     onDrag: (change: PointerInputChange, dragAmount: Offset) -> Unit,
 ) {
     awaitEachGesture {
-        val down = awaitFirstDown(
-            requireUnconsumed = false,
-            pass = PointerEventPass.Initial,
-        )
+        val down =
+            awaitFirstDown(
+                requireUnconsumed = false,
+                pass = PointerEventPass.Initial,
+            )
 
         onDragStart(down)
         onDrag(down, Offset.Zero)
-        val upEvent = drag(
-            pointerId = down.id,
-            onDrag = { onDrag(it, it.positionChangeIgnoreConsumed()) },
-        )
+        val upEvent =
+            drag(
+                pointerId = down.id,
+                onDrag = { onDrag(it, it.positionChangeIgnoreConsumed()) },
+            )
         if (upEvent != null) onDragEnd(upEvent) else onDragCancel()
     }
 }
@@ -185,7 +180,7 @@ private suspend inline fun AwaitPointerEventScope.drag(
 }
 
 private suspend inline fun AwaitPointerEventScope.awaitDragOrUp(
-    pointerId: PointerId,
+    pointerId: PointerId
 ): PointerInputChange? {
     var pointer = pointerId
     while (true) {
@@ -201,133 +196,6 @@ private suspend inline fun AwaitPointerEventScope.awaitDragOrUp(
     }
 }
 
-private class DampedDragAnimation(
-    private val animationScope: CoroutineScope,
-    initialValue: Float,
-    private val valueRange: ClosedRange<Float>,
-    visibilityThreshold: Float,
-    private val initialScale: Float,
-    private val pressedScale: Float,
-    private val canDrag: (Offset) -> Boolean = { true },
-    private val onDragStarted: DampedDragAnimation.(position: Offset) -> Unit,
-    private val onDragStopped: DampedDragAnimation.() -> Unit,
-    private val onDragCancelled: DampedDragAnimation.() -> Unit = onDragStopped,
-    private val onDrag: DampedDragAnimation.(size: IntSize, dragAmount: Offset) -> Unit,
-) {
-    private val valueAnimationSpec = spring(1f, 1000f, visibilityThreshold)
-    private val velocityAnimationSpec = spring(0.5f, 300f, visibilityThreshold * 10f)
-    private val pressProgressAnimationSpec = spring(1f, 1000f, 0.001f)
-    private val scaleXAnimationSpec = spring(0.6f, 250f, 0.001f)
-    private val scaleYAnimationSpec = spring(0.7f, 250f, 0.001f)
-
-    private val valueAnimation = Animatable(initialValue, visibilityThreshold)
-    private val velocityAnimation = Animatable(0f, 5f)
-    private val pressProgressAnimation = Animatable(0f, 0.001f)
-    private val scaleXAnimation = Animatable(initialScale, 0.001f)
-    private val scaleYAnimation = Animatable(initialScale, 0.001f)
-
-    private val mutatorMutex = MutatorMutex()
-    private var pressJob: Job? = null
-    private var releaseJob: Job? = null
-    private val velocityTracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
-    private val startMark = TimeSource.Monotonic.markNow()
-
-    val value: Float get() = valueAnimation.value
-    val targetValue: Float get() = valueAnimation.targetValue
-    val pressProgress: Float get() = pressProgressAnimation.value
-    val scaleX: Float get() = scaleXAnimation.value
-    val scaleY: Float get() = scaleYAnimation.value
-    val velocity: Float get() = velocityAnimation.value
-
-    val modifier: Modifier = Modifier.pointerInput(Unit) {
-        inspectDragGestures(
-            onDragStart = { down ->
-                onDragStarted(down.position)
-                press()
-            },
-            onDragEnd = {
-                onDragStopped()
-                release()
-            },
-            onDragCancel = {
-                onDragCancelled()
-                release()
-            },
-        ) { change, dragAmount ->
-            val isInside = canDrag(change.position)
-            val wasInside = canDrag(change.previousPosition)
-            if (isInside && wasInside) {
-                onDrag(size, dragAmount)
-            }
-        }
-    }
-
-    fun press() {
-        releaseJob?.cancel()
-        pressJob?.cancel()
-        velocityTracker.resetTracking()
-        pressJob = animationScope.launch {
-            launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
-            launch { scaleXAnimation.animateTo(pressedScale, scaleXAnimationSpec) }
-            launch { scaleYAnimation.animateTo(pressedScale, scaleYAnimationSpec) }
-        }
-    }
-
-    fun release() {
-        releaseJob?.cancel()
-        releaseJob = animationScope.launch {
-            awaitFrame()
-            if (value != targetValue) {
-                val threshold = (valueRange.endInclusive - valueRange.start) * 0.025f
-                snapshotValueUntilClose(threshold)
-            }
-            launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
-            launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
-            launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
-        }
-    }
-
-    private suspend fun snapshotValueUntilClose(threshold: Float) {
-        androidx.compose.runtime.snapshotFlow { valueAnimation.value }
-            .first { abs(it - valueAnimation.targetValue) < threshold }
-    }
-
-    fun updateValue(value: Float) {
-        val targetValue = value.coerceIn(valueRange)
-        animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            valueAnimation.animateTo(targetValue, valueAnimationSpec) {
-                updateVelocity()
-            }
-        }
-    }
-
-    fun animateToValue(value: Float) {
-        animationScope.launch {
-            mutatorMutex.mutate {
-                press()
-                val targetValue = value.coerceIn(valueRange)
-                launch { valueAnimation.animateTo(targetValue, valueAnimationSpec) }
-                if (velocity != 0f) {
-                    launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
-                }
-                release()
-            }
-        }
-    }
-
-    private fun updateVelocity() {
-        velocityTracker.addPosition(
-            startMark.elapsedNow().inWholeMilliseconds,
-            Offset(value, 0f),
-        )
-        val span = (valueRange.endInclusive - valueRange.start).coerceAtLeast(1e-6f)
-        val targetVelocity = velocityTracker.calculateVelocity().x / span
-        animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
-            velocityAnimation.snapTo(targetVelocity)
-        }
-    }
-}
-
 private val LocalFloatingBottomBarTabScale = staticCompositionLocalOf { { 1f } }
 
 @Composable
@@ -338,38 +206,40 @@ private fun RowScope.FloatingBottomBarItem(
 ) {
     val scale = LocalFloatingBottomBarTabScale.current
     Column(
-        modifier = Modifier
-            .semantics(mergeDescendants = true) {
-                this.selected = selected
-                role = Role.Tab
-                onClick {
-                    onClick()
-                    true
+        modifier =
+            Modifier.semantics(mergeDescendants = true) {
+                    this.selected = selected
+                    role = Role.Tab
+                    onClick {
+                        onClick()
+                        true
+                    }
                 }
-            }
-            .onKeyEvent { event ->
-                val activationKey = event.key == Key.Enter ||
-                    event.key == Key.NumPadEnter ||
-                    event.key == Key.Spacebar
-                if (activationKey) {
-                    if (event.type == KeyEventType.KeyUp) onClick()
-                    true
-                } else {
-                    false
+                .onKeyEvent { event ->
+                    val activationKey =
+                        event.key == Key.Enter ||
+                            event.key == Key.NumPadEnter ||
+                            event.key == Key.Spacebar
+                    if (activationKey) {
+                        if (event.type == KeyEventType.KeyUp) onClick()
+                        true
+                    } else {
+                        false
+                    }
                 }
-            }
-            .focusable()
-            .fillMaxHeight()
-            .weight(1f)
-            .graphicsLayer {
-                val currentScale = scale()
-                scaleX = currentScale
-                scaleY = currentScale
-            },
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(
-            1.dp,
-            Alignment.CenterVertically,
-        ),
+                .focusable()
+                .fillMaxHeight()
+                .weight(1f)
+                .graphicsLayer {
+                    val currentScale = scale()
+                    scaleX = currentScale
+                    scaleY = currentScale
+                },
+        verticalArrangement =
+            androidx.compose.foundation.layout.Arrangement.spacedBy(
+                1.dp,
+                Alignment.CenterVertically,
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
@@ -406,16 +276,17 @@ fun NyaTermFloatingBottomBar(
     var totalWidthPx by remember { mutableFloatStateOf(0f) }
     val offsetAnimation = remember { Animatable(0f) }
     val rubberBandPx = with(density) { 4.dp.toPx() }
-    val panelOffset by remember(rubberBandPx) {
-        derivedStateOf {
-            if (totalWidthPx == 0f) {
-                0f
-            } else {
-                val fraction = (offsetAnimation.value / totalWidthPx).fastCoerceIn(-1f, 1f)
-                rubberBandPx * fraction.sign * EaseOut.transform(abs(fraction))
+    val panelOffset by
+        remember(rubberBandPx) {
+            derivedStateOf {
+                if (totalWidthPx == 0f) {
+                    0f
+                } else {
+                    val fraction = (offsetAnimation.value / totalWidthPx).fastCoerceIn(-1f, 1f)
+                    rubberBandPx * fraction.sign * EaseOut.transform(abs(fraction))
+                }
             }
         }
-    }
 
     var currentIndex by remember { mutableIntStateOf(selectedIndex) }
     val onSelectedUpdated by rememberUpdatedState(onSelected)
@@ -424,53 +295,52 @@ fun NyaTermFloatingBottomBar(
         if (tabWidthPx == 0f) return currentIndex
         val horizontalPaddingPx = with(density) { 4.dp.toPx() }
         val logicalX = if (isLtr) positionX else totalWidthPx - positionX
-        return ((logicalX - horizontalPaddingPx) / tabWidthPx)
-            .toInt()
-            .coerceIn(0, tabsCount - 1)
+        return ((logicalX - horizontalPaddingPx) / tabWidthPx).toInt().coerceIn(0, tabsCount - 1)
     }
 
-    val dampedDragAnimation = remember(animationScope, tabsCount, density, isLtr) {
-        DampedDragAnimation(
-            animationScope = animationScope,
-            initialValue = selectedIndex.toFloat(),
-            valueRange = 0f..(tabsCount - 1).toFloat(),
-            visibilityThreshold = 0.001f,
-            initialScale = 1f,
-            pressedScale = 78f / 56f,
-            canDrag = { offset -> offset.x in 0f..totalWidthPx },
-            onDragStarted = { position ->
-                updateValue(indexAt(position.x).toFloat())
-            },
-            onDragStopped = {
-                val targetIndex = targetValue.roundToInt().coerceIn(0, tabsCount - 1)
-                if (currentIndex != targetIndex) {
-                    currentIndex = targetIndex
-                    onSelectedUpdated(targetIndex)
-                }
-                updateValue(targetIndex.toFloat())
-                animationScope.launch {
-                    offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
-                }
-            },
-            onDragCancelled = {
-                updateValue(currentIndex.toFloat())
-                animationScope.launch {
-                    offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
-                }
-            },
-            onDrag = { _, dragAmount ->
-                if (tabWidthPx > 0f && dragAmount.x != 0f) {
-                    updateValue(
-                        (targetValue + dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
-                            .coerceIn(0f, (tabsCount - 1).toFloat()),
-                    )
-                    animationScope.launch {
-                        offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
+    val dampedDragAnimation =
+        remember(animationScope, tabsCount, density, isLtr) {
+            DampedDragAnimation(
+                animationScope = animationScope,
+                initialValue = selectedIndex.toFloat(),
+                valueRange = 0f..(tabsCount - 1).toFloat(),
+                visibilityThreshold = 0.001f,
+                initialScale = 1f,
+                pressedScale = 78f / 56f,
+                canDrag = { offset -> offset.x in 0f..totalWidthPx },
+                onDragStarted = { position ->
+                    updateValue(indexAt(position.x).toFloat())
+                },
+                onDragStopped = {
+                    val targetIndex = targetValue.roundToInt().coerceIn(0, tabsCount - 1)
+                    if (currentIndex != targetIndex) {
+                        currentIndex = targetIndex
+                        onSelectedUpdated(targetIndex)
                     }
-                }
-            },
-        )
-    }
+                    updateValue(targetIndex.toFloat())
+                    animationScope.launch {
+                        offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
+                    }
+                },
+                onDragCancelled = {
+                    updateValue(currentIndex.toFloat())
+                    animationScope.launch {
+                        offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
+                    }
+                },
+                onDrag = { _, dragAmount ->
+                    if (tabWidthPx > 0f && dragAmount.x != 0f) {
+                        updateValue(
+                            (targetValue + dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
+                                .coerceIn(0f, (tabsCount - 1).toFloat())
+                        )
+                        animationScope.launch {
+                            offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
+                        }
+                    }
+                },
+            )
+        }
 
     LaunchedEffect(selectedIndex) {
         if (currentIndex != selectedIndex) {
@@ -490,11 +360,12 @@ fun NyaTermFloatingBottomBar(
 
     @Composable
     fun RowScope.TabItems(copyInsideIndicator: Boolean) {
-        val scale = if (copyInsideIndicator) {
-            { lerp(1f, 1.12f, dampedDragAnimation.pressProgress) }
-        } else {
-            { 1f }
-        }
+        val scale =
+            if (copyInsideIndicator) {
+                { lerp(1f, 1.12f, dampedDragAnimation.pressProgress) }
+            } else {
+                { 1f }
+            }
         CompositionLocalProvider(LocalFloatingBottomBarTabScale provides scale) {
             navigationItems.forEachIndexed { index, item ->
                 FloatingBottomBarItem(
@@ -511,19 +382,19 @@ fun NyaTermFloatingBottomBar(
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .onGloballyPositioned { coords ->
-                    totalWidthPx = coords.size.width.toFloat()
-                    val contentWidthPx = totalWidthPx - with(density) { 8.dp.toPx() }
-                    tabWidthPx = (contentWidthPx / tabsCount).coerceAtLeast(0f)
-                }
-                .selectableGroup()
-                .graphicsLayer { translationX = panelOffset }
-                .background(containerColor, pillShape)
-                .then(dampedDragAnimation.modifier)
-                .height(64.dp)
-                .padding(4.dp),
+            modifier =
+                Modifier.fillMaxWidth()
+                    .onGloballyPositioned { coords ->
+                        totalWidthPx = coords.size.width.toFloat()
+                        val contentWidthPx = totalWidthPx - with(density) { 8.dp.toPx() }
+                        tabWidthPx = (contentWidthPx / tabsCount).coerceAtLeast(0f)
+                    }
+                    .selectableGroup()
+                    .graphicsLayer { translationX = panelOffset }
+                    .background(containerColor, pillShape)
+                    .then(dampedDragAnimation.modifier)
+                    .height(64.dp)
+                    .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CompositionLocalProvider(LocalContentColor provides tabContentColor) {
@@ -534,35 +405,38 @@ fun NyaTermFloatingBottomBar(
         if (tabWidthPx > 0f) {
             val tabWidthDp = with(density) { tabWidthPx.toDp() }
             Box(
-                modifier = Modifier
-                    .padding(horizontal = 4.dp)
-                    .graphicsLayer {
-                        val progressOffset = dampedDragAnimation.value * tabWidthPx
-                        translationX = if (isLtr) {
-                            progressOffset + panelOffset
-                        } else {
-                            -progressOffset + panelOffset
+                modifier =
+                    Modifier.padding(horizontal = 4.dp)
+                        .graphicsLayer {
+                            val progressOffset = dampedDragAnimation.value * tabWidthPx
+                            translationX =
+                                if (isLtr) {
+                                    progressOffset + panelOffset
+                                } else {
+                                    -progressOffset + panelOffset
+                                }
+                            scaleX = dampedDragAnimation.scaleX
+                            scaleY = dampedDragAnimation.scaleY
                         }
-                        scaleX = dampedDragAnimation.scaleX
-                        scaleY = dampedDragAnimation.scaleY
-                    }
-                    .clip(pillShape)
-                    .background(accentColor.copy(alpha = 0.15f), pillShape)
-                    .height(56.dp)
-                    .width(tabWidthDp),
+                        .clip(pillShape)
+                        .background(accentColor.copy(alpha = 0.15f), pillShape)
+                        .height(56.dp)
+                        .width(tabWidthDp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 CompositionLocalProvider(LocalContentColor provides accentColor) {
                     Row(
-                        modifier = Modifier
-                            .clearAndSetSemantics {}
-                            .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                            .requiredWidth(with(density) { (totalWidthPx - 8.dp.toPx()).toDp() })
-                            .height(56.dp)
-                            .graphicsLayer {
-                                val progressOffset = dampedDragAnimation.value * tabWidthPx
-                                translationX = if (isLtr) -progressOffset else progressOffset
-                            },
+                        modifier =
+                            Modifier.clearAndSetSemantics {}
+                                .wrapContentWidth(align = Alignment.Start, unbounded = true)
+                                .requiredWidth(
+                                    with(density) { (totalWidthPx - 8.dp.toPx()).toDp() }
+                                )
+                                .height(56.dp)
+                                .graphicsLayer {
+                                    val progressOffset = dampedDragAnimation.value * tabWidthPx
+                                    translationX = if (isLtr) -progressOffset else progressOffset
+                                },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TabItems(copyInsideIndicator = true)

@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -63,112 +62,35 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.lerp
-import kotlinx.coroutines.launch
+import com.nyakang.nyaterm.ui.floating.animation.DampedDragAnimation
+import com.nyakang.nyaterm.ui.floating.animation.InteractiveHighlight
 import com.nyakang.nyaterm.ui.liquid.InnerShadow
 import com.nyakang.nyaterm.ui.liquid.innerShadow
 import com.nyakang.nyaterm.ui.liquid.lens
 import com.nyakang.nyaterm.ui.liquid.rememberCombinedBackdrop
 import com.nyakang.nyaterm.ui.liquid.vibrancy
-import com.nyakang.nyaterm.ui.floating.animation.DampedDragAnimation
-import com.nyakang.nyaterm.ui.floating.animation.InteractiveHighlight
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sign
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.blur
 import top.yukonga.miuix.kmp.blur.drawBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.material.EdgeLightSource
-import top.yukonga.miuix.kmp.material.EdgePeak
-import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.material.drawEdgeStroke
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
-import top.yukonga.miuix.kmp.material.sensor.rememberDeviceTilt
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.roundToInt
-import kotlin.math.sign
-import kotlin.math.sin
 
 val LocalFloatingBottomBarTabScale = staticCompositionLocalOf { { 1f } }
-
-private val iosIndicatorSpecular: EdgeStroke = EdgeStroke(
-    width = 1.dp,
-    bevel = 2.0.dp,
-    color = Color.White.copy(alpha = 0.12f),
-    primary = EdgeLightSource(
-        x = 0.5f,
-        y = -0.3f,
-        z = -0.05f,
-        color = Color.White,
-        intensity = 1f,
-    ),
-    secondary = EdgeLightSource(
-        x = 0.5f,
-        y = 0.8f,
-        z = -0.5f,
-        color = Color.White,
-        intensity = 0.4f,
-    ),
-    peak = EdgePeak.Axial,
-)
-
-// Mirrors the miuix-material edge-stroke shader's LIGHT_REF — keep in sync.
-private const val LIGHT_REF_X = 0.5f
-private const val LIGHT_REF_Y = 0.7f
-private const val GRAVITY_DIR_THRESHOLD_SQ = 0.01f // |g_xy| > 0.1, ≈ 6° tilt
-private const val GRAVITY_ANGLE_STEP_RAD = (3.0 * PI / 180.0).toFloat()
-
-/** Tracks gravity for the edge lights, with an extra UV-clockwise offset on top. */
-@Composable
-private fun rememberQuantizedGravityAngle(): State<Float> {
-    val tiltState = rememberDeviceTilt()
-    return remember(tiltState) {
-        derivedStateOf {
-            val tilt = tiltState.value
-            val magnitudeSquared = tilt.gravityX * tilt.gravityX + tilt.gravityY * tilt.gravityY
-            if (magnitudeSquared > GRAVITY_DIR_THRESHOLD_SQ) {
-                (atan2(tilt.gravityY, tilt.gravityX) / GRAVITY_ANGLE_STEP_RAD).roundToInt() * GRAVITY_ANGLE_STEP_RAD
-            } else {
-                (-PI / 2).toFloat()
-            }
-        }
-    }
-}
-
-@Composable
-private fun rememberGravityRotatedStroke(
-    base: EdgeStroke,
-    extraDegrees: Float = 0f,
-): State<EdgeStroke> {
-    val angle = rememberQuantizedGravityAngle()
-    return remember(angle, base, extraDegrees) {
-        derivedStateOf {
-            val rad = angle.value + (extraDegrees * PI / 180.0).toFloat()
-            // Opposing axial lights preserve the old dualPeak sweep as the device tilts.
-            val opposite = rad + PI.toFloat()
-            base.copy(
-                primary = base.primary.copy(
-                    x = LIGHT_REF_X + cos(rad),
-                    y = LIGHT_REF_Y + sin(rad),
-                ),
-                secondary = base.secondary.copy(
-                    x = LIGHT_REF_X + cos(opposite),
-                    y = LIGHT_REF_Y + sin(opposite),
-                ),
-            )
-        }
-    }
-}
 
 @Composable
 fun RowScope.FloatingBottomBarItem(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     val scale = LocalFloatingBottomBarTabScale.current
     Column(
@@ -182,8 +104,10 @@ fun RowScope.FloatingBottomBarItem(
                 }
             }
             .onKeyEvent { event ->
-                val activationKey = event.key == Key.Enter ||
-                        event.key == Key.NumPadEnter || event.key == Key.Spacebar
+                val activationKey =
+                    event.key == Key.Enter ||
+                        event.key == Key.NumPadEnter ||
+                        event.key == Key.Spacebar
                 if (activationKey) {
                     if (event.type == KeyEventType.KeyUp) onClick()
                     true
@@ -199,7 +123,7 @@ fun RowScope.FloatingBottomBarItem(
             },
         verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
-        content = content
+        content = content,
     )
 }
 
@@ -211,7 +135,7 @@ fun FloatingBottomBar(
     backdrop: Backdrop,
     tabsCount: Int,
     isBlurEnabled: Boolean = true,
-    content: @Composable RowScope.((Int) -> Unit) -> Unit
+    content: @Composable RowScope.((Int) -> Unit) -> Unit,
 ) {
     val isBlurActive = isBlurEnabled && isRuntimeShaderSupported()
     val isInDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
@@ -231,16 +155,17 @@ fun FloatingBottomBar(
 
     val offsetAnimation = remember { Animatable(0f) }
     val rubberBandPx = with(density) { 4.dp.toPx() }
-    val panelOffset by remember(rubberBandPx) {
-        derivedStateOf {
-            if (totalWidthPx == 0f) {
-                0f
-            } else {
-                val fraction = (offsetAnimation.value / totalWidthPx).fastCoerceIn(-1f, 1f)
-                rubberBandPx * fraction.sign * EaseOut.transform(abs(fraction))
+    val panelOffset by
+        remember(rubberBandPx) {
+            derivedStateOf {
+                if (totalWidthPx == 0f) {
+                    0f
+                } else {
+                    val fraction = (offsetAnimation.value / totalWidthPx).fastCoerceIn(-1f, 1f)
+                    rubberBandPx * fraction.sign * EaseOut.transform(abs(fraction))
+                }
             }
         }
-    }
 
     var currentIndex by remember { mutableIntStateOf(selectedIndex) }
     val onSelectedUpdated by rememberUpdatedState(onSelected)
@@ -249,55 +174,54 @@ fun FloatingBottomBar(
         if (tabWidthPx == 0f) return currentIndex
         val horizontalPaddingPx = with(density) { 4.dp.toPx() }
         val logicalX = if (isLtr) positionX else totalWidthPx - positionX
-        return ((logicalX - horizontalPaddingPx) / tabWidthPx)
-            .toInt()
-            .coerceIn(0, tabsCount - 1)
+        return ((logicalX - horizontalPaddingPx) / tabWidthPx).toInt().coerceIn(0, tabsCount - 1)
     }
 
-    val dampedDragAnimation = remember(animationScope, tabsCount, density, isLtr) {
-        DampedDragAnimation(
-            animationScope = animationScope,
-            initialValue = selectedIndex.toFloat(),
-            valueRange = 0f..(tabsCount - 1).toFloat(),
-            visibilityThreshold = 0.001f,
-            initialScale = 1f,
-            pressedScale = 78f / 56f,
-            canDrag = { offset ->
-                offset.x in 0f..totalWidthPx
-            },
-            onDragStarted = { position ->
-                updateValue(indexAt(position.x).toFloat())
-            },
-            onDragStopped = {
-                val targetIndex = targetValue.roundToInt().coerceIn(0, tabsCount - 1)
-                if (currentIndex != targetIndex) {
-                    currentIndex = targetIndex
-                    onSelectedUpdated(targetIndex)
-                }
-                updateValue(targetIndex.toFloat())
-                animationScope.launch {
-                    offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
-                }
-            },
-            onDragCancelled = {
-                updateValue(currentIndex.toFloat())
-                animationScope.launch {
-                    offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
-                }
-            },
-            onDrag = { _, dragAmount ->
-                if (tabWidthPx > 0f && dragAmount.x != 0f) {
-                    updateValue(
-                        (targetValue + dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
-                            .coerceIn(0f, (tabsCount - 1).toFloat()),
-                    )
-                    animationScope.launch {
-                        offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
+    val dampedDragAnimation =
+        remember(animationScope, tabsCount, density, isLtr) {
+            DampedDragAnimation(
+                animationScope = animationScope,
+                initialValue = selectedIndex.toFloat(),
+                valueRange = 0f..(tabsCount - 1).toFloat(),
+                visibilityThreshold = 0.001f,
+                initialScale = 1f,
+                pressedScale = 78f / 56f,
+                canDrag = { offset ->
+                    offset.x in 0f..totalWidthPx
+                },
+                onDragStarted = { position ->
+                    updateValue(indexAt(position.x).toFloat())
+                },
+                onDragStopped = {
+                    val targetIndex = targetValue.roundToInt().coerceIn(0, tabsCount - 1)
+                    if (currentIndex != targetIndex) {
+                        currentIndex = targetIndex
+                        onSelectedUpdated(targetIndex)
                     }
-                }
-            }
-        )
-    }
+                    updateValue(targetIndex.toFloat())
+                    animationScope.launch {
+                        offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
+                    }
+                },
+                onDragCancelled = {
+                    updateValue(currentIndex.toFloat())
+                    animationScope.launch {
+                        offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
+                    }
+                },
+                onDrag = { _, dragAmount ->
+                    if (tabWidthPx > 0f && dragAmount.x != 0f) {
+                        updateValue(
+                            (targetValue + dragAmount.x / tabWidthPx * if (isLtr) 1f else -1f)
+                                .coerceIn(0f, (tabsCount - 1).toFloat())
+                        )
+                        animationScope.launch {
+                            offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
+                        }
+                    }
+                },
+            )
+        }
 
     LaunchedEffect(selectedIndex) {
         if (currentIndex != selectedIndex) {
@@ -315,19 +239,22 @@ fun FloatingBottomBar(
         dampedDragAnimation.animateToValue(index.toFloat())
     }
 
-    val interactiveHighlight = remember(isBlurActive, animationScope, tabWidthPx, dampedDragAnimation) {
-        if (!isBlurActive) return@remember null
-        InteractiveHighlight(
-            animationScope = animationScope,
-            position = { size, _ ->
-                Offset(
-                    if (isLtr) (dampedDragAnimation.value + 0.5f) * tabWidthPx + panelOffset
-                    else size.width - (dampedDragAnimation.value + 0.5f) * tabWidthPx + panelOffset,
-                    size.height / 2f
-                )
-            }
-        )
-    }
+    val interactiveHighlight =
+        remember(isBlurActive, animationScope, tabWidthPx, dampedDragAnimation) {
+            if (!isBlurActive) return@remember null
+            InteractiveHighlight(
+                animationScope = animationScope,
+                position = { size, _ ->
+                    Offset(
+                        if (isLtr) (dampedDragAnimation.value + 0.5f) * tabWidthPx + panelOffset
+                        else
+                            size.width - (dampedDragAnimation.value + 0.5f) * tabWidthPx +
+                                panelOffset,
+                        size.height / 2f,
+                    )
+                },
+            )
+        }
 
     val baseStroke = rememberGravityRotatedStroke(iosIndicatorSpecular, extraDegrees = -45f)
     val pillStroke = rememberGravityRotatedStroke(iosIndicatorSpecular, extraDegrees = 90f)
@@ -336,11 +263,10 @@ fun FloatingBottomBar(
 
     Box(
         modifier = modifier.width(IntrinsicSize.Min),
-        contentAlignment = Alignment.CenterStart
+        contentAlignment = Alignment.CenterStart,
     ) {
         Row(
-            Modifier
-                .onGloballyPositioned { coords ->
+            Modifier.onGloballyPositioned { coords ->
                     totalWidthPx = coords.size.width.toFloat()
                     val contentWidthPx = totalWidthPx - with(density) { 8.dp.toPx() }
                     tabWidthPx = (contentWidthPx / tabsCount).coerceAtLeast(0f)
@@ -349,11 +275,12 @@ fun FloatingBottomBar(
                 .graphicsLayer { translationX = panelOffset }
                 .dropShadow(
                     shape = pillShape,
-                    shadow = Shadow(
-                        radius = 10.dp,
-                        color = Color.Black,
-                        alpha = if (isInDark) 0.2f else 0.1f,
-                    ),
+                    shadow =
+                        Shadow(
+                            radius = 10.dp,
+                            color = Color.Black,
+                            alpha = if (isInDark) 0.2f else 0.1f,
+                        ),
                 )
                 .then(
                     if (isBlurActive) {
@@ -378,7 +305,12 @@ fun FloatingBottomBar(
                             },
                             layerBlock = {
                                 val width = size.width.coerceAtLeast(1f)
-                                val s = lerp(1f, 1f + 16.dp.toPx() / width, dampedDragAnimation.pressProgress)
+                                val s =
+                                    lerp(
+                                        1f,
+                                        1f + 16.dp.toPx() / width,
+                                        dampedDragAnimation.pressProgress,
+                                    )
                                 scaleX = s
                                 scaleY = s
                             },
@@ -405,14 +337,14 @@ fun FloatingBottomBar(
 
         if (isBlurActive) {
             CompositionLocalProvider(
-                LocalFloatingBottomBarTabScale provides {
-                    lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
-                },
+                LocalFloatingBottomBarTabScale provides
+                    {
+                        lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
+                    },
                 LocalContentColor provides accentColor,
             ) {
                 Row(
-                    Modifier
-                        .clearAndSetSemantics {}
+                    Modifier.clearAndSetSemantics {}
                         .alpha(0f)
                         .layerBackdrop(tabsBackdrop)
                         .graphicsLayer { translationX = panelOffset }
@@ -433,7 +365,7 @@ fun FloatingBottomBar(
                         .height(56.dp)
                         .padding(horizontal = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    content = { content(::activateTab) }
+                    content = { content(::activateTab) },
                 )
             }
         }
@@ -442,11 +374,12 @@ fun FloatingBottomBar(
             val tabWidthDp = with(density) { tabWidthPx.toDp() }
             if (isBlurActive) {
                 Box(
-                    Modifier
-                        .padding(horizontal = 4.dp)
+                    Modifier.padding(horizontal = 4.dp)
                         .graphicsLayer {
                             val progressOffset = dampedDragAnimation.value * tabWidthPx
-                            translationX = if (isLtr) progressOffset + panelOffset else -progressOffset + panelOffset
+                            translationX =
+                                if (isLtr) progressOffset + panelOffset
+                                else -progressOffset + panelOffset
                         }
                         .drawBackdrop(
                             backdrop = combinedBackdrop,
@@ -477,7 +410,9 @@ fun FloatingBottomBar(
                             onDrawSurface = {
                                 val progress = dampedDragAnimation.pressProgress
                                 drawRect(
-                                    color = if (!isInDark) Color.Black.copy(alpha = 0.1f) else Color.White.copy(alpha = 0.1f),
+                                    color =
+                                        if (!isInDark) Color.Black.copy(alpha = 0.1f)
+                                        else Color.White.copy(alpha = 0.1f),
                                     alpha = 1f - progress,
                                 )
                                 drawRect(Color.Black.copy(alpha = 0.03f * progress))
@@ -495,11 +430,12 @@ fun FloatingBottomBar(
                 )
             } else {
                 Box(
-                    Modifier
-                        .padding(horizontal = 4.dp)
+                    Modifier.padding(horizontal = 4.dp)
                         .graphicsLayer {
                             val progressOffset = dampedDragAnimation.value * tabWidthPx
-                            translationX = if (isLtr) progressOffset + panelOffset else -progressOffset + panelOffset
+                            translationX =
+                                if (isLtr) progressOffset + panelOffset
+                                else -progressOffset + panelOffset
                         }
                         .clip(pillShape)
                         .background(accentColor.copy(alpha = 0.15f), pillShape)
@@ -509,10 +445,11 @@ fun FloatingBottomBar(
                 ) {
                     CompositionLocalProvider(LocalContentColor provides accentColor) {
                         Row(
-                            Modifier
-                                .clearAndSetSemantics {}
+                            Modifier.clearAndSetSemantics {}
                                 .wrapContentWidth(align = Alignment.Start, unbounded = true)
-                                .requiredWidth(with(density) { (totalWidthPx - 8.dp.toPx()).toDp() })
+                                .requiredWidth(
+                                    with(density) { (totalWidthPx - 8.dp.toPx()).toDp() }
+                                )
                                 .height(56.dp)
                                 .graphicsLayer {
                                     val progressOffset = dampedDragAnimation.value * tabWidthPx

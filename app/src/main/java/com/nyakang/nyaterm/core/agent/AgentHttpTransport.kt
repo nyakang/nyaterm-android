@@ -1,0 +1,103 @@
+package com.nyakang.nyaterm.core.agent
+
+import java.io.BufferedReader
+import java.io.StringReader
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+
+/** Owns cancellation of both response headers and the streaming response body. */
+internal class AgentHttpTransport(private val client: OkHttpClient = defaultClient) {
+    suspend fun execute(
+        endpoint: String,
+        apiKey: String?,
+        body: String,
+        readStream: (BufferedReader) -> AgentModelReply,
+        readJson: (String) -> AgentModelReply,
+    ): AgentModelReply =
+        withContext(Dispatchers.IO) {
+            coroutineScope {
+                val request =
+                    Request.Builder()
+                        .url(endpoint)
+                        .post(body.toRequestBody("application/json; charset=utf-8".toMediaType()))
+                        .header("Accept", "text/event-stream, application/json")
+                        .apply {
+                            if (!apiKey.isNullOrBlank()) header("Authorization", "Bearer $apiKey")
+                        }
+                        .build()
+                val call = client.newCall(request)
+                val closer =
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        try {
+                            awaitCancellation()
+                        } finally {
+                            call.cancel()
+                        }
+                    }
+                try {
+                    runInterruptible {
+                        call.execute().use { response ->
+                            val responseBody =
+                                checkNotNull(response.body) { "Provider returned no response body" }
+                            if (!response.isSuccessful) {
+                                val detail =
+                                    responseBody.charStream().use { it.readText().take(2_000) }
+                                val message =
+                                    runCatching {
+                                            JSONObject(detail)
+                                                .optJSONObject("error")
+                                                ?.optString("message")
+                                        }
+                                        .getOrNull()
+                                        ?.takeIf(String::isNotBlank)
+                                        ?: detail.trim().takeIf(String::isNotBlank)
+                                        ?: "AI request failed with HTTP ${response.code}"
+                                throw AgentHttpException(response.code, message)
+                            }
+                            val reader = responseBody.charStream().buffered()
+                            if (responseBody.contentType()?.subtype == "event-stream")
+                                readStream(reader)
+                            else {
+                                val text = reader.readText()
+                                if (text.trimStart().startsWith("data:"))
+                                    readStream(StringReader(text).buffered())
+                                else readJson(text)
+                            }
+                        }
+                    }
+                        .also { currentCoroutineContext().ensureActive() }
+                } catch (error: Exception) {
+                    // Closing the socket reports IOException; preserve coroutine cancellation.
+                    currentCoroutineContext().ensureActive()
+                    throw error
+                } finally {
+                    withContext(NonCancellable) { closer.cancelAndJoin() }
+                }
+            }
+        }
+
+    private companion object {
+        val defaultClient =
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(90, TimeUnit.SECONDS)
+                .callTimeout(3, TimeUnit.MINUTES)
+                .followRedirects(false)
+                .build()
+    }
+}
