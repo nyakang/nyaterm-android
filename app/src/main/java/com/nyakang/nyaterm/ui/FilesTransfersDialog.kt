@@ -64,6 +64,16 @@ internal fun FilesTransfersDialog(
                             FileTransferStatus.CANCELED -> R.string.files_transfer_canceled
                             FileTransferStatus.CANCELING -> R.string.files_transfer_canceling
                         }
+                        if (task.status == FileTransferStatus.RUNNING || task.status == FileTransferStatus.COMPLETED) {
+                            val total = task.totalBytes
+                            if (total != null && total > 0) androidx.compose.material3.LinearProgressIndicator(
+                                progress = { (task.transferredBytes.toFloat() / total).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+                            else if (task.status == FileTransferStatus.RUNNING) androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            if (task.status == FileTransferStatus.RUNNING && task.bytesPerSecond > 0) {
+                                val eta = total?.let { ((it - task.transferredBytes).coerceAtLeast(0) / task.bytesPerSecond) }
+                                NyaTermText(formatBytes(task.bytesPerSecond) + "/s" + (eta?.let { " · " + stringResource(R.string.files_eta, it) } ?: ""), role = NyaTermTextRole.CAPTION)
+                            }
+                        }
                         val progress = task.totalBytes?.takeIf { it > 0 }?.let {
                             " · ${(task.transferredBytes.toDouble() / it * 100).toInt().coerceIn(0, 100)}%"
                         }.orEmpty()

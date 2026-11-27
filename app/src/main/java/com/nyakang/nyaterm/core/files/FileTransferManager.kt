@@ -41,6 +41,7 @@ data class FileTransferTask(
     val connectionKey: String? = null,
     val hostLabel: String? = null,
     val retryNeedsDestination: Boolean = false,
+    val bytesPerSecond: Long = 0,
 )
 
 fun interface FileTransferProgress : (Long) -> Unit {
@@ -119,7 +120,8 @@ class FileTransferManager(
                     updateTask(id) {
                         if (it.status == FileTransferStatus.QUEUED) it.copy(status = FileTransferStatus.RUNNING) else it
                     }
-                    var lastPublishedAt = nanoTime()
+                    val startedAt = nanoTime()
+                    var lastPublishedAt = startedAt
                     request.operation.transfer(object : FileTransferProgress {
                         override fun invoke(bytes: Long) {
                             actualBytes = maxOf(actualBytes, bytes)
@@ -127,7 +129,7 @@ class FileTransferManager(
                             if (now - lastPublishedAt >= PROGRESS_INTERVAL_NANOS) {
                                 lastPublishedAt = now
                                 updateTask(id) {
-                                    if (it.status == FileTransferStatus.RUNNING) it.copy(transferredBytes = actualBytes) else it
+                                    if (it.status == FileTransferStatus.RUNNING) it.copy(transferredBytes = actualBytes, bytesPerSecond = (actualBytes.toDouble() * 1_000_000_000 / (now - startedAt).coerceAtLeast(1)).toLong()) else it
                                 }
                             }
                         }

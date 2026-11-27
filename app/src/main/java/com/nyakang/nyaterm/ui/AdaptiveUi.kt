@@ -1188,11 +1188,13 @@ fun NyaTermPageEmptyState(
     summary: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    action: (@Composable () -> Unit)? = null,
 ) {
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
         NyaTermEmptyStateContent(
             title = title,
             summary = summary,
@@ -1202,8 +1204,10 @@ fun NyaTermPageEmptyState(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 32.dp)
-                .offset(y = (-40).dp),
+                .padding(bottom = 16.dp),
         )
+        action?.invoke()
+        }
     }
 }
 

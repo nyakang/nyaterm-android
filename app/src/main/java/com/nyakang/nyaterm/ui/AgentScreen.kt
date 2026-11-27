@@ -49,6 +49,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.nyakang.nyaterm.core.agent.AgentTerminalContext
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,6 +96,75 @@ internal fun AgentScreen(
     val runningIds = remember(runningSessions) { runningSessions.map(TerminalSessionSnapshot::id) }
     val selectedSession = runningSessions.firstOrNull { it.id == state.selectedSessionId }
     val selectedSnapshot = sessions.firstOrNull { it.id == state.selectedSessionId }
+    var historySearch by rememberSaveable { mutableStateOf("") }
+    var historyOptions by remember { mutableStateOf(false) }
+    val historyEnabled by agentViewModel.historyEnabled.collectAsStateWithLifecycle()
+    val historyError by agentViewModel.historyError.collectAsStateWithLifecycle()
+    var preview by remember(state.selectedSessionId) { mutableStateOf<AgentTerminalContext?>(null) }
+    val scope = rememberCoroutineScope()
+    val exportContext = androidx.compose.ui.platform.LocalContext.current
+    var exportError by remember { mutableStateOf<String?>(null) }
+    var exportBusy by remember { mutableStateOf(false) }
+    var pendingExport by remember { mutableStateOf<Pair<String, List<AgentMessage>>?>(null) }
+    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/markdown"),
+    ) { uri ->
+        val snapshot = pendingExport
+        pendingExport = null
+        if (uri != null && snapshot != null) scope.launch {
+            exportBusy = true
+            try {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    checkNotNull(exportContext.contentResolver.openOutputStream(uri, "wt")).bufferedWriter().use {
+                        it.write(exportAgentConversation(snapshot.first, snapshot.second))
+                    }
+                }
+                android.widget.Toast.makeText(exportContext, R.string.agent_history_exported, android.widget.Toast.LENGTH_SHORT).show()
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { exportError = e.message }
+            finally { exportBusy = false }
+        }
+    }
+    NyaTermDialog(historyOptions, stringResource(R.string.agent_history_storage), stringResource(R.string.close), stringResource(R.string.close),
+        onConfirm = { historyOptions = false }, onDismiss = { historyOptions = false }, showDismissButton = false) {
+        NyaTermText(stringResource(R.string.agent_history_hint), role = NyaTermTextRole.BODY_SMALL)
+        NyaTermTextButton(stringResource(if (historyEnabled) R.string.agent_history_disable else R.string.agent_history_enable), { agentViewModel.setHistoryEnabled(!historyEnabled) })
+        NyaTermText(stringResource(R.string.agent_history_export_hint), role = NyaTermTextRole.BODY_SMALL)
+        NyaTermTextButton(stringResource(R.string.agent_history_export), {
+            pendingExport = state.sessionLabels[state.selectedSessionId].orEmpty() to state.messages.toList()
+            exportError = null
+            exportLauncher.launch("nyaterm-conversation-${java.time.LocalDate.now()}.md")
+        }, enabled = !exportBusy && state.messages.any { !it.isStreaming })
+        exportError?.let { NyaTermText(it, tone = NyaTermTextTone.ERROR) }
+        historyError?.let { NyaTermText(it, tone = NyaTermTextTone.ERROR) }
+    }
+    NyaTermDialog(preview != null, stringResource(R.string.agent_context_preview), stringResource(R.string.agent_send), stringResource(R.string.close),
+        onConfirm = {
+            val captured = preview ?: return@NyaTermDialog
+            preview = null
+            if (captured.sessionId == state.selectedSessionId) {
+                var first = true
+                agentViewModel.send(readTerminal = { id ->
+                    if (first && id == captured.sessionId) { first = false; captured } else sessionViewModel.agentContext(id)
+                }, executeCommand = sessionViewModel::executeAgentCommand)
+            }
+        }, onDismiss = { preview = null }, confirmEnabled = selectedSession != null && !state.isBusy) {
+        NyaTermText(stringResource(R.string.agent_context_hint), role = NyaTermTextRole.BODY_SMALL)
+        SelectionContainer {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                NyaTermText("${state.provider.baseUrl} · ${state.provider.model}", role = NyaTermTextRole.BODY_SMALL)
+                NyaTermText(preview?.destination.orEmpty())
+                NyaTermText(preview?.currentDirectory.orEmpty(), role = NyaTermTextRole.CAPTION)
+                NyaTermText(preview?.transcript.orEmpty(), role = NyaTermTextRole.BODY_SMALL)
+                val outgoing = com.nyakang.nyaterm.core.agent.OpenAiCompatibleAgentClient().historyWindow(
+                    state.messages.filterNot { it.isStreaming } + AgentMessage(role = AgentMessageRole.USER, text = state.input.trim()), state.provider.historyMessageCount)
+                outgoing.forEach { message ->
+                    NyaTermText("${message.role}: ${message.text}", role = NyaTermTextRole.BODY_SMALL)
+                    message.command?.let { NyaTermText("${it.command}\n${it.reason}\n${it.output.orEmpty()}", role = NyaTermTextRole.BODY_SMALL) }
+                }
+            }
+        }
+    }
     var confirmClear by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(runningIds, sessionLabels, state.activity) {
@@ -124,6 +198,7 @@ internal fun AgentScreen(
                             contentDescription = stringResource(R.string.agent_new_chat),
                         )
                     }
+                    NyaTermTextButton(stringResource(R.string.agent_history_storage), { historyOptions = true })
                     IconButton(onClick = onOpenSettings) {
                         NyaTermIcon(
                             imageVector = Icons.Outlined.Settings,
@@ -143,8 +218,9 @@ internal fun AgentScreen(
                 ),
         ) {
             if (state.sessionLabels.isNotEmpty()) {
+                NyaTermTextField(historySearch, { historySearch = it }, stringResource(R.string.agent_history_search), Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                 AgentSessionStrip(
-                    labels = state.sessionLabels,
+                    labels = state.sessionLabels.filterValues { it.contains(historySearch, ignoreCase = true) },
                     runningIds = runningIds,
                     selectedSessionId = state.selectedSessionId,
                     enabled = !state.isBusy,
@@ -227,10 +303,11 @@ internal fun AgentScreen(
                 onInputChange = agentViewModel::setInput,
                 onOpenSettings = onOpenSettings,
                 onSend = {
-                    agentViewModel.send(
-                        readTerminal = sessionViewModel::agentContext,
-                        executeCommand = sessionViewModel::executeAgentCommand,
-                    )
+                    val id = state.selectedSessionId
+                    if (id != null) scope.launch {
+                        val terminal = sessionViewModel.agentContext(id)
+                        if (agentViewModel.state.value.selectedSessionId == id) preview = terminal?.copy(transcript = terminal.transcript.takeLast(state.provider.terminalContextChars))
+                    }
                 },
                 onCancelThinking = agentViewModel::cancelThinking,
             )

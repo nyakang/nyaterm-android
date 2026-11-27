@@ -28,6 +28,7 @@ import com.nyakang.nyaterm.core.host.HostProfile
 @Composable
 internal fun HostListItem(
     host: HostProfile,
+    onToggleFavorite: () -> Unit,
     onConnect: () -> Unit,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
@@ -40,7 +41,7 @@ internal fun HostListItem(
 
     NyaTermCard(modifier = Modifier.fillMaxWidth()) {
         NyaTermListItem(
-            title = host.name,
+            title = (if (host.favorite) "★ " else "") + host.name,
             summary = buildString {
                 if (host.username.isNotBlank()) append(host.username).append('@')
                 append(host.hostname).append(':').append(host.port)
@@ -61,6 +62,8 @@ internal fun HostListItem(
                     expanded = menuExpanded,
                     onExpandedChange = { menuExpanded = it },
                     onConnect = onConnect,
+                    favorite = host.favorite,
+                    onToggleFavorite = onToggleFavorite,
                     onEdit = onEdit,
                     onDuplicate = onDuplicate,
                     onMove = onMove,
@@ -74,6 +77,8 @@ internal fun HostListItem(
 
 @Composable
 private fun HostItemOverflowButton(
+    favorite: Boolean,
+    onToggleFavorite: () -> Unit,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     onConnect: () -> Unit,
@@ -107,6 +112,10 @@ private fun HostItemOverflowButton(
                 properties = PopupProperties(focusable = true),
             ) {
                 NyaTermCard(modifier = Modifier.width(224.dp)) {
+                    NyaTermListItem(
+                        title = stringResource(if (favorite) R.string.host_unfavorite else R.string.host_favorite),
+                        onClick = { onExpandedChange(false); onToggleFavorite() },
+                    )
                     NyaTermListItem(
                         title = stringResource(R.string.hosts_connect_action),
                         onClick = {

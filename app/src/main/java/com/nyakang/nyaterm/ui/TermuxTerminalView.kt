@@ -66,6 +66,7 @@ internal class NyaRemoteTerminalView(
     private var lastReportedScrolledAwayFromBottom = false
     private var lastScrollToBottomRequest = 0
     private var scaleTextSize = terminalTextSize.toFloat()
+    var onExplainSelection: ((String) -> Unit)? = null
     private var selectionActive = false
     private var selectionStartX = NO_SELECTION
     private var selectionStartY = NO_SELECTION
@@ -641,6 +642,8 @@ internal class NyaRemoteTerminalView(
                         2,
                         context.getString(android.R.string.selectAll),
                     ).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+                    if (onExplainSelection != null) menu.add(0, com.nyakang.nyaterm.R.id.terminal_explain_selection, 3, context.getString(com.nyakang.nyaterm.R.string.agent_explain_selection))
+                        .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
                     return true
                 }
 
@@ -648,6 +651,11 @@ internal class NyaRemoteTerminalView(
 
                 override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
                     return when (item.itemId) {
+                        com.nyakang.nyaterm.R.id.terminal_explain_selection -> {
+                            onExplainSelection?.invoke(selectedText())
+                            mode.finish()
+                            true
+                        }
                         android.R.id.copy -> {
                             copySelectedText()
                             mode.finish()
@@ -720,7 +728,7 @@ internal class NyaRemoteTerminalView(
         val text = clip.getItemAt(0).coerceToText(context)?.toString().orEmpty()
         if (text.isEmpty()) return
         scrollToBottom()
-        controller?.emulator?.paste(text)
+        controller?.requestPaste(text)
     }
 
     private fun selectAllText() {

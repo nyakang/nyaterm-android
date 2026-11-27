@@ -1,6 +1,8 @@
 package com.nyakang.nyaterm.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -34,6 +36,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 internal fun RemoteEditorScreen(id: String, controller: RemoteEditorController, onExit: () -> Unit) {
     val state by controller.state.collectAsStateWithLifecycle()
+    val drafts by controller.drafts.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var ready by remember { mutableStateOf(false) }
@@ -85,6 +88,11 @@ internal fun RemoteEditorScreen(id: String, controller: RemoteEditorController, 
             }, enabled = editable && state.dirty)
         }
         NyaTermText(state.target?.path.orEmpty(), modifier = Modifier.padding(horizontal = 16.dp), role = NyaTermTextRole.CAPTION, maxLines = 1)
+        if (doc != null) NyaTermText(stringResource(when {
+            !state.dirty -> R.string.editor_remote_saved
+            drafts.any { it.id == doc.id && it.text == doc.text } -> R.string.editor_local_saved
+            else -> R.string.editor_local_pending
+        }), modifier = Modifier.padding(horizontal = 16.dp), role = NyaTermTextRole.CAPTION)
         if (doc?.baseline?.symbolicLink == true) NyaTermText(stringResource(R.string.editor_link_readonly), modifier = Modifier.padding(8.dp))
         if (doc?.uncertain == true) NyaTermText(stringResource(R.string.editor_uncertain), modifier = Modifier.padding(8.dp), tone = NyaTermTextTone.ERROR)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -126,6 +134,13 @@ internal fun RemoteEditorScreen(id: String, controller: RemoteEditorController, 
     NyaTermDialog(state.conflict != null, stringResource(R.string.editor_conflict), stringResource(R.string.editor_overwrite), stringResource(R.string.editor_cancel),
         onConfirm = { controller.save(overwriteConflict = true, exitAfter = exitAfterSave) }, onDismiss = controller::cancelDialog) {
         NyaTermText(stringResource(R.string.editor_conflict_message))
+        val diff = remember(state.conflict, doc?.text) {
+            state.conflict?.let { remote ->
+                runCatching { com.nyakang.nyaterm.core.files.lineDiffPreview(com.nyakang.nyaterm.core.files.EditorTextCodec.decode(remote.bytes).text, doc?.text.orEmpty()) }.getOrDefault("")
+            }.orEmpty()
+        }
+        NyaTermText(stringResource(R.string.editor_diff_hint), role = NyaTermTextRole.CAPTION)
+        SelectionContainer { NyaTermText(diff, modifier = Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()), role = NyaTermTextRole.BODY_SMALL) }
         NyaTermSecondaryButton(stringResource(R.string.editor_reload), { controller.cancelDialog(); confirmReload = true })
         NyaTermTextButton(stringResource(R.string.editor_save_as), { controller.cancelDialog(); saveAs = true })
     }

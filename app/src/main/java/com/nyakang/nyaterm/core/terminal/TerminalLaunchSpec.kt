@@ -9,6 +9,8 @@ data class TerminalLaunchSpec(
     val host: String,
     val port: Int,
     val username: String? = null,
+    val jumpHostId: String? = null,
+    val tmuxSession: String? = null,
 ) {
     val destination: String
         get() = username

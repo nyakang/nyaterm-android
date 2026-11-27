@@ -34,6 +34,7 @@ class NyaBackupImportException(
     cause: Throwable? = null,
 ) : Exception(reason.name, cause)
 
+@kotlinx.serialization.Serializable
 data class NyaImportedAccount(
     val id: String,
     val name: String,
@@ -41,6 +42,7 @@ data class NyaImportedAccount(
     val password: String?,
 )
 
+@kotlinx.serialization.Serializable
 data class NyaImportedSshKey(
     val id: String,
     val name: String,
@@ -49,6 +51,7 @@ data class NyaImportedSshKey(
     val certificate: String?,
 )
 
+@kotlinx.serialization.Serializable
 data class NyaImportedOtp(
     val id: String,
     val type: OtpType,
@@ -61,6 +64,7 @@ data class NyaImportedOtp(
     val counter: Long,
 )
 
+@kotlinx.serialization.Serializable
 data class NyaBackupImportResult(
     val hosts: List<HostProfile>,
     val categories: List<String>,
@@ -78,6 +82,9 @@ internal class NyaBackupDecoder {
             throw NyaBackupImportException(NyaBackupImportError.FILE_TOO_LARGE)
         }
         val decrypted = NyaBackupEncryption.decrypt(encrypted, masterPassword)
+        if (AndroidBackupCodec.isNative(decrypted)) {
+            try { return AndroidBackupCodec.decode(decrypted) } finally { decrypted.fill(0) }
+        }
         val redb = if (decrypted.isZipPayload()) extractSnapshotRedb(decrypted) else decrypted
         val masterKey = extractSnapshotMasterKey(redb, masterPassword)
         try {

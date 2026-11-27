@@ -106,6 +106,7 @@ internal fun SessionReconnectDialog(
                 role = NyaTermTextRole.BODY_SMALL,
             )
             NyaTermText(stringResource(R.string.session_reconnect_summary), tone = NyaTermTextTone.SECONDARY)
+            if (host.tmuxSession != null) NyaTermText("tmux: ${host.tmuxSession}\n" + stringResource(R.string.ssh_tmux_hint), role = NyaTermTextRole.BODY_SMALL)
             if (loading) NyaTermText(stringResource(R.string.session_loading_credentials))
             if (needsPassword) {
                 NyaTermTextField(

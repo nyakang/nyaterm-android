@@ -26,6 +26,8 @@ internal class SshConnectionFactory(context: Context) {
         identity: ResolvedSshIdentity,
         connectionId: String,
         onHostKeyVerification: (KnownHostRecord) -> Boolean,
+        jumpHostId: String? = null,
+        visited: Set<String> = emptySet(),
     ): Session {
         val connectionIdentity = identity.copySensitive()
         try {
@@ -90,7 +92,20 @@ internal class SshConnectionFactory(context: Context) {
                 setServerAliveCountMax(SERVER_ALIVE_COUNT_MAX)
             }
 
+            var proxy: JumpHostProxy? = null
             try {
+                if (jumpHostId != null) {
+                    require(jumpHostId !in visited && visited.size < 4) { "Jump host cycle or chain exceeds four hops" }
+                    val jumpHost = com.nyakang.nyaterm.core.host.HostRepository(appContext).load().firstOrNull { it.id == jumpHostId }
+                        ?: error("Jump host was deleted")
+                    val auth = com.nyakang.nyaterm.core.auth.AuthRepository(appContext)
+                    val jumpIdentity = com.nyakang.nyaterm.core.auth.SshAuthResolver(auth, com.nyakang.nyaterm.core.auth.SecretStore(appContext), auth).resolve(jumpHost)
+                    try {
+                        val jump = connect(jumpHost.hostname, jumpHost.port, jumpIdentity, "$connectionId-jump", onHostKeyVerification, jumpHost.jumpHostId, visited + jumpHostId)
+                        proxy = JumpHostProxy(jump)
+                        session.setProxy(proxy)
+                    } finally { jumpIdentity.clearSensitiveData() }
+                }
                 session.connect(CONNECT_TIMEOUT_MS)
                 if (interactiveAuth.otpUsed) {
                     connectionIdentity.otp?.onAccepted?.invoke()
@@ -99,6 +114,7 @@ internal class SshConnectionFactory(context: Context) {
                 return session
             } catch (error: Throwable) {
                 runCatching { session.disconnect() }
+                runCatching { proxy?.close() }
                 throw error
             }
         } finally {

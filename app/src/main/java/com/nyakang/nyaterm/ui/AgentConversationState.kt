@@ -2,8 +2,10 @@ package com.nyakang.nyaterm.ui
 
 import com.nyakang.nyaterm.core.agent.AgentMessage
 
-/** In-memory conversations only: terminal output is never written to preferences. */
+/** Conversations can optionally be persisted in an encrypted local archive. */
+@kotlinx.serialization.Serializable
 data class AgentConversationSnapshot(
+    val updatedAt: Long = System.currentTimeMillis(),
     val input: String = "",
     val messages: List<AgentMessage> = emptyList(),
     val errorMessage: String? = null,
@@ -15,7 +17,7 @@ internal fun AgentUiState.selectAgentSession(sessionId: String, label: String? =
     if (selectedSessionId == sessionId) return copy(sessionLabels = labels)
 
     val saved = selectedSessionId?.let { id ->
-        conversations + (id to AgentConversationSnapshot(input, messages, errorMessage))
+        conversations + (id to AgentConversationSnapshot(input = input, messages = messages, errorMessage = errorMessage))
     } ?: conversations
     val restored = saved[sessionId] ?: AgentConversationSnapshot()
     return copy(

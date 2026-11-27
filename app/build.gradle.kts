@@ -59,6 +59,7 @@ android {
 }
 
 dependencies {
+    implementation("androidx.window:window:1.5.0")
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.sora.editor)
     implementation(libs.sora.textmate)

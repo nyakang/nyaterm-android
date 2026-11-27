@@ -29,13 +29,26 @@ import java.util.UUID
 @Composable
 internal fun HostEditorCard(
     initialHost: HostProfile? = null,
+    availableHosts: List<HostProfile> = emptyList(),
     selectedCategory: String?,
     savedAccounts: List<SavedAccount>,
     sshKeys: List<SshKey>,
     otpAccounts: List<OtpAccount>,
     onSaveHost: (HostProfile, String?) -> Unit,
+    onAddKey: suspend (String, String, String) -> Boolean,
     onDismiss: () -> Unit,
 ) {
+    var showKeyImport by remember { mutableStateOf(false) }
+    SecurityKeyEditorDialog(showKeyImport, { showKeyImport = false }, onAddKey)
+    var jumpHostId by remember(initialHost?.id) { mutableStateOf(initialHost?.jumpHostId) }
+    var tmuxSession by rememberSaveable(initialHost?.id) { mutableStateOf(initialHost?.tmuxSession.orEmpty()) }
+    var showJumpHosts by remember { mutableStateOf(false) }
+    val jumpHosts = availableHosts.filter { it.id != initialHost?.id }
+    NyaTermSingleChoiceDialog(show = showJumpHosts, title = stringResource(R.string.ssh_jump_host),
+        items = listOf(stringResource(R.string.ssh_direct)) + jumpHosts.map { it.name },
+        selectedIndex = jumpHosts.indexOfFirst { it.id == jumpHostId } + 1,
+        onSelected = { jumpHostId = jumpHosts.getOrNull(it - 1)?.id; showJumpHosts = false },
+        onDismiss = { showJumpHosts = false }, dismissLabel = stringResource(R.string.close))
     val editorKey = initialHost?.id ?: "new"
     val initialPasswordSource = initialHost?.auth?.let { auth ->
         if (auth.passwordSource == PasswordSource.CONNECTION &&
@@ -245,6 +258,7 @@ internal fun HostEditorCard(
                 ),
                 role = NyaTermTextRole.TITLE,
             )
+            NyaTermText(stringResource(R.string.host_connection_group), role = NyaTermTextRole.SECTION)
             NyaTermTextField(
                 value = hostName,
                 onValueChange = { hostName = it },
@@ -269,6 +283,9 @@ internal fun HostEditorCard(
                 label = stringResource(R.string.hosts_port),
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (hostName.isBlank()) NyaTermText(stringResource(R.string.host_required_name), tone = NyaTermTextTone.ERROR, role = NyaTermTextRole.CAPTION)
+            if (hostname.isBlank() || hostname.any { it.isWhitespace() }) NyaTermText(stringResource(R.string.host_invalid_address), tone = NyaTermTextTone.ERROR, role = NyaTermTextRole.CAPTION)
+            if (portText.toIntOrNull() !in 1..65535) NyaTermText(stringResource(R.string.host_invalid_port), tone = NyaTermTextTone.ERROR, role = NyaTermTextRole.CAPTION)
             NyaTermListItem(
                 title = stringResource(R.string.hosts_icon),
                 trailingText = when {
@@ -281,6 +298,7 @@ internal fun HostEditorCard(
                 },
                 onClick = { showIconDialog = true },
             )
+            NyaTermText(stringResource(R.string.hosts_auth_method), role = NyaTermTextRole.SECTION)
             NyaTermListItem(
                 title = stringResource(R.string.hosts_auth_method),
                 trailingText = authModeLabel,
@@ -309,11 +327,14 @@ internal fun HostEditorCard(
                         ?.name
                         ?: stringResource(R.string.hosts_auth_key_missing),
                     onClick = {
-                        if (sshKeys.isNotEmpty()) showAuthSourceDialog = true
+                        if (sshKeys.isNotEmpty()) showAuthSourceDialog = true else showKeyImport = true
                     },
                 )
 
                 else -> Unit
+            }
+            if (authMode == SshAuthMode.PUBLIC_KEY) {
+                NyaTermTextButton(stringResource(R.string.security_key_add), { showKeyImport = true })
             }
             if (authMode == SshAuthMode.PASSWORD &&
                 selectedPasswordSource == PasswordSource.CONNECTION
@@ -342,6 +363,12 @@ internal fun HostEditorCard(
                     ?: stringResource(R.string.hosts_auth_otp_none),
                 onClick = { showOtpDialog = true },
             )
+            NyaTermText(stringResource(R.string.ssh_advanced), role = NyaTermTextRole.SECTION)
+            NyaTermListItem(title = stringResource(R.string.ssh_jump_host), summary = stringResource(R.string.ssh_jump_hint),
+                trailingText = jumpHosts.firstOrNull { it.id == jumpHostId }?.name ?: stringResource(R.string.ssh_direct), onClick = { showJumpHosts = true })
+            NyaTermTextField(tmuxSession, { tmuxSession = it }, stringResource(R.string.ssh_tmux), Modifier.fillMaxWidth())
+            NyaTermText(stringResource(R.string.ssh_tmux_hint), role = NyaTermTextRole.BODY_SMALL)
+            if (tmuxSession.isNotEmpty() && !tmuxSession.matches(Regex("[A-Za-z0-9_-]{1,64}"))) NyaTermText(stringResource(R.string.ssh_tmux_invalid), tone = NyaTermTextTone.ERROR)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -349,8 +376,8 @@ internal fun HostEditorCard(
                 NyaTermPrimaryButton(
                     text = stringResource(R.string.hosts_save),
                     modifier = Modifier.weight(1f),
-                    enabled = hostName.isNotBlank() &&
-                        hostname.isNotBlank() &&
+                    enabled = (tmuxSession.isEmpty() || tmuxSession.matches(Regex("[A-Za-z0-9_-]{1,64}"))) && hostName.isNotBlank() &&
+                        hostname.isNotBlank() && hostname.none { it.isWhitespace() } &&
                         (portText.toIntOrNull() in 1..65535) &&
                         (authMode != SshAuthMode.PUBLIC_KEY || selectedKeyId != null) &&
                         (
@@ -371,6 +398,10 @@ internal fun HostEditorCard(
                                 category = initialHost?.category ?: selectedCategory,
                                 icon = selectedIconKey,
                                 iconAutoDetect = iconAutoDetect,
+                                jumpHostId = jumpHostId,
+                                tmuxSession = tmuxSession.takeIf { it.isNotEmpty() },
+                                favorite = initialHost?.favorite ?: false,
+                                lastConnectedAt = initialHost?.lastConnectedAt ?: 0,
                                 auth = when (authMode) {
                                     SshAuthMode.PASSWORD -> SshAuthConfig(
                                         mode = SshAuthMode.PASSWORD,

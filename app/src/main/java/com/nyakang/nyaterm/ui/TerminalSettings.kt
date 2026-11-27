@@ -15,6 +15,7 @@ data class TerminalSettings(
     val showExtraKeys: Boolean = true,
     val colorMode: TerminalColorMode = TerminalColorMode.FOLLOW_APP,
     val fontFamily: TerminalFontFamily = TerminalFontFamily.NYATERM,
+    val compactExtraKeys: Boolean = false,
     val hapticFeedback: Boolean = true,
 )
 
@@ -46,6 +47,7 @@ class TerminalSettingsState internal constructor(
             fontFamily = TerminalFontFamily.fromPersistedValue(
                 preferences.getString(KEY_FONT_FAMILY, TerminalFontFamily.NYATERM.persistedValue),
             ),
+            compactExtraKeys = preferences.getBoolean("compact_extra_keys", false),
             hapticFeedback = preferences.getBoolean(KEY_HAPTIC_FEEDBACK, true),
         ),
     )
@@ -74,6 +76,11 @@ class TerminalSettingsState internal constructor(
         if (fontFamily == value.fontFamily) return
         preferences.edit().putString(KEY_FONT_FAMILY, fontFamily.persistedValue).apply()
         value = value.copy(fontFamily = fontFamily)
+    }
+
+    fun setCompactExtraKeys(compact: Boolean) {
+        preferences.edit().putBoolean("compact_extra_keys", compact).apply()
+        value = value.copy(compactExtraKeys = compact)
     }
 
     fun setHapticFeedback(enabled: Boolean) {

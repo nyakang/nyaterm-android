@@ -302,6 +302,7 @@ internal class SftpRemoteFileSystem internal constructor(
                         host = host.hostname,
                         port = host.port,
                         identity = identity,
+                        jumpHostId = host.jumpHostId,
                         connectionId = "sftp-${UUID.randomUUID()}",
                         onHostKeyVerification = onHostKeyVerification,
                     )

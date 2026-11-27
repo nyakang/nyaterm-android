@@ -219,6 +219,34 @@ internal class TerminalSession(
         }
     }
 
+    private val forwardingMutex = Mutex()
+    private val _portForwards = kotlinx.coroutines.flow.MutableStateFlow<List<PortForward>>(emptyList())
+    internal val portForwards: kotlinx.coroutines.flow.StateFlow<List<PortForward>> = _portForwards
+    internal suspend fun addPortForward(rule: PortForward) = withContext(Dispatchers.IO) {
+        forwardingMutex.withLock {
+            val session = checkNotNull(sshSession?.takeIf { it.isConnected }) { "Session disconnected" }
+            require(_portForwards.value.none { it.remote == rule.remote && it.listenPort == rule.listenPort }) { "Port already forwarded" }
+            if (rule.remote) session.setPortForwardingR("127.0.0.1", rule.listenPort, rule.targetHost, rule.targetPort)
+            else session.setPortForwardingL("127.0.0.1", rule.listenPort, rule.targetHost, rule.targetPort)
+            check(session.isConnected && sshSession === session) { "Session disconnected" }
+            _portForwards.value = _portForwards.value + rule
+        }
+    }
+    internal suspend fun removePortForward(rule: PortForward) = withContext(Dispatchers.IO) {
+        forwardingMutex.withLock {
+            val session = sshSession ?: return@withLock
+            if (rule.remote) session.delPortForwardingR("127.0.0.1", rule.listenPort)
+            else session.delPortForwardingL("127.0.0.1", rule.listenPort)
+            _portForwards.value = _portForwards.value - rule
+        }
+    }
+
+    private val _pendingPaste = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val pendingPaste: kotlinx.coroutines.flow.StateFlow<String?> = _pendingPaste
+    fun requestPaste(text: String) { _pendingPaste.value = text }
+    fun cancelPaste() { _pendingPaste.value = null }
+    internal suspend fun transcriptSnapshot(): String = recentTranscript(1_000_000)
+
     private suspend fun recentTranscript(maxChars: Int = AGENT_TRANSCRIPT_CHARS): String =
         withContext(Dispatchers.Main.immediate) {
             val limit = maxChars.coerceAtLeast(1)
@@ -290,6 +318,7 @@ internal class TerminalSession(
     }
 
     fun close() {
+        cancelPaste()
         if (!closed.compareAndSet(false, true)) return
         onStatus(TerminalSessionStatus.CLOSED, null, null)
         outbound.close()
@@ -320,7 +349,7 @@ internal class TerminalSession(
             .coerceToText(view.context)
             ?.toString()
             ?.takeIf(String::isNotEmpty)
-            ?.let(emulator::paste)
+            ?.let(::requestPaste)
     }
 
     override fun onBell() {
@@ -400,6 +429,7 @@ internal class TerminalSession(
                     port = snapshot.launchSpec.port,
                     identity = identity,
                     connectionId = snapshot.id,
+                    jumpHostId = snapshot.launchSpec.jumpHostId,
                     onHostKeyVerification = { record ->
                         onStartupPhase(TerminalStartupPhase.VERIFYING_HOST_KEY)
                         val accepted = onHostKeyVerification(record)
@@ -425,6 +455,10 @@ internal class TerminalSession(
 
                 onStatus(TerminalSessionStatus.RUNNING, null, null)
                 launchWriter(output)
+                snapshot.launchSpec.tmuxSession?.let { name ->
+                    require(name.matches(Regex("[A-Za-z0-9_-]{1,64}")))
+                    write("exec tmux new-session -A -s '$name'\n")
+                }
                 readRemote(channel, input)
             } catch (error: Throwable) {
                 if (!closed.get()) {
@@ -440,6 +474,7 @@ internal class TerminalSession(
                 runCatching { sshSession?.disconnect() }
                 shellChannel = null
                 sshSession = null
+                _portForwards.value = emptyList()
                 inbound.close()
                 identity.clearSensitiveData()
             }

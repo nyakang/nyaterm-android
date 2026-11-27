@@ -40,6 +40,8 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.auth.ResolvedSshAuth
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
+import com.nyakang.nyaterm.core.files.DirectorySort
+import com.nyakang.nyaterm.core.files.filterDirectory
 import com.nyakang.nyaterm.core.files.RemoteFileEntry
 import com.nyakang.nyaterm.core.files.RemoteFilesWorkspace
 import com.nyakang.nyaterm.core.files.FilesConnectionStatus
@@ -66,6 +68,21 @@ internal fun RemoteFilesScreen(
 ) {
     val state by filesWorkspace.state.collectAsStateWithLifecycle()
     val drafts by filesWorkspace.editor.drafts.collectAsStateWithLifecycle()
+    var filter by rememberSaveable { mutableStateOf("") }
+    var sort by rememberSaveable { mutableStateOf(DirectorySort.NAME) }
+    var selection by remember { mutableStateOf(emptySet<String>()) }
+    var batchConnectionVersion by remember { mutableStateOf(0L) }
+    var batchEntries by remember { mutableStateOf(emptyList<RemoteFileEntry>()) }
+    var confirmBatchDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(state.host?.id, state.connectedUsername, state.currentPath) { filter = ""; selection = emptySet(); confirmBatchDelete = false }
+    LaunchedEffect(state.entries) { selection = selection.intersect(state.entries.map { it.path.value }.toSet()) }
+    val visibleEntries = remember(state.entries, filter, sort) { filterDirectory(state.entries, filter, sort) }
+    NyaTermDialog(confirmBatchDelete, stringResource(R.string.files_delete_title), stringResource(R.string.files_delete), stringResource(R.string.close),
+        onConfirm = { filesWorkspace.deleteEntries(batchEntries, batchConnectionVersion); selection = emptySet(); confirmBatchDelete = false },
+        onDismiss = { confirmBatchDelete = false }, confirmEnabled = !state.isOperationInProgress && selection.isNotEmpty()) {
+        NyaTermText(stringResource(R.string.files_batch_delete_hint))
+        NyaTermText(selection.joinToString("\n"), modifier = Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()))
+    }
     var showDrafts by rememberSaveable { mutableStateOf(false) }
     var showTransfers by rememberSaveable { mutableStateOf(false) }
     var confirmDisconnect by rememberSaveable { mutableStateOf(false) }
@@ -278,7 +295,7 @@ internal fun RemoteFilesScreen(
     }
 
     val connected = state.status == FilesConnectionStatus.CONNECTED
-    val headerHeight = if (connected) 144.dp else 64.dp
+    val headerHeight = if (connected) 252.dp else 64.dp
 
     NyaTermPageFrame(
         padding = padding,
@@ -340,6 +357,13 @@ internal fun RemoteFilesScreen(
                         onNavigateUp = filesWorkspace::navigateUp,
                         onNavigatePath = filesWorkspace::navigateToInput,
                     )
+                    FilesBrowseTools(
+                        hostKey = "${state.host?.id}:${state.connectedUsername}@${state.host?.hostname}:${state.host?.port}",
+                        path = state.currentPath?.value.orEmpty(), query = filter, onQuery = { filter = it }, sort = sort, onSort = { sort = it },
+                        onNavigate = filesWorkspace::navigateToInput, selectionCount = selection.size,
+                        onSelectAll = { selection = visibleEntries.map { it.path.value }.toSet() }, onClear = { selection = emptySet() },
+                        onDelete = { batchEntries = state.entries.filter { it.path.value in selection }; batchConnectionVersion = filesWorkspace.connectionVersion; confirmBatchDelete = true }, enabled = !state.isOperationInProgress && !state.isLoadingDirectory,
+                    )
                 }
             }
         },
@@ -365,18 +389,23 @@ internal fun RemoteFilesScreen(
             FilesConnectionStatus.CONNECTED -> {
                 Box(modifier = Modifier.fillMaxSize()) {
                     FilesDirectoryContent(
-                        entries = state.entries,
+                        entries = visibleEntries,
+                        filtered = filter.isNotEmpty(),
+                        selectedPaths = selection,
                         isLoading = state.isLoadingDirectory,
                         errorMessage = state.errorMessage,
                         padding = contentPadding,
                         onEntryClick = { entry ->
-                            if (entry.isDirectory) {
+                            if (selection.isNotEmpty()) {
+                                selection = if (entry.path.value in selection) selection - entry.path.value else selection + entry.path.value
+                            } else if (entry.isDirectory) {
                                 filesWorkspace.open(entry)
                             } else {
                                 actionEntry = entry
                             }
                         },
-                        onEntryLongClick = { actionEntry = it },
+                        onEntryLongClick = { selection = selection + it.path.value },
+                        onEntryActions = { actionEntry = it; renameName = it.name },
                         onDismissError = filesWorkspace::clearError,
                     )
                     FilesCreateFab(

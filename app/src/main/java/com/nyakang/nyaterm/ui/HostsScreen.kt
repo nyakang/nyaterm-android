@@ -69,18 +69,26 @@ internal fun HostsScreen(
     hostsReady: Boolean,
     onOpenHost: suspend (HostProfile, ResolvedSshIdentity) -> Unit,
     onSaveHost: (HostProfile) -> Unit,
+    onAddKey: suspend (String, String, String) -> Boolean,
     onSaveHostFromEditor: (HostProfile, String?) -> Unit,
     onReplaceHosts: (List<HostProfile>) -> Unit,
     onImportBackup: suspend (Uri, String) -> NyaBackupImportResult,
+    onApplyBackup: suspend (NyaBackupImportResult, com.nyakang.nyaterm.core.backup.BackupMergeMode) -> Unit,
+    onExportBackup: suspend (Uri, String) -> Unit,
     onReplaceCategories: (List<String>) -> Unit,
     onResolveHostIdentity: suspend (HostProfile) -> ResolvedSshIdentity,
     onOpenSecurity: () -> Unit,
 ) {
+    var quickConnect by remember { mutableStateOf(false) }
+    var quickInput by remember { mutableStateOf("") }
+    var hostOrder by rememberSaveable { mutableStateOf(0) }
     var showAddHost by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
     var showCategoryManager by rememberSaveable { mutableStateOf(false) }
     var categoryManagerInitialCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    var showExport by remember { mutableStateOf(false) }
+    BackupExportDialog(showExport, { showExport = false }, onExportBackup)
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     var pendingConnectionHost by remember { mutableStateOf<HostProfile?>(null) }
     var showClearHostsDialog by rememberSaveable { mutableStateOf(false) }
@@ -167,6 +175,19 @@ internal fun HostsScreen(
         Toast.makeText(context, R.string.hosts_connection_copied, Toast.LENGTH_SHORT).show()
     }
 
+    val quickHost = remember(quickInput) { runCatching { com.nyakang.nyaterm.core.host.QuickConnect.parse(quickInput) }.getOrNull() }
+    NyaTermDialog(
+        show = quickConnect, title = stringResource(R.string.quick_connect),
+        confirmLabel = stringResource(R.string.hosts_connect_action), dismissLabel = stringResource(R.string.close),
+        confirmEnabled = quickHost != null,
+        onConfirm = { quickHost?.let { connectHost(it) }; quickConnect = false },
+        onDismiss = { quickConnect = false },
+    ) {
+        NyaTermTextField(quickInput, { quickInput = it }, "ssh -p 22 user@host", Modifier.fillMaxWidth())
+        NyaTermText(stringResource(R.string.quick_connect_hint), role = NyaTermTextRole.BODY_SMALL)
+        if (quickInput.isNotBlank() && quickHost == null) NyaTermText(stringResource(R.string.quick_connect_invalid), tone = NyaTermTextTone.ERROR)
+    }
+
     HostConnectionDialog(
         host = pendingConnectionHost,
         onDismiss = { pendingConnectionHost = null },
@@ -178,6 +199,9 @@ internal fun HostsScreen(
         uri = pendingImportUri,
         onDismiss = { pendingImportUri = null },
         onImportBackup = onImportBackup,
+        onApplyBackup = onApplyBackup,
+        existingHosts = hosts,
+        existingAccounts = savedAccounts,
     )
 
     ClearHostsDialog(
@@ -259,7 +283,7 @@ internal fun HostsScreen(
             editingHostId = null
         }
     }
-    val filteredHosts = remember(hosts, searchQuery, selectedCategory) {
+    val filteredHosts = remember(hosts, searchQuery, selectedCategory, hostOrder) {
         val query = searchQuery.trim()
         hosts.filter { host ->
             val categoryMatches = selectedCategory == null || host.category == selectedCategory
@@ -268,8 +292,8 @@ internal fun HostsScreen(
                 host.hostname.contains(query, ignoreCase = true) ||
                 host.username.contains(query, ignoreCase = true) ||
                 host.category?.contains(query, ignoreCase = true) == true
-            categoryMatches && queryMatches
-        }
+            categoryMatches && queryMatches && (hostOrder != 1 || host.favorite) && (hostOrder != 2 || host.lastConnectedAt > 0)
+        }.let { list -> if (hostOrder == 2) list.sortedByDescending { it.lastConnectedAt } else list.sortedByDescending { it.favorite } }
     }
     val hostsHeaderHeight = if (hostsHeaderCompact) 64.dp else 126.dp
 
@@ -290,6 +314,7 @@ internal fun HostsScreen(
                 onImportNya = {
                     importLauncher.launch(arrayOf("*/*"))
                 },
+                onExport = { showExport = true },
                 hasHosts = hosts.isNotEmpty(),
                 onClearHosts = { showClearHostsDialog = true },
             )
@@ -316,14 +341,23 @@ internal fun HostsScreen(
                     Spacer(modifier = Modifier.height(40.dp))
                 }
 
+                item(key = "order") {
+                    androidx.compose.foundation.layout.Row {
+                        listOf(R.string.host_all, R.string.host_favorites, R.string.host_recent).forEachIndexed { index, label ->
+                            NyaTermTextButton(text = (if (hostOrder == index) "✓ " else "") + stringResource(label), onClick = { hostOrder = index })
+                        }
+                    }
+                }
                 if (showAddHost) {
                     item(key = "add-host") {
                         HostEditorCard(
+                            availableHosts = hosts,
                             selectedCategory = selectedCategory,
                             savedAccounts = savedAccounts,
                             sshKeys = sshKeys,
                             otpAccounts = otpAccounts,
                             onSaveHost = onSaveHostFromEditor,
+                            onAddKey = onAddKey,
                             onDismiss = { showAddHost = false },
                         )
                     }
@@ -346,17 +380,20 @@ internal fun HostsScreen(
                     ) { host ->
                         if (editingHostId == host.id) {
                             HostEditorCard(
+                                availableHosts = hosts,
                                 initialHost = host,
                                 selectedCategory = host.category,
                                 savedAccounts = savedAccounts,
                                 sshKeys = sshKeys,
                                 otpAccounts = otpAccounts,
                                 onSaveHost = onSaveHostFromEditor,
+                            onAddKey = onAddKey,
                                 onDismiss = { editingHostId = null },
                             )
                         } else {
                             HostListItem(
                                 host = host,
+                                onToggleFavorite = { onSaveHost(host.copy(favorite = !host.favorite)) },
                                 onConnect = { connectHost(host) },
                                 onEdit = {
                                     showAddHost = false
@@ -366,6 +403,7 @@ internal fun HostsScreen(
                                     onSaveHost(
                                         host.copy(
                                             id = UUID.randomUUID().toString(),
+                                            lastConnectedAt = 0,
                                             name = resources.getString(
                                                 R.string.hosts_duplicate_name,
                                                 host.name,
@@ -385,6 +423,10 @@ internal fun HostsScreen(
             if (hostsReady && hosts.isEmpty() && !showAddHost) {
                 NyaTermPageEmptyState(
                     title = stringResource(R.string.hosts_empty_title),
+                    action = {
+                        NyaTermPrimaryButton(stringResource(R.string.hosts_add), { showAddHost = true })
+                        NyaTermTextButton(stringResource(R.string.quick_connect), { quickConnect = true })
+                    },
                     summary = stringResource(R.string.hosts_empty_summary),
                     icon = Icons.Outlined.Computer,
                     modifier = Modifier
@@ -435,6 +477,7 @@ internal fun HostsScreen(
                     slideOutVertically(targetOffsetY = { it / 2 }),
             ) {
                 HostsQuickActionsFab(
+                    onQuickConnect = { quickConnect = true },
                     onAddHost = {
                         editingHostId = null
                         showAddHost = true

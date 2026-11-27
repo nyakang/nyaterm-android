@@ -700,7 +700,7 @@ class OpenAiCompatibleAgentClient {
         }
     }
 
-    private fun historyWindow(messages: List<AgentMessage>, maxMessages: Int): List<AgentMessage> {
+    internal fun historyWindow(messages: List<AgentMessage>, maxMessages: Int): List<AgentMessage> {
         if (messages.size <= maxMessages) return messages
         var start = messages.size - maxMessages
         val first = messages[start]

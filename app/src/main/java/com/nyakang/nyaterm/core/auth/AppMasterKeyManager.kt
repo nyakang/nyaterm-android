@@ -17,8 +17,8 @@ internal class AppMasterKeyManager(context: Context) {
         Context.MODE_PRIVATE,
     )
 
-    @Synchronized
     fun getOrCreateMasterKey(): ByteArray {
+        synchronized(masterKeyLock) {
         val encoded = preferences.getString(KEY_WRAPPED_MASTER_KEY, null)
         if (encoded != null) {
             return unwrap(Base64.decode(encoded, Base64.NO_WRAP))
@@ -26,10 +26,11 @@ internal class AppMasterKeyManager(context: Context) {
 
         val masterKey = ByteArray(MASTER_KEY_BYTES).also(SecureRandom()::nextBytes)
         val wrapped = wrap(masterKey)
-        preferences.edit()
+        check(preferences.edit()
             .putString(KEY_WRAPPED_MASTER_KEY, Base64.encodeToString(wrapped, Base64.NO_WRAP))
-            .commit()
+            .commit()) { "Could not persist master key" }
         return masterKey
+        }
     }
 
     private fun wrap(masterKey: ByteArray): ByteArray {
@@ -74,6 +75,7 @@ internal class AppMasterKeyManager(context: Context) {
     }
 
     private companion object {
+        val masterKeyLock = Any()
         const val PREFERENCES_NAME = "nya_auth_crypto"
         const val KEY_WRAPPED_MASTER_KEY = "wrapped_master_key"
         const val KEYSTORE_ALIAS = "nyaterm_auth_wrap_v1"

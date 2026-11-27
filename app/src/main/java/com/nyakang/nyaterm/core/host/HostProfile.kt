@@ -7,6 +7,7 @@ enum class HostProtocol {
     SSH,
 }
 
+@kotlinx.serialization.Serializable
 data class HostProfile(
     val id: String,
     val name: String,
@@ -17,9 +18,15 @@ data class HostProfile(
     val category: String? = null,
     val icon: String? = null,
     val iconAutoDetect: Boolean = icon.isNullOrBlank(),
+    val jumpHostId: String? = null,
+    val tmuxSession: String? = null,
+    val favorite: Boolean = false,
+    val lastConnectedAt: Long = 0,
     val auth: SshAuthConfig = SshAuthConfig(),
 ) {
     init {
+        require(tmuxSession == null || tmuxSession.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Invalid tmux session name" }
+        require(jumpHostId != id) { "A host cannot jump through itself" }
         require(id.isNotBlank()) { "Host id must not be blank" }
         require(name.isNotBlank()) { "Host name must not be blank" }
         require(hostname.isNotBlank()) { "Host hostname must not be blank" }
@@ -31,6 +38,6 @@ data class HostProfile(
             host = hostname,
             port = port,
             username = username,
-        )
+        ).copy(jumpHostId = jumpHostId, tmuxSession = tmuxSession)
     }
 }

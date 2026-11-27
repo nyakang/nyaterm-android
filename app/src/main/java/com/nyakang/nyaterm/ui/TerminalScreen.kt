@@ -42,6 +42,7 @@ internal fun TerminalScreen(
     onSwitchSession: (String) -> Unit,
     onOpenFiles: () -> Unit,
     onOpenAgent: () -> Unit,
+    onExplainSelection: (String) -> Unit = {},
     onReconnect: () -> Unit,
     canReconnect: Boolean,
     terminalSettings: TerminalSettings,
@@ -59,6 +60,9 @@ internal fun TerminalScreen(
     var altLocked by rememberSaveable(session.id) { mutableStateOf(false) }
     var scrolledAwayFromBottom by remember(session.id) { mutableStateOf(false) }
     var scrollToBottomRequest by rememberSaveable(session.id) { mutableStateOf(0) }
+    var showTools by remember { mutableStateOf(false) }
+    TerminalToolsDialog(showTools, controller, session.status == TerminalSessionStatus.RUNNING, { showTools = false })
+    TerminalPasteDialog(controller, session.status == TerminalSessionStatus.RUNNING)
     var showErrorDetails by rememberSaveable(session.id) { mutableStateOf(false) }
 
     NyaTermDialog(
@@ -98,6 +102,7 @@ internal fun TerminalScreen(
             onSwitchSession = onSwitchSession,
             onOpenFiles = onOpenFiles,
             onOpenAgent = onOpenAgent,
+            onOpenTools = { showTools = true },
             onClose = onClose,
             onDisconnect = { onDisconnect(session.id) },
             onRemove = { onRemove(session.id) },
@@ -110,6 +115,7 @@ internal fun TerminalScreen(
         ) {
             NyaTermTerminalView(
                 controller = controller,
+                onExplainSelection = onExplainSelection,
                 textSize = terminalSettings.textSize,
                 fontFamily = terminalSettings.fontFamily,
                 palette = terminalPalette,
@@ -185,31 +191,24 @@ internal fun TerminalScreen(
                 ctrlActive = ctrlActive,
                 altActive = altActive,
                 hapticFeedback = terminalSettings.hapticFeedback,
+                compact = terminalSettings.compactExtraKeys,
+                ctrlLocked = ctrlLocked,
+                altLocked = altLocked,
                 onCtrlClick = {
                     ctrlActive = !ctrlActive
                     if (!ctrlActive) ctrlLocked = false
                 },
                 onCtrlLongClick = {
-                    if (ctrlActive) {
-                        ctrlActive = false
-                        ctrlLocked = false
-                    } else {
-                        ctrlActive = true
-                        ctrlLocked = true
-                    }
+                    ctrlLocked = !ctrlLocked
+                    ctrlActive = ctrlLocked
                 },
                 onAltClick = {
                     altActive = !altActive
                     if (!altActive) altLocked = false
                 },
                 onAltLongClick = {
-                    if (altActive) {
-                        altActive = false
-                        altLocked = false
-                    } else {
-                        altActive = true
-                        altLocked = true
-                    }
+                    altLocked = !altLocked
+                    altActive = altLocked
                 },
                 onModifierConsumed = {
                     if (!ctrlLocked) ctrlActive = false

@@ -27,6 +27,9 @@ import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.AudioFile
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.CoPresent
@@ -339,17 +342,20 @@ internal fun FilesPathBar(
 @Composable
 internal fun FilesDirectoryContent(
     entries: List<RemoteFileEntry>,
+    filtered: Boolean = false,
+    selectedPaths: Set<String> = emptySet(),
     isLoading: Boolean,
     errorMessage: String?,
     padding: PaddingValues,
     onEntryClick: (RemoteFileEntry) -> Unit,
     onEntryLongClick: (RemoteFileEntry) -> Unit,
     onDismissError: () -> Unit,
+    onEntryActions: (RemoteFileEntry) -> Unit = onEntryLongClick,
 ) {
     if (entries.isEmpty() && !isLoading && errorMessage == null) {
         NyaTermPageEmptyState(
-            title = stringResource(R.string.files_folder_empty_title),
-            summary = stringResource(R.string.files_folder_empty_summary),
+            title = stringResource(if (filtered) R.string.hosts_no_matches_title else R.string.files_folder_empty_title),
+            summary = stringResource(if (filtered) R.string.files_filter_empty else R.string.files_folder_empty_summary),
             icon = Icons.Outlined.Folder,
             modifier = Modifier
                 .fillMaxSize()
@@ -431,7 +437,9 @@ internal fun FilesDirectoryContent(
                 fileSummary(entry)
             }
             NyaTermListItem(
-                title = entry.name,
+                modifier = Modifier.semantics { selected = entry.path.value in selectedPaths },
+                trailingContent = { FilesHeaderButton(Icons.Outlined.MoreVert, stringResource(R.string.hosts_more_actions), onClick = { onEntryActions(entry) }) },
+                title = (if (entry.path.value in selectedPaths) "✓ " else "") + entry.name,
                 summary = summary,
                 leadingContent = {
                     NyaTermIcon(

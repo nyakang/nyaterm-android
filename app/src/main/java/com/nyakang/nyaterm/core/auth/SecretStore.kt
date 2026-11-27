@@ -30,7 +30,7 @@ class SecretStore internal constructor(
             .put("nonce", Base64.encodeToString(nonce, Base64.NO_WRAP))
             .put("ciphertext", Base64.encodeToString(ciphertext, Base64.NO_WRAP))
             .toString()
-        preferences.edit().putString(id, payload).commit()
+        check(preferences.edit().putString(id, payload).commit()) { "Could not persist secret" }
         return id
     }
 

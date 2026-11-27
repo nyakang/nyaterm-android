@@ -81,6 +81,7 @@ internal fun TerminalToolbar(
     onSwitchSession: (String) -> Unit,
     onOpenFiles: () -> Unit,
     onOpenAgent: () -> Unit,
+    onOpenTools: () -> Unit,
     onClose: () -> Unit,
     onDisconnect: () -> Unit,
     onRemove: () -> Unit,
@@ -120,6 +121,7 @@ internal fun TerminalToolbar(
         )
         TerminalOverflowMenu(
             terminalActive = terminalActive,
+            onOpenTools = onOpenTools,
             canOpenFiles = session.status == TerminalSessionStatus.RUNNING,
             palette = palette,
             onOpenFiles = onOpenFiles,
@@ -267,6 +269,7 @@ internal fun TerminalScrollToBottomButton(
 
 @Composable
 private fun TerminalOverflowMenu(
+    onOpenTools: () -> Unit,
     terminalActive: Boolean,
     canOpenFiles: Boolean,
     palette: NyaTerminalPalette,
@@ -293,6 +296,7 @@ private fun TerminalOverflowMenu(
                 properties = PopupProperties(focusable = true),
             ) {
                 NyaTermCard(modifier = Modifier.width(190.dp)) {
+                    NyaTermListItem(title = stringResource(R.string.terminal_tools), onClick = { expanded = false; onOpenTools() })
                     NyaTermListItem(
                         title = stringResource(R.string.files_open_for_session),
                         icon = Icons.Outlined.Folder,

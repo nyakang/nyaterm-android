@@ -63,6 +63,7 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun HostsQuickActionsFab(
+    onQuickConnect: () -> Unit,
     onAddHost: () -> Unit,
     onOpenSecurity: () -> Unit,
 ) {
@@ -95,6 +96,10 @@ internal fun HostsQuickActionsFab(
                 properties = PopupProperties(focusable = true),
             ) {
                 NyaTermCard(modifier = Modifier.width(220.dp)) {
+                    NyaTermListItem(title = stringResource(R.string.quick_connect), onClick = {
+                        expanded = false
+                        onQuickConnect()
+                    })
                     NyaTermListItem(
                         title = stringResource(R.string.hosts_add),
                         icon = Icons.Outlined.Add,
@@ -124,6 +129,7 @@ internal fun HostsHeader(
     compact: Boolean,
     onSearchFromCompactHeader: () -> Unit,
     onImportNya: () -> Unit,
+    onExport: () -> Unit,
     hasHosts: Boolean,
     onClearHosts: () -> Unit,
 ) {
@@ -145,6 +151,7 @@ internal fun HostsHeader(
 
             HostsOverflowMenu(
                 onImportNya = onImportNya,
+                onExport = onExport,
                 hasHosts = hasHosts,
                 onClearHosts = onClearHosts,
             )
@@ -344,6 +351,7 @@ private fun HeaderIconButton(
 @Composable
 private fun HostsOverflowMenu(
     onImportNya: () -> Unit,
+    onExport: () -> Unit,
     hasHosts: Boolean,
     onClearHosts: () -> Unit,
 ) {
@@ -364,6 +372,7 @@ private fun HostsOverflowMenu(
                 properties = PopupProperties(focusable = true),
             ) {
                 NyaTermCard(modifier = Modifier.width(220.dp)) {
+                    NyaTermListItem(title = stringResource(R.string.backup_export), onClick = { expanded = false; onExport() })
                     NyaTermListItem(
                         title = stringResource(R.string.hosts_import_nya),
                         icon = Icons.Outlined.FileOpen,

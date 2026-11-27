@@ -322,6 +322,31 @@ internal class RemoteFilesWorkspace(
         }
     }
 
+    val connectionVersion: Long get() = connectionAttempt
+
+    fun deleteEntries(entries: List<RemoteFileEntry>, expectedConnectionVersion: Long) {
+        if (connectionAttempt != expectedConnectionVersion) {
+            _state.update { it.copy(errorMessage = appContext.getString(R.string.files_selection_expired)) }
+            return
+        }
+        val allowed = _state.value.entries.map { it.path }.toSet()
+        val targets = entries.filter { it.path in allowed }.distinctBy { it.path }
+        if (targets.isEmpty()) return
+        mutateCurrentDirectory {
+            // Sequential, stop on first failure; report its path and refresh partial results.
+            for (entry in targets) {
+                try { delete(entry.path) }
+                catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                catch (e: Exception) {
+                    runCatching { list(requireCurrentPath()) }.getOrNull()?.let { updated ->
+                        _state.update { it.copy(entries = updated) }
+                    }
+                    throw IllegalStateException("${entry.path}: ${e.message}", e)
+                }
+            }
+        }
+    }
+
     fun delete(entry: RemoteFileEntry) {
         mutateCurrentDirectory {
             delete(entry.path)

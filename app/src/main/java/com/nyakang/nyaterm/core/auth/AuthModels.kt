@@ -35,6 +35,7 @@ enum class OtpAlgorithm {
     SHA512,
 }
 
+@kotlinx.serialization.Serializable
 data class SshAuthConfig(
     val mode: SshAuthMode = SshAuthMode.PASSWORD,
     val accountId: String? = null,

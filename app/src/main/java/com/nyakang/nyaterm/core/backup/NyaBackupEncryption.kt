@@ -18,6 +18,26 @@ internal object NyaBackupEncryption {
     private const val ITERATIONS = 2
     private const val LANES = 1
 
+    fun encrypt(plaintext: ByteArray, masterPassword: String): ByteArray {
+        require(masterPassword.trim().length >= 12) { "Use at least 12 characters" }
+        val random = java.security.SecureRandom()
+        val header = ByteBuffer.allocate(HEADER_BYTES).order(ByteOrder.LITTLE_ENDIAN)
+            .put(magic).put(2.toByte()).put(1.toByte()).putInt(MEMORY_KIB).putInt(ITERATIONS).putInt(LANES)
+            .put(ByteArray(16).also(random::nextBytes)).put(ByteArray(12).also(random::nextBytes)).array()
+        val password = masterPassword.trim().toByteArray(Charsets.UTF_8)
+        val key = ByteArray(32)
+        val params = Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)
+            .withVersion(Argon2Parameters.ARGON2_VERSION_13).withMemoryAsKB(MEMORY_KIB)
+            .withIterations(ITERATIONS).withParallelism(LANES).withSalt(header.copyOfRange(22, 38)).build()
+        try {
+            Argon2BytesGenerator().apply { init(params) }.generateBytes(password, key)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, header, 38, 12))
+            cipher.updateAAD(header)
+            return header + cipher.doFinal(plaintext)
+        } finally { password.fill(0); key.fill(0); params.clear() }
+    }
+
     fun decrypt(envelope: ByteArray, masterPassword: String): ByteArray {
         val password = masterPassword.trim()
         if (password.isEmpty() || envelope.size < 28) invalidFile()

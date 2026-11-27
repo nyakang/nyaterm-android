@@ -55,6 +55,7 @@ enum class AgentCommandStatus {
     FAILED,
 }
 
+@kotlinx.serialization.Serializable
 data class AgentCommandProposal(
     val id: String = UUID.randomUUID().toString(),
     val command: String,
@@ -66,6 +67,7 @@ data class AgentCommandProposal(
     val output: String? = null,
 )
 
+@kotlinx.serialization.Serializable
 data class AgentMessage(
     val id: String = UUID.randomUUID().toString(),
     val role: AgentMessageRole,

@@ -81,6 +81,13 @@ class NyaTermWorkspaceViewModel(
         _state.value = loaded
     }
 
+    fun recordConnection(hostId: String) {
+        _state.update { current ->
+            current.copy(hosts = current.hosts.map { host -> if (host.id == hostId) host.copy(lastConnectedAt = System.currentTimeMillis()) else host })
+        }
+        viewModelScope.launch(Dispatchers.IO) { hostRepository.save(_state.value.hosts) }
+    }
+
     fun saveHost(host: HostProfile) {
         val updatedHosts = _state.value.hosts.filterNot { it.id == host.id } + host
         _state.update { it.copy(hosts = updatedHosts, hostsReady = true) }
@@ -176,23 +183,39 @@ class NyaTermWorkspaceViewModel(
         }
     }
 
-    suspend fun importBackup(uri: Uri, masterPassword: String): NyaBackupImportResult {
-        val imported = backupImporter.importHosts(uri, masterPassword)
+    suspend fun previewBackup(uri: Uri, masterPassword: String): NyaBackupImportResult =
+        backupImporter.importHosts(uri, masterPassword)
+
+    suspend fun exportBackup(uri: Uri, password: String) =
+        com.nyakang.nyaterm.core.backup.NyaBackupExporter(appContext).export(uri, password)
+
+    suspend fun applyBackup(imported: NyaBackupImportResult, mode: com.nyakang.nyaterm.core.backup.BackupMergeMode) {
+        val current = _state.value
+        val prepared = com.nyakang.nyaterm.core.backup.prepareBackupImport(imported, current.hosts, mode, current.savedAccounts)
+        val merge = mode != com.nyakang.nyaterm.core.backup.BackupMergeMode.REPLACE_ALL
         val installed = withContext(Dispatchers.IO) {
-            val installResult = backupAuthInstaller.install(imported)
-            hostRepository.saveImportedSnapshot(installResult.hosts, imported.categories)
+            val categories = ((if (merge) current.categories else emptyList()) + imported.categories).distinct()
+            val result = backupAuthInstaller.install(prepared, merge) { hosts ->
+                try { hostRepository.saveImportedSnapshot((if (merge) current.hosts else emptyList()) + hosts, categories) }
+                catch (error: Exception) {
+                    hostRepository.saveImportedSnapshot(current.hosts, current.categories)
+                    throw error
+                }
+            }
+            if (!merge) {
+                val obsoleteSecrets = current.hosts.mapNotNull { it.auth.connectionPasswordSecretId } +
+                    current.savedAccounts.mapNotNull { it.passwordSecretId } +
+                    current.sshKeys.flatMap { listOfNotNull(it.privateKeySecretId, it.passphraseSecretId, it.certificateSecretId) } +
+                    current.otpAccounts.map { it.secretId }
+                obsoleteSecrets.distinct().forEach { runCatching { secretStore.delete(it) } }
+            }
             NyaTermWorkspaceState(
-                hosts = installResult.hosts,
-                categories = imported.categories,
-                savedAccounts = authRepository.loadAccounts(),
-                sshKeys = authRepository.loadKeys(),
-                otpAccounts = authRepository.loadOtpAccounts(),
-                knownHosts = knownHostRepository.list(),
-                hostsReady = true,
+                hosts = (if (merge) current.hosts else emptyList()) + result.hosts, categories = categories,
+                savedAccounts = authRepository.loadAccounts(), sshKeys = authRepository.loadKeys(),
+                otpAccounts = authRepository.loadOtpAccounts(), knownHosts = knownHostRepository.list(), hostsReady = true,
             )
         }
         _state.value = installed
-        return imported
     }
 
     suspend fun resolveHostIdentity(host: HostProfile): ResolvedSshIdentity =

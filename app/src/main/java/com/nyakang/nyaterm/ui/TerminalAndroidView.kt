@@ -8,6 +8,7 @@ import com.nyakang.nyaterm.core.terminal.TerminalSession
 @Composable
 internal fun NyaTermTerminalView(
     controller: TerminalSession,
+    onExplainSelection: ((String) -> Unit)? = null,
     textSize: Int,
     fontFamily: TerminalFontFamily,
     palette: NyaTerminalPalette,
@@ -26,6 +27,7 @@ internal fun NyaTermTerminalView(
                 setOnTextSizeChange(onTextSizeChange)
                 setOnScrolledAwayFromBottomChanged(onScrolledAwayFromBottomChanged)
                 setTerminalFontFamily(fontFamily)
+                this.onExplainSelection = onExplainSelection
                 attach(controller)
                 setTerminalTextSize(textSize)
                 setTerminalPalette(palette)
@@ -41,6 +43,7 @@ internal fun NyaTermTerminalView(
             view.setOnTextSizeChange(onTextSizeChange)
             view.setOnScrolledAwayFromBottomChanged(onScrolledAwayFromBottomChanged)
             view.setTerminalFontFamily(fontFamily)
+            view.onExplainSelection = onExplainSelection
             view.attach(controller)
             view.setTerminalTextSize(textSize)
             view.setTerminalPalette(palette)

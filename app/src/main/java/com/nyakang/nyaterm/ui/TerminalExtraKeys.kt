@@ -1,6 +1,12 @@
 package com.nyakang.nyaterm.ui
 
 import android.view.HapticFeedbackConstants
+import androidx.compose.ui.semantics.*
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.res.stringResource
+import com.nyakang.nyaterm.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -33,10 +39,15 @@ import androidx.compose.ui.unit.sp
 import com.nyakang.nyaterm.core.terminal.TerminalKeySequences
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 
+private val LocalCompactKeys = staticCompositionLocalOf { false }
+
 @Composable
 internal fun TerminalExtraKeysBar(
     controller: TerminalSession,
     palette: NyaTerminalPalette,
+    compact: Boolean,
+    ctrlLocked: Boolean,
+    altLocked: Boolean,
     ctrlActive: Boolean,
     altActive: Boolean,
     hapticFeedback: Boolean,
@@ -85,6 +96,7 @@ internal fun TerminalExtraKeysBar(
     // history navigation never inserts stray characters.
     val separatorColor = palette.foreground.copy(alpha = 0.06f)
         .compositeOver(palette.background)
+    CompositionLocalProvider(LocalCompactKeys provides compact) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -166,7 +178,7 @@ internal fun TerminalExtraKeysBar(
                 onClick = { sendLiteral("\t") },
             )
             TerminalExtraKey(
-                label = "CTRL",
+                label = if (ctrlLocked) "CTRL •" else "CTRL",
                 modifier = Modifier.weight(1f),
                 palette = palette,
                 hapticFeedback = hapticFeedback,
@@ -175,7 +187,7 @@ internal fun TerminalExtraKeysBar(
                 onLongClick = onCtrlLongClick,
             )
             TerminalExtraKey(
-                label = "ALT",
+                label = if (altLocked) "ALT •" else "ALT",
                 modifier = Modifier.weight(1f),
                 palette = palette,
                 hapticFeedback = hapticFeedback,
@@ -197,6 +209,7 @@ internal fun TerminalExtraKeysBar(
             )
         }
     }
+    }
 }
 
 @Composable
@@ -211,6 +224,9 @@ private fun TerminalExtraKey(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val compact = LocalCompactKeys.current
+    val activeDescription = stringResource(if (label.endsWith("•")) R.string.terminal_key_locked else if (selected) R.string.terminal_key_active else R.string.terminal_key_inactive)
+    val longPressLabel = stringResource(R.string.terminal_key_long_press)
     val view = LocalView.current
     var pressed by remember { mutableStateOf(false) }
     var swipeArmed by remember { mutableStateOf(false) }
@@ -236,7 +252,16 @@ private fun TerminalExtraKey(
     }
     Box(
         modifier = modifier
-            .height(33.dp)
+            .height(if (compact) 33.dp else 48.dp)
+            .semantics {
+                role = Role.Button
+                contentDescription = label
+                this.selected = selected
+                if (label.startsWith("CTRL") || label.startsWith("ALT")) stateDescription = activeDescription
+                onClick { currentOnClick(); true }
+                if (onLongClick != null) onLongClick(label = longPressLabel) { currentOnLongClick?.invoke(); true }
+                if (onSwipeUp != null) customActions = listOf(CustomAccessibilityAction(swipeUpLabel.orEmpty()) { currentOnSwipeUp?.invoke(); true })
+            }
             .background(background)
             .pointerInput(swipeThresholdPx) {
                 awaitEachGesture {

@@ -151,6 +151,13 @@ fun NyaTermSettingsScreen(
                     icon = Icons.Rounded.Terminal,
                 )
                 NyaTermSwitchPreference(
+                    title = stringResource(R.string.terminal_compact_keys),
+                    summary = stringResource(R.string.terminal_key_hint),
+                    checked = terminalSettings.compactExtraKeys,
+                    onCheckedChange = terminalSettingsState::setCompactExtraKeys,
+                    icon = Icons.Rounded.Terminal,
+                )
+                NyaTermSwitchPreference(
                     title = stringResource(R.string.terminal_haptic_feedback),
                     summary = stringResource(R.string.terminal_haptic_feedback_summary),
                     checked = terminalSettings.hapticFeedback,
