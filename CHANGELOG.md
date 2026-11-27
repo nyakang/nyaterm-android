@@ -2,6 +2,20 @@
 
 All notable changes to NyaTerm Android will be documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Session-specific Agent conversations and input drafts retained in memory across switching and disconnection, with offline reading and a confirmation before clearing a conversation.
+- A terminal shortcut to the selected session's Agent, a return-to-terminal action, and explicit host/user/port labels in the terminal, file browser and Agent.
+- Reconnect actions for ended sessions using saved host credentials or a newly entered password, retaining the previous output and normal SSH host-key checks. Reconnection starts a new shell and keeps the previous Agent conversation separate.
+
+### Fixed
+
+- Prevent disconnected sessions from being silently replaced by another Agent execution target; disable command approval and sending for unavailable sessions.
+- Discard canceled streaming replies before allowing a session switch.
+- Display the resolved SSH account username when it differs from the saved host username.
+
 ## [0.1.0-alpha.1] - 2026-11-27
 
 First public alpha baseline.

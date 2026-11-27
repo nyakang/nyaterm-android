@@ -75,6 +75,7 @@ NyaTerm Android is the native Android client for [NyaTerm](https://nyaterm.app).
 - **Native terminal** — powered by JSch and Termux Terminal Emulator, with terminal resizing, scrollback, text selection, and copy/paste.
 - **Mobile input** — extra keys for Esc, Tab, Ctrl-C, and arrows, plus configurable fonts, text size, terminal colors, and haptic feedback.
 - **Multiple sessions** — view and switch between active sessions, with a foreground service to maintain background connections.
+- **Reconnect** — reconnect from an ended terminal or the session list using saved host settings, entering a password again when needed. A new shell is created and previous session output is retained.
 - **Host management** — save SSH connections, browse by category, search hosts, and choose operating system or distribution icons.
 - **Authentication management** — password, SSH private key, and OTP support, with centralized accounts, keys, and trusted host identities.
 
@@ -98,6 +99,7 @@ The Agent uses terminal context from the selected SSH session to explain output,
 
 - **Custom models** — connect to an OpenAI-compatible Chat Completions API with your own base URL, model, and API key.
 - **Streaming responses** — Markdown rendering, native tool calls, and a JSON compatibility protocol.
+- **Session continuity** — open the current terminal in Agent and keep separate conversations and drafts for each session. Disconnected conversations remain readable and drafts editable. History is held in memory only and does not survive process termination; a reconnected session starts a separate conversation.
 - **Command approval** — distinguishes read-only, modifying, and dangerous commands, with separate handling for sensitive reads.
 - **Execution policies** — strict, balanced, or permissive policies, with configurable automatic execution steps, terminal context, and conversation length.
 
