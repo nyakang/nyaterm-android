@@ -79,9 +79,14 @@ NyaTerm Android is the native Android client for [NyaTerm](https://nyaterm.app).
 - **Host management** — save SSH connections, browse by category, search hosts, and choose operating system or distribution icons.
 - **Authentication management** — password, SSH private key, and OTP support, with centralized accounts, keys, and trusted host identities.
 
+- **Productivity** — favorites, recent hosts, quick connect, scrollback snapshot search, parameterized snippets, paste preview, and accessible standard/compact extra keys.
+- **Advanced SSH** — saved jump hosts, session-scoped local/remote forwarding, and optional automatic tmux attachment. Wide windows and separating folds support a session-list/terminal split view.
+
+See [workflow controls and limits](docs/workflows.md) for entry points, backup scope, and persistence behavior.
+
 ### SFTP files and remote editing
 
-Select an SSH session on the Files page to browse remote directories, create files and folders, rename, delete, upload, and download. Transfer tasks include progress, cancellation, retry after failure, and foreground notifications.
+Select an SSH session on the Files page to browse remote directories, create files and folders, rename, delete, upload, and download. Filter and sort the current directory, bookmark paths, or select multiple entries for confirmed deletion. Transfer tasks include a progress bar, average speed, estimated remaining time, cancellation, retry after failure, and foreground notifications.
 
 Choose **Edit text** from a file's menu to edit remote configuration directly:
 
@@ -89,6 +94,7 @@ Choose **Edit text** from a file's menu to edit remote configuration directly:
 - Syntax highlighting for Shell, JSON, YAML, XML, and JavaScript; plain text for other files.
 - Line numbers, find and replace, undo/redo, indentation, and word wrap.
 - Automatically saved local drafts, recoverable offline through **Editor drafts** on the Files page.
+- Explicit local-draft versus remote-save status, with a bounded line comparison when conflicts occur.
 - Remote change detection before saving, with reload, save-as, or confirmed overwrite when a conflict occurs; symbolic links are read-only.
 
 The editor prefers a temporary file in the same directory followed by atomic replacement. Direct overwrite requires confirmation when that approach is unavailable. See the [remote editor documentation](docs/remote-editor.md) for draft recovery and file attribute preservation limits. Regular file uploads refuse to overwrite existing files.
@@ -99,7 +105,8 @@ The Agent uses terminal context from the selected SSH session to explain output,
 
 - **Custom models** — connect to an OpenAI-compatible Chat Completions API with your own base URL, model, and API key.
 - **Streaming responses** — Markdown rendering, native tool calls, and a JSON compatibility protocol.
-- **Session continuity** — open the current terminal in Agent and keep separate conversations and drafts for each session. Disconnected conversations remain readable and drafts editable. History is held in memory only and does not survive process termination; a reconnected session starts a separate conversation.
+- **Session continuity** — open the current terminal in Agent and keep separate conversations and drafts for each session. Disconnected conversations remain readable and drafts editable. History stays in memory by default; optionally enable encrypted local history for process restart recovery. Restored proposals cannot execute, and a reconnected session starts a separate conversation.
+- **Context review** — review outgoing terminal output and history before sending; explain selected output directly from the terminal selection menu.
 - **Command approval** — distinguishes read-only, modifying, and dangerous commands, with separate handling for sensitive reads.
 - **Execution policies** — strict, balanced, or permissive policies, with configurable automatic execution steps, terminal context, and conversation length.
 
@@ -109,7 +116,7 @@ Commands run through a separate SSH execution channel and use exit codes to dete
 
 Import NyaTerm **`.nya` backups**, including Argon2id-encrypted GPUI backups and legacy Tauri / Dragonfly backups.
 
-Restore SSH hosts, groups, account passwords, SSH keys, and OTP entries while preserving authentication source settings. Unsupported connection types are skipped. The Android edition currently supports backup import.
+Restore SSH hosts, groups, account passwords, SSH keys, and OTP entries while preserving authentication source settings. Unsupported connection types are skipped. Android can also export encrypted `.nyaa` backups. Imports now show a preview with merge, skip matching endpoints, or replace options. `.nyaa` is an Android format, not a desktop compatibility promise.
 
 ### Make it yours
 

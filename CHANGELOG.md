@@ -6,11 +6,21 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ### Added
 
+- Host favorites, recent successful connections, SSH quick connect, inline key import and actionable form validation.
+- Terminal scrollback search, parameterized snippets, paste confirmation, accessible modifier locking and standard/compact key sizes.
+- Directory filtering/sorting, per-connection bookmarks, multi-select deletion, transfer speed/ETA and editor conflict previews.
+- Encrypted Android `.nyaa` exports, import previews and merge strategies with isolated credential IDs and failure rollback.
+- Optional encrypted Agent history, host search, explicit Markdown conversation export, outgoing-context review and explanation of selected terminal text.
+- Saved SSH jump chains with per-hop host-key verification, local/remote forwarding, tmux attachment and fold-aware terminal panes.
+
 - Session-specific Agent conversations and input drafts retained in memory across switching and disconnection, with offline reading and a confirmation before clearing a conversation.
 - A terminal shortcut to the selected session's Agent, a return-to-terminal action, and explicit host/user/port labels in the terminal, file browser and Agent.
 - Reconnect actions for ended sessions using saved host credentials or a newly entered password, retaining the previous output and normal SSH host-key checks. Reconnection starts a new shell and keeps the previous Agent conversation separate.
 
 ### Fixed
+
+- Preserve authentication data when an import fails instead of clearing secrets before installation.
+- Serialize first creation of the application master key across repository instances and check durable secret writes.
 
 - Prevent disconnected sessions from being silently replaced by another Agent execution target; disable command approval and sending for unavailable sessions.
 - Discard canceled streaming replies before allowing a session switch.
