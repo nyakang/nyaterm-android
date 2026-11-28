@@ -12,6 +12,8 @@ enum class NyaBackupImportError {
     FILE_TOO_LARGE,
     READ_FAILED,
     CREDENTIALS_FAILED,
+    COMMANDS_MISSING,
+    AMBIGUOUS_COMMANDS,
 }
 
 class NyaBackupImportException(
@@ -58,4 +60,7 @@ data class NyaBackupImportResult(
     val sshKeys: List<NyaImportedSshKey>,
     val otpAccounts: List<NyaImportedOtp>,
     val skippedConnections: Int,
+    val quickCommands: com.nyakang.nyaterm.core.commands.QuickCommandLibrary? = null,
+    @kotlinx.serialization.Transient
+    val commandMergeMode: com.nyakang.nyaterm.core.commands.QuickCommandMergeMode = com.nyakang.nyaterm.core.commands.QuickCommandMergeMode.SKIP_EXISTING,
 )

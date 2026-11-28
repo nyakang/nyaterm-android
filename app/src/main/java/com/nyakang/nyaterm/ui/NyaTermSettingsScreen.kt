@@ -27,6 +27,7 @@ fun NyaTermSettingsScreen(
     terminalSettingsState: TerminalSettingsState,
     onOpenTheme: () -> Unit,
     onOpenSecurity: () -> Unit,
+    onOpenCommands: () -> Unit = {},
 ) {
     val settings = appearanceState.value
     val terminalSettings = terminalSettingsState.value
@@ -105,6 +106,11 @@ fun NyaTermSettingsScreen(
                     icon = Icons.Rounded.Security,
                     onClick = onOpenSecurity,
                 )
+            }
+
+            NyaTermCard(modifier = Modifier.fillMaxWidth()) {
+                NyaTermListItem(title = stringResource(R.string.qc_title), summary = stringResource(R.string.qc_summary),
+                    icon = Icons.Rounded.Terminal, onClick = onOpenCommands)
             }
 
             NyaTermCard(modifier = Modifier.fillMaxWidth()) {

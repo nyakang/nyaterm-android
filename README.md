@@ -79,7 +79,7 @@ NyaTerm Android is the native Android client for [NyaTerm](https://nyaterm.app).
 - **Host management** — save SSH connections, browse by category, search hosts, and choose operating system or distribution icons.
 - **Authentication management** — password, SSH private key, and OTP support, with centralized accounts, keys, and trusted host identities.
 
-- **Productivity** — favorites, recent hosts, quick connect, scrollback snapshot search, parameterized snippets, paste preview, and accessible standard/compact extra keys.
+- **Productivity** — favorites, recent hosts, quick connect, scrollback snapshot search, a categorized quick-command library with desktop backup import, parameter and send previews, and accessible standard/compact extra keys.
 - **Advanced SSH** — saved jump hosts, session-scoped local/remote forwarding, and optional automatic tmux attachment. Wide windows and separating folds support a session-list/terminal split view.
 
 See [workflow controls and limits](docs/workflows.md) for entry points, backup scope, and persistence behavior.
@@ -116,7 +116,7 @@ Commands run through a separate SSH execution channel and use exit codes to dete
 
 Import NyaTerm **`.nya` backups**, including Argon2id-encrypted GPUI backups and legacy Tauri / Dragonfly backups.
 
-Restore SSH hosts, groups, account passwords, SSH keys, and OTP entries while preserving authentication source settings. Unsupported connection types are skipped. Android can also export encrypted `.nyaa` backups. Imports now show a preview with merge, skip matching endpoints, or replace options. `.nyaa` is an Android format, not a desktop compatibility promise.
+Restore SSH hosts, groups, account passwords, SSH keys, and OTP entries while preserving authentication source settings. Import quick commands separately from Settings → Quick commands, without restoring hosts or credentials; see [quick commands](docs/quick-commands.md). Unsupported connection types are skipped. Android can also export encrypted `.nyaa` backups. Imports now show a preview with merge, skip matching endpoints, or replace options. `.nyaa` is an Android format, not a desktop compatibility promise.
 
 ### Make it yours
 

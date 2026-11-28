@@ -76,6 +76,7 @@ internal class NyaBackupExporter(private val context: Context) {
                             )
                         },
                     skippedConnections = 0,
+                    quickCommands = com.nyakang.nyaterm.core.commands.QuickCommandRepository(context).load(),
                 )
             val plain = AndroidBackupCodec.encode(result)
             try {

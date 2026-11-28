@@ -5,6 +5,9 @@ import java.util.UUID
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 
 /** Android portable format inside the existing authenticated Argon2id/AES-GCM envelope. */
 internal object AndroidBackupCodec {
@@ -32,7 +35,15 @@ internal object AndroidBackupCodec {
         return result
     }
 
+    fun decodeCommands(bytes: ByteArray): com.nyakang.nyaterm.core.commands.QuickCommandLibrary? {
+        require(isNative(bytes))
+        val root = json.parseToJsonElement(String(bytes, marker.size, bytes.size - marker.size, Charsets.UTF_8)).jsonObject
+        val commands = root["quickCommands"]?.takeUnless { it == JsonNull } ?: return null
+        return json.decodeFromJsonElement<com.nyakang.nyaterm.core.commands.QuickCommandLibrary>(commands).validate()
+    }
+
     private fun validate(result: NyaBackupImportResult) {
+        result.quickCommands?.validate()
         require(result.hosts.map { it.id }.distinct().size == result.hosts.size)
         require(result.accounts.map { it.id }.distinct().size == result.accounts.size)
         require(result.sshKeys.map { it.id }.distinct().size == result.sshKeys.size)

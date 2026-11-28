@@ -169,6 +169,12 @@ internal fun HostsImportDialog(
                         result.otpAccounts.size,
                     )
                 )
+                result.quickCommands?.let { commands ->
+                    NyaTermText(stringResource(R.string.qc_import_summary, commands.commands.size, commands.categories.size))
+                    if (mode == BackupMergeMode.REPLACE_ALL) {
+                        NyaTermText(stringResource(R.string.qc_full_replace), tone = NyaTermTextTone.ERROR)
+                    } else QuickCommandConflictChoice(result.commandMergeMode, !busy) { preview = result.copy(commandMergeMode = it) }
+                }
                 val conflicts =
                     result.hosts.count { candidate ->
                         val endpoint =

@@ -2,6 +2,8 @@ package com.nyakang.nyaterm.core.workspace
 
 import android.content.Context
 import android.net.Uri
+import com.nyakang.nyaterm.core.commands.*
+import kotlinx.serialization.json.JsonPrimitive
 import com.nyakang.nyaterm.core.auth.*
 import com.nyakang.nyaterm.core.backup.*
 import com.nyakang.nyaterm.core.host.HostProfile
@@ -17,6 +19,7 @@ class WorkspaceRepository(context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val queue = RepositoryQueue(scope)
     private val hosts = HostRepository(appContext)
+    private val commands = QuickCommandRepository(appContext)
     private val auth = AuthRepository(appContext)
     private val secrets = SecretStore(appContext)
     private val knownHosts = KnownHostRepository(appContext)
@@ -36,6 +39,7 @@ class WorkspaceRepository(context: Context) {
             otpAccounts = auth.loadOtpAccounts(),
             knownHosts = knownHosts.list(),
             hostsReady = true,
+            quickCommands = commands.load(),
         )
     }
 
@@ -160,7 +164,62 @@ class WorkspaceRepository(context: Context) {
     }
 
     suspend fun applyBackup(imported: NyaBackupImportResult, mode: BackupMergeMode) {
-        submit { backup.applyBackup(imported, mode) }.await()
+        submit {
+            val before = _state.value.quickCommands
+            val next = imported.quickCommands?.let {
+                if (mode == BackupMergeMode.REPLACE_ALL) it else mergeQuickCommands(before, it, imported.commandMergeMode)
+            } ?: before
+            // Persist commands first, roll back if host/credential installation fails.
+            commands.save(next)
+            try { backup.applyBackup(imported, mode) }
+            catch (error: Exception) { commands.save(before); throw error }
+            _state.update { it.copy(quickCommands = next) }
+        }.await()
+    }
+
+    suspend fun previewQuickCommands(uri: Uri, password: String) = NyaBackupImporter(appContext).importCommands(uri, password)
+
+    private fun saveCommands(library: QuickCommandLibrary) {
+        commands.save(library)
+        _state.update { it.copy(quickCommands = library) }
+    }
+
+    suspend fun importQuickCommands(library: QuickCommandLibrary, mode: QuickCommandMergeMode) = submit {
+        val before = _state.value.quickCommands
+        val next = mergeQuickCommands(before, library, mode)
+        saveCommands(next)
+        next.commands.size - before.commands.size
+    }.await()
+
+    suspend fun saveQuickCommand(command: QuickCommand) = submit {
+        val current = _state.value.quickCommands
+        val existing = current.commands.firstOrNull { it.id == command.id }
+        var edited = command.edit("updated_at" to JsonPrimitive(System.currentTimeMillis())).copy(lastUsedAt = existing?.lastUsedAt ?: command.lastUsedAt)
+        existing?.fields?.get("use_count")?.let { edited = edited.edit("use_count" to it) }
+        saveCommands(current.copy(commands = current.commands.filterNot { it.id == command.id } + edited))
+    }.await()
+
+    suspend fun deleteQuickCommand(id: String) = submit {
+        val current = _state.value.quickCommands
+        saveCommands(current.copy(commands = current.commands.filterNot { it.id == id }))
+    }.await()
+
+    suspend fun saveCommandCategory(category: QuickCommandCategory) = submit {
+        val current = _state.value.quickCommands
+        saveCommands(current.copy(categories = current.categories.filterNot { it.id == category.id } + category))
+    }.await()
+
+    suspend fun deleteCommandCategory(id: String) = submit { saveCommands(_state.value.quickCommands.deleteCategory(id)) }.await()
+
+    fun recordQuickCommandUse(id: String) {
+        submit {
+            val current = _state.value.quickCommands
+            saveCommands(current.copy(commands = current.commands.map {
+                if (it.id != id) it else it.edit("use_count" to JsonPrimitive(
+                    ((it.fields["use_count"] as? JsonPrimitive)?.content?.toLongOrNull() ?: 0) + 1
+                )).copy(lastUsedAt = System.currentTimeMillis())
+            }))
+        }
     }
 
     suspend fun resolveHostIdentity(host: HostProfile): ResolvedSshIdentity = submit {

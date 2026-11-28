@@ -29,11 +29,12 @@ def main():
     parser.add_argument("--release", action="store_true", help="test the minified release variant with a disposable debug signature")
     parser.add_argument("--editor", action="store_true", help="run editor instrumentation instead of transfer instrumentation")
     parser.add_argument("--workspace", action="store_true", help="run session workflow and reconnect instrumentation")
+    parser.add_argument("--commands", action="store_true", help="run quick-command import, UI and SSH instrumentation")
     parser.add_argument("--skip-unit", action="store_true", help="only run device checks")
     parser.add_argument("--all-unit", action="store_true", help="run the full application unit-test suite")
     options = parser.parse_args()
-    if options.editor and options.workspace:
-        parser.error("choose either --editor or --workspace")
+    if sum((options.editor, options.workspace, options.commands)) > 1:
+        parser.error("choose one of --editor, --workspace or --commands")
     if options.release and not options.device:
         parser.error("--release requires --device")
     if options.skip_unit and not options.device:
@@ -80,16 +81,16 @@ LogLevel ERROR
                     raise RuntimeError("Temporary SSH server did not start")
                 environment = dict(os.environ, NYATERM_SFTP_TEST_PORT=str(port), NYATERM_SFTP_TEST_IDENTITY=str(client_key))
                 if not options.skip_unit:
-                    selection = [] if options.all_unit else ["--tests", "com.nyakang.nyaterm.core.files.*"]
+                    selection = [] if options.all_unit else (["--tests", "com.nyakang.nyaterm.core.commands.*", "--tests", "com.nyakang.nyaterm.core.backup.*"] if options.commands else ["--tests", "com.nyakang.nyaterm.core.files.*"])
                     run("./gradlew", ":app:testDebugUnitTest", "--rerun", *selection, "--console=plain", env=environment)
                 if options.device:
-                    run_device(options.device, directory, client_key, port, options.editor, options.release, options.workspace)
+                    run_device(options.device, directory, client_key, port, options.editor, options.release, options.workspace, options.commands)
             finally:
                 server.terminate()
                 server.wait(timeout=10)
 
 
-def run_device(serial, directory, client_key, port, editor=False, release=False, workspace=False):
+def run_device(serial, directory, client_key, port, editor=False, release=False, workspace=False, commands=False):
     adb = ["adb", "-s", serial]
     # Never replace even a pre-existing audit app: each run owns only its new installations.
     for package in (APP_ID, APP_ID + ".test"):
@@ -134,17 +135,25 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
         run(*adb, "shell", "pm", "grant", APP_ID, "android.permission.POST_NOTIFICATIONS")
         run(*adb, "reverse", f"tcp:{port}", f"tcp:{port}")
         reversed_port = True
-        # Arguments contain only a disposable test identity. Do not print the command/identity.
+        sample_arguments = []
+        if commands and os.environ.get("NYATERM_TEST_BACKUP") and os.environ.get("NYATERM_TEST_PASSWORD"):
+            remote_sample = f"/sdcard/Android/data/{APP_ID}/files/commands-sample.nya"
+            run(*adb, "shell", "mkdir", "-p", f"/sdcard/Android/data/{APP_ID}/files")
+            run(*adb, "push", os.environ["NYATERM_TEST_BACKUP"], remote_sample)
+            sample_arguments = ["-e", "samplePassword", os.environ["NYATERM_TEST_PASSWORD"]]
+        # Never print the invocation: it can contain the supplied backup password.
+
         result = subprocess.run([
             *adb, "shell", "am", "instrument", "-w", "-r",
-            "-e", "class", ("com.nyakang.nyaterm.ui.WorkspaceDeviceTest" if workspace else "com.nyakang.nyaterm.ui.RemoteEditorDeviceTest" if editor else "com.nyakang.nyaterm.core.files.FileTransferDeviceTest"),
+            "-e", "class", ("com.nyakang.nyaterm.ui.QuickCommandsDeviceTest" if commands else "com.nyakang.nyaterm.ui.WorkspaceDeviceTest" if workspace else "com.nyakang.nyaterm.ui.RemoteEditorDeviceTest" if editor else "com.nyakang.nyaterm.core.files.FileTransferDeviceTest"),
             "-e", "sftpPort", str(port),
             "-e", "sftpUser", getpass.getuser(),
             "-e", "sftpKey", base64.b64encode(client_key.read_bytes()).decode(),
             "-e", "remoteDirectory", str(remote),
+            *sample_arguments,
             APP_ID + ".test/androidx.test.runner.AndroidJUnitRunner",
         ], capture_output=True, text=True, timeout=240)
-        report = ROOT / ("app/build/reports/workspace-device-tests.txt" if workspace else "app/build/reports/editor-device-tests.txt" if editor else "app/build/reports/file-transfer-device-tests.txt")
+        report = ROOT / ("app/build/reports/quick-commands-device-tests.txt" if commands else "app/build/reports/workspace-device-tests.txt" if workspace else "app/build/reports/editor-device-tests.txt" if editor else "app/build/reports/file-transfer-device-tests.txt")
         report.parent.mkdir(parents=True, exist_ok=True)
         report.write_text(result.stdout)
         print(result.stdout, flush=True)
@@ -153,9 +162,25 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
         if workspace:
             for name in ("workspace-agent-offline", "workspace-files", "workspace-terminal", "workspace-failure", "workspace-hosts-material", "workspace-hosts-miuix"):
                 subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/{name}.png", str(ROOT / f"app/build/reports/{name}.png")], check=False, capture_output=True)
-        expected = "OK (7 tests)" if workspace else "OK (3 tests)" if editor else "OK (6 tests)"
+        if commands:
+            for name in ("quick-commands-failure", "quick-commands-material", "quick-commands-miuix", "quick-command-preview-material", "quick-command-preview-miuix"):
+                subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/{name}.png", str(ROOT / f"app/build/reports/{name}.png")], check=False, capture_output=True)
+        expected = "OK (4 tests)" if commands else "OK (7 tests)" if workspace else "OK (3 tests)" if editor else "OK (6 tests)"
         if result.returncode or expected not in result.stdout:
             raise RuntimeError("Android instrumentation failed; see output above")
+        if commands and sample_arguments:
+            run(*adb, "shell", "am", "force-stop", APP_ID)
+            restarted = subprocess.run([
+                *adb, "shell", "am", "instrument", "-w", "-r", "-e", "class",
+                "com.nyakang.nyaterm.ui.QuickCommandsDeviceTest#realEncryptedSampleImportsWithoutHostsAndPersistsAcrossRepositoryReload",
+                "-e", "verifyRestart", "true", *sample_arguments,
+                APP_ID + ".test/androidx.test.runner.AndroidJUnitRunner",
+            ], capture_output=True, text=True, timeout=90)
+            with report.open("a") as output:
+                output.write("\nAfter process restart:\n" + restarted.stdout)
+            print(restarted.stdout, flush=True)
+            if restarted.returncode or "OK (1 test)" not in restarted.stdout:
+                raise RuntimeError("Command-library persistence after restart failed")
         if editor:
             for method in ("prepareDraft", "recoverDraft"):
                 if method == "recoverDraft":

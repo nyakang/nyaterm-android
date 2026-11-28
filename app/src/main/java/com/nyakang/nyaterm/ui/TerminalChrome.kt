@@ -85,6 +85,7 @@ internal fun TerminalToolbar(
     onClose: () -> Unit,
     onDisconnect: () -> Unit,
     onRemove: () -> Unit,
+    onOpenCommands: () -> Unit = {},
 ) {
     Row(
         modifier = Modifier
@@ -118,6 +119,12 @@ internal fun TerminalToolbar(
             contentDescription = stringResource(R.string.terminal_open_agent),
             tint = palette.foreground,
             onClick = onOpenAgent,
+        )
+        TerminalIconButton(
+            icon = Icons.Outlined.Terminal,
+            contentDescription = stringResource(R.string.qc_title),
+            tint = palette.foreground,
+            onClick = onOpenCommands,
         )
         TerminalOverflowMenu(
             terminalActive = terminalActive,

@@ -6,6 +6,8 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ### Added
 
+- A categorized quick-command library with desktop `.nya` import, Android backup support, legacy snippet migration, full-screen editing, and session-bound parameter/send previews.
+
 - Host favorites, recent successful connections, SSH quick connect, inline key import and actionable form validation.
 - Terminal scrollback search, parameterized snippets, paste confirmation, accessible modifier locking and standard/compact key sizes.
 - Directory filtering/sorting, per-connection bookmarks, multi-select deletion, transfer speed/ETA and editor conflict previews.

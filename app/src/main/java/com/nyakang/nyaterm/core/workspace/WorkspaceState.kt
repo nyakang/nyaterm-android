@@ -15,4 +15,5 @@ data class WorkspaceState(
     val knownHosts: List<KnownHostRecord> = emptyList(),
     val hostsReady: Boolean = false,
     val errorMessage: String? = null,
+    val quickCommands: com.nyakang.nyaterm.core.commands.QuickCommandLibrary = com.nyakang.nyaterm.core.commands.QuickCommandLibrary(),
 )

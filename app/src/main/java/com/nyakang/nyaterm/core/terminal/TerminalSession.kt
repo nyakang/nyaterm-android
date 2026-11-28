@@ -140,6 +140,12 @@ internal class TerminalSession(
         outbound.trySend(data.copyOfRange(offset, offset + count))
     }
 
+    /** The caller captures this controller, never resolves the currently visible session at send time. */
+    fun sendQuickCommand(sessionId: String, payload: ByteArray): Boolean {
+        if (sessionId != snapshot.id || closed.get() || shellChannel?.isConnected != true || payload.isEmpty()) return false
+        return outbound.trySend(payload.copyOf()).isSuccess
+    }
+
     fun attachToView(view: View) {
         terminalView = WeakReference(view)
         refreshView()

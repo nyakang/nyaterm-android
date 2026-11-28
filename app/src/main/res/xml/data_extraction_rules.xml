@@ -9,6 +9,7 @@
         <exclude domain="sharedpref" path="nya_agent_settings.xml" />
         <exclude domain="sharedpref" path="nya_agent_secrets.xml" />
         <exclude domain="sharedpref" path="terminal_snippets.xml" />
+        <exclude domain="sharedpref" path="nya_quick_commands.xml" />
         <exclude domain="sharedpref" path="file_bookmarks.xml" />
         <exclude domain="sharedpref" path="agent_history_options.xml" />
     </cloud-backup>
@@ -22,6 +23,7 @@
         <exclude domain="sharedpref" path="nya_agent_settings.xml" />
         <exclude domain="sharedpref" path="nya_agent_secrets.xml" />
         <exclude domain="sharedpref" path="terminal_snippets.xml" />
+        <exclude domain="sharedpref" path="nya_quick_commands.xml" />
         <exclude domain="sharedpref" path="file_bookmarks.xml" />
         <exclude domain="sharedpref" path="agent_history_options.xml" />
     </device-transfer>

@@ -71,6 +71,7 @@ internal class WorkspaceBackup(
                     otpAccounts = authRepository.loadOtpAccounts(),
                     knownHosts = knownHostRepository.list(),
                     hostsReady = true,
+                    quickCommands = current.quickCommands,
                 )
             }
         _state.value = installed

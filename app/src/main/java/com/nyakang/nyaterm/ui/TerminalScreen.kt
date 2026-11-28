@@ -50,6 +50,9 @@ internal fun TerminalScreen(
     onClose: () -> Unit,
     onDisconnect: (String) -> Unit,
     onRemove: (String) -> Unit,
+    commandLibrary: com.nyakang.nyaterm.core.commands.QuickCommandLibrary = com.nyakang.nyaterm.core.commands.QuickCommandLibrary(),
+    workspace: NyaTermWorkspaceViewModel? = null,
+    onManageCommands: () -> Unit = {},
 ) {
     val terminalPalette = resolveTerminalPalette(terminalSettings.colorMode)
     val terminalActive = session.status == TerminalSessionStatus.STARTING ||
@@ -60,6 +63,10 @@ internal fun TerminalScreen(
     var altLocked by rememberSaveable(session.id) { mutableStateOf(false) }
     var scrolledAwayFromBottom by remember(session.id) { mutableStateOf(false) }
     var scrollToBottomRequest by rememberSaveable(session.id) { mutableStateOf(0) }
+    var showCommands by remember(controller) { mutableStateOf(false) }
+    if (showCommands && workspace != null) QuickCommandsSheet(commandLibrary, workspace, controller, session.id,
+        listOfNotNull(hostName, "${session.launchSpec.destination}:${session.launchSpec.port}").joinToString(" · "),
+        session.status == TerminalSessionStatus.RUNNING, onManageCommands, { showCommands = false })
     var showTools by remember { mutableStateOf(false) }
     TerminalToolsDialog(showTools, controller, session.status == TerminalSessionStatus.RUNNING, { showTools = false })
     TerminalPasteDialog(controller, session.status == TerminalSessionStatus.RUNNING)
@@ -103,6 +110,7 @@ internal fun TerminalScreen(
             onOpenFiles = onOpenFiles,
             onOpenAgent = onOpenAgent,
             onOpenTools = { showTools = true },
+            onOpenCommands = { showCommands = true },
             onClose = onClose,
             onDisconnect = { onDisconnect(session.id) },
             onRemove = { onRemove(session.id) },

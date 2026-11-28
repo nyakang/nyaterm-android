@@ -2,7 +2,7 @@ package com.nyakang.nyaterm.core.terminal
 
 /** Parameters are literal shell arguments, never interpolated as executable shell syntax. */
 internal object CommandSnippet {
-    private val parameter = Regex("\\{\\{([A-Za-z_][A-Za-z0-9_]*)}}")
+    private val parameter = Regex("\\{\\{([A-Za-z_][A-Za-z0-9_]*)\\}\\}")
     fun parameters(template: String): List<String> = parameter.findAll(template).map { it.groupValues[1] }.distinct().toList()
     fun validTemplate(template: String): Boolean {
         if (parameters(template).isEmpty()) return true

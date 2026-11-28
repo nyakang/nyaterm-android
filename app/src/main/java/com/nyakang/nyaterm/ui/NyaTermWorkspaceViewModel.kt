@@ -20,6 +20,14 @@ class NyaTermWorkspaceViewModel(application: Application) : AndroidViewModel(app
 
     fun dismissError() = repository.dismissError()
 
+    suspend fun previewQuickCommands(uri: Uri, password: String) = repository.previewQuickCommands(uri, password)
+    suspend fun importQuickCommands(library: com.nyakang.nyaterm.core.commands.QuickCommandLibrary, mode: com.nyakang.nyaterm.core.commands.QuickCommandMergeMode) = repository.importQuickCommands(library, mode)
+    suspend fun saveQuickCommand(command: com.nyakang.nyaterm.core.commands.QuickCommand) = repository.saveQuickCommand(command)
+    suspend fun deleteQuickCommand(id: String) = repository.deleteQuickCommand(id)
+    suspend fun saveCommandCategory(category: com.nyakang.nyaterm.core.commands.QuickCommandCategory) = repository.saveCommandCategory(category)
+    suspend fun deleteCommandCategory(id: String) = repository.deleteCommandCategory(id)
+    fun recordQuickCommandUse(id: String) = repository.recordQuickCommandUse(id)
+
     fun recordConnection(hostId: String) = repository.recordConnection(hostId)
 
     fun saveHost(host: HostProfile) = repository.saveHost(host)

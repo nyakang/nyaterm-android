@@ -63,6 +63,8 @@ private sealed interface NyaTermRoute : NavKey {
 
     @Serializable data object Security : NyaTermRoute
 
+    @Serializable data object QuickCommands : NyaTermRoute
+
     @Serializable data object AgentSettings : NyaTermRoute
 
     @Serializable data class Editor(val documentId: String) : NyaTermRoute
@@ -247,6 +249,7 @@ internal fun NyaTermScaffold(
                     terminalSettingsState = terminalSettingsState,
                     onOpenTheme = { push(NyaTermRoute.Theme) },
                     onOpenSecurity = { push(NyaTermRoute.Security) },
+                    onOpenCommands = { push(NyaTermRoute.QuickCommands) },
                 )
         }
     }
@@ -322,6 +325,10 @@ internal fun NyaTermScaffold(
                 )
             }
 
+            entry<NyaTermRoute.QuickCommands> {
+                QuickCommandsScreen(detailPadding, workspaceState.quickCommands, workspaceViewModel, ::pop)
+            }
+
             entry<NyaTermRoute.Theme> {
                 NyaTermThemeSettingsScreen(
                     appearanceState = appearanceState,
@@ -373,6 +380,9 @@ internal fun NyaTermScaffold(
                                 session = session,
                                 sessions = sessions,
                                 controller = controller,
+                                commandLibrary = workspaceState.quickCommands,
+                                workspace = workspaceViewModel,
+                                onManageCommands = { push(NyaTermRoute.QuickCommands) },
                                 hostName =
                                     workspaceState.hosts
                                         .firstOrNull { it.id == session.sourceHostId }
