@@ -4,10 +4,33 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-28
+
+Reliability fixes for SSH terminals, remote editing and the Agent. Requires Android 12 / API 31 or later.
+
 ### Changed
 
 - Move the optional HyperOS Bridge to [its own repository](https://github.com/nyakang/nyaterm-hyperos-bridge) with independent builds and releases. Future NyaTerm releases contain only the main application APK; historical releases are unchanged.
 - Document notification protocol v1 for independently maintained adapters.
+
+### Fixed
+
+- Restore the SSH key editor dialog on settings detail pages, including Miuix navigation overlays.
+- Reject stale file actions after changing directories or connections.
+- Preserve recoverable editor drafts when Save As fails, prevent stale draft writes, and reduce redundant editor snapshots.
+- Bound terminal output queues and improve cleanup after disconnection or failed writes.
+- Decode UTF-8 paths reported by the terminal through OSC 7 correctly.
+- Limit oversized Agent responses and parse streamed replies incrementally for more reliable response handling.
+
+### Testing
+
+- Add regression coverage for SSH key editing, editor lifecycle and draft recovery, stale file actions, terminal queues, disconnects and Agent response limits.
+
+### Known limitations
+
+- SSH Agent authentication is not implemented yet.
+- The optional HyperOS Bridge remains experimental and ROM-dependent; download it from its independent repository.
+- Device validation primarily covers Android 15; Android 12 / 12L device compatibility and upgrades from the published alpha have not been fully verified.
 
 ## [0.1.2] - 2026-11-28
 
