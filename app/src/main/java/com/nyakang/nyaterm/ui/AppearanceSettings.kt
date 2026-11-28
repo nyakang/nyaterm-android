@@ -1,6 +1,5 @@
 package com.nyakang.nyaterm.ui
 
-import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
 import android.view.WindowInsetsController
@@ -14,6 +13,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -283,10 +284,10 @@ private fun rememberNyaTermMaterialColorScheme(
 }
 
 @Composable
-private fun SyncSystemBars(dark: Boolean) {
-    val context = LocalContext.current
-    LaunchedEffect(context, dark) {
-        val window = (context as? Activity)?.window ?: return@LaunchedEffect
+internal fun SyncSystemBars(dark: Boolean) {
+    val activity = androidx.activity.compose.LocalActivity.current
+    LaunchedEffect(activity, dark) {
+        val window = activity?.window ?: return@LaunchedEffect
         val controller = window.insetsController ?: return@LaunchedEffect
         val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
             WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
@@ -300,6 +301,9 @@ fun NyaTermTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    // Keep navigation and drafts alive when switching the component family.
+    val currentContent by rememberUpdatedState(content)
+    val themedContent = remember { movableContentOf { currentContent() } }
     val systemDark = isSystemInDarkTheme()
     val dark = settings.themeMode.isDark || (settings.themeMode.isSystem && systemDark)
 
@@ -403,10 +407,9 @@ fun NyaTermTheme(
                     surfaceContainerLowest = miuixColors.surfaceContainer,
                 )
                 MaterialTheme(colorScheme = materialScheme) {
-                    SyncSystemBars(dark)
                     CompositionLocalProvider(
                         androidx.compose.material3.LocalContentColor provides materialScheme.onSurface,
-                    ) { content() }
+                    ) { themedContent() }
                 }
             }
         } else {
@@ -415,8 +418,7 @@ fun NyaTermTheme(
                 dark = dark,
             )
             MaterialTheme(colorScheme = materialScheme) {
-                SyncSystemBars(dark)
-                content()
+                themedContent()
             }
         }
     }

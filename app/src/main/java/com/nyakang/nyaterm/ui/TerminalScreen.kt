@@ -90,7 +90,6 @@ internal fun TerminalScreen(
         }
     }
 
-    TerminalSystemBars(terminalPalette)
     Column(
         modifier = Modifier
             .fillMaxSize()

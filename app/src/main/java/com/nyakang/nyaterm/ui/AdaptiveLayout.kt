@@ -348,8 +348,8 @@ fun NyaTermPageFrame(
         modifier =
             modifier
                 .fillMaxSize()
-                .padding(top = padding.calculateTopPadding())
                 .background(backgroundColor)
+                .padding(top = padding.calculateTopPadding())
     ) {
         Box(
             modifier =

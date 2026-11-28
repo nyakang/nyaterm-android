@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -106,6 +107,15 @@ internal fun NyaTermScaffold(
     val navBackStack = rememberNavBackStack<NyaTermRoute>(NyaTermRoute.Main)
     val coroutineScope = rememberCoroutineScope()
     val detailPadding = WindowInsets.systemBars.asPaddingValues()
+    // Only the foreground route owns system bar contrast; outgoing pages may stay
+    // composed during navigation and must not restore stale terminal colors.
+    val terminalRoute = navBackStack.lastOrNull() as? NyaTermRoute.Terminal
+    val terminalVisible = terminalRoute != null &&
+        sessions.any { it.id == terminalRoute.sessionId } &&
+        sessionViewModel.controller(terminalRoute.sessionId) != null
+    val barDark = if (terminalVisible) resolveTerminalPalette(terminalSettingsState.value.colorMode).isDark
+        else MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    SyncSystemBars(barDark)
     val agentViewModel: AgentViewModel = viewModel()
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
