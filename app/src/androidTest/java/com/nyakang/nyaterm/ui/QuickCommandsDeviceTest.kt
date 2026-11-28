@@ -1,6 +1,7 @@
 package com.nyakang.nyaterm.ui
 
 import android.content.Context
+import androidx.compose.ui.unit.dp
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.SharedPreferences
@@ -176,15 +177,38 @@ class QuickCommandsDeviceTest {
         val other = terminals.controller(second)!!
         val uiCommand = QuickCommand.create("Audit query", "printf 'qc-%s\\\\n' 'ui-target'").edit("execution_mode" to JsonPrimitive("execute"))
         onMain {
-            activity.setContent { NyaTermTheme(AppearanceSettings(uiStyle = UiStyle.MATERIAL)) {
+            activity.setContent { NyaTermTheme(AppearanceSettings(uiStyle = UiStyle.MIUIX, themeMode = NyaTermThemeMode.LIGHT)) {
+                SyncSystemBars(false)
                 val active by terminals.sessions.collectAsState()
                 TerminalScreen(WindowInsets.systemBars.asPaddingValues(), active.first { it.id == first }, active,
                     controller, "Audit server", {}, {}, {}, {}, onReconnect = {}, canReconnect = false,
                     terminalSettings = TerminalSettings(), onTerminalTextSizeChange = {}, onClose = {}, onDisconnect = {}, onRemove = {},
-                    commandLibrary = QuickCommandLibrary(listOf(uiCommand)), workspace = workspace)
+                    commandLibrary = QuickCommandLibrary(listOf(
+                        uiCommand,
+                        QuickCommand.create("Kafka consumer groups", "kafka-consumer-groups --list")
+                            .edit("description" to JsonPrimitive("List consumer groups and inspect message offsets."), "pinned" to JsonPrimitive(true)),
+                        QuickCommand.create("Directory tree", "find . -maxdepth 2")
+                            .edit("description" to JsonPrimitive("Show the current directory and its children.")),
+                    )), workspace = workspace)
             } }
         }
+        val escape = compose.onNodeWithContentDescription("ESC")
+        escape.assertHeightIsEqualTo(36.dp)
+        controller.write("printf 'key-test:%s\\n' '")
+        compose.onNodeWithContentDescription("/").performTouchInput { click() }
+        escape.performTouchInput { swipeUp(durationMillis = 180) }
+        compose.onNodeWithContentDescription("―").performTouchInput { longClick() }
+        controller.write("'\r")
+        until { controller.transcriptSnapshot().contains("key-test:/~|") }
+        compose.onNodeWithContentDescription("CTRL").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("CTRL •").assertExists().performTouchInput { click() }
+        compose.onNodeWithContentDescription("ALT").performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("ALT •").assertExists().performTouchInput { click() }
+        compose.onNodeWithContentDescription("ALT").assertExists()
+        compose.onRoot().performTouchInput { click(center) }
+        capture("terminal-extra-keys")
         compose.onNodeWithContentDescription(app.getString(R.string.qc_title)).performClick()
+        capture("quick-commands-sheet")
         click("Audit query")
         click(app.getString(R.string.qc_execute))
         until { controller.transcriptSnapshot().contains("qc-ui-target") }
@@ -217,7 +241,10 @@ class QuickCommandsDeviceTest {
         compose.onAllNodes(matcher).onLast().performClick()
     }
     private suspend fun capture(name: String) {
-        instrumentation.waitForIdleSync(); delay(400)
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(500)
+        compose.waitForIdle()
+        instrumentation.waitForIdleSync(); delay(500)
         val bitmap = instrumentation.uiAutomation.takeScreenshot() ?: return
         File(app.getExternalFilesDir(null), "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
