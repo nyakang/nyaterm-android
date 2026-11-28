@@ -36,15 +36,15 @@ internal fun TerminalPreferencesScreen(padding: PaddingValues, state: TerminalSe
         NyaTermCard(Modifier.fillMaxWidth()) {
             NyaTermChoicePreference(stringResource(R.string.terminal_color_scheme), items = colorLabels,
                 selectedIndex = settings.colorMode.ordinal, onSelectedIndexChange = { state.setColorMode(TerminalColorMode.entries[it]) },
-                icon = Icons.Rounded.Palette, useWindowDialog = true, dismissLabel = stringResource(R.string.close))
+                icon = Icons.Rounded.Palette, dismissLabel = stringResource(R.string.close))
             NyaTermChoicePreference(stringResource(R.string.terminal_font_family),
                 items = listOf(stringResource(R.string.terminal_font_nyaterm), stringResource(R.string.terminal_font_system)),
                 selectedIndex = settings.fontFamily.ordinal, onSelectedIndexChange = { state.setFontFamily(TerminalFontFamily.entries[it]) },
-                icon = Icons.Rounded.FontDownload, useWindowDialog = true, dismissLabel = stringResource(R.string.close))
+                icon = Icons.Rounded.FontDownload, dismissLabel = stringResource(R.string.close))
             NyaTermChoicePreference(stringResource(R.string.terminal_font_size), items = TERMINAL_TEXT_SIZE_STEPS.map(Int::toString),
                 selectedIndex = TERMINAL_TEXT_SIZE_STEPS.indexOf(settings.textSize).coerceAtLeast(0),
                 onSelectedIndexChange = { state.setTextSize(TERMINAL_TEXT_SIZE_STEPS[it]) },
-                icon = Icons.Rounded.FormatSize, useWindowDialog = true, dismissLabel = stringResource(R.string.close))
+                icon = Icons.Rounded.FormatSize, dismissLabel = stringResource(R.string.close))
         }
     }
 }
@@ -59,7 +59,7 @@ internal fun InputPreferencesScreen(padding: PaddingValues, state: TerminalSetti
             NyaTermChoicePreference(stringResource(R.string.terminal_key_height),
                 items = listOf(stringResource(R.string.terminal_key_height_compact), stringResource(R.string.terminal_key_height_standard), stringResource(R.string.terminal_key_height_comfortable)),
                 selectedIndex = settings.extraKeyHeight.ordinal, onSelectedIndexChange = { state.setExtraKeyHeight(TerminalExtraKeyHeight.entries[it]) },
-                enabled = settings.showExtraKeys, icon = Icons.Rounded.Height, useWindowDialog = true, dismissLabel = stringResource(R.string.close))
+                enabled = settings.showExtraKeys, icon = Icons.Rounded.Height, dismissLabel = stringResource(R.string.close))
             NyaTermSwitchPreference(stringResource(R.string.terminal_haptic_feedback), checked = settings.hapticFeedback,
                 onCheckedChange = state::setHapticFeedback, icon = Icons.Rounded.Vibration)
         }

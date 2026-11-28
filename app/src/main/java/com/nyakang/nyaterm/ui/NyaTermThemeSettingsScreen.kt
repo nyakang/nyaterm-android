@@ -31,7 +31,7 @@ fun NyaTermThemeSettingsScreen(appearanceState: AppearanceSettingsState, onBack:
                 items = listOf(stringResource(R.string.theme_system), stringResource(R.string.theme_light), stringResource(R.string.theme_dark)),
                 selectedIndex = settings.baseThemeIndex(),
                 onSelectedIndexChange = { appearanceState.setThemeMode(when (it) { 1 -> NyaTermThemeMode.LIGHT; 2 -> NyaTermThemeMode.DARK; else -> NyaTermThemeMode.SYSTEM }) },
-                icon = Icons.Rounded.Palette, useWindowDialog = true, dismissLabel = close)
+                icon = Icons.Rounded.Palette, dismissLabel = close)
             if (settings.baseThemeIndex() == 2) {
                 NyaTermSwitchPreference(stringResource(R.string.theme_amoled), checked = settings.themeMode == NyaTermThemeMode.AMOLED,
                     onCheckedChange = { appearanceState.setThemeMode(if (it) NyaTermThemeMode.AMOLED else NyaTermThemeMode.DARK) }, icon = Icons.Rounded.Brightness1)
@@ -44,13 +44,13 @@ fun NyaTermThemeSettingsScreen(appearanceState: AppearanceSettingsState, onBack:
             if (settings.monetEnabled) {
                 NyaTermChoicePreference(stringResource(R.string.theme_key_color), items = themeKeyColorLabels(),
                     selectedIndex = nyaTermKeyColorOptions.indexOf(settings.keyColor).coerceAtLeast(0),
-                    onSelectedIndexChange = { appearanceState.setKeyColor(nyaTermKeyColorOptions[it]) }, icon = Icons.Rounded.Colorize, useWindowDialog = true, dismissLabel = close)
+                    onSelectedIndexChange = { appearanceState.setKeyColor(nyaTermKeyColorOptions[it]) }, icon = Icons.Rounded.Colorize, dismissLabel = close)
                 if (settings.keyColor != 0) {
                     NyaTermChoicePreference(stringResource(R.string.theme_palette_style), items = PaletteStyle.entries.map { it.name },
-                        selectedIndex = settings.paletteStyle.ordinal, onSelectedIndexChange = { appearanceState.setPaletteStyle(PaletteStyle.entries[it]) }, icon = Icons.Rounded.Style, useWindowDialog = true, dismissLabel = close)
+                        selectedIndex = settings.paletteStyle.ordinal, onSelectedIndexChange = { appearanceState.setPaletteStyle(PaletteStyle.entries[it]) }, icon = Icons.Rounded.Style, dismissLabel = close)
                     NyaTermChoicePreference(stringResource(R.string.theme_color_spec), items = supportedColorSpecs.map { it.name },
                         selectedIndex = supportedColorSpecs.indexOf(settings.colorSpec).coerceAtLeast(0),
-                        onSelectedIndexChange = { appearanceState.setColorSpec(supportedColorSpecs[it]) }, icon = Icons.Rounded.DesignServices, useWindowDialog = true, dismissLabel = close)
+                        onSelectedIndexChange = { appearanceState.setColorSpec(supportedColorSpecs[it]) }, icon = Icons.Rounded.DesignServices, dismissLabel = close)
                 }
             }
         }

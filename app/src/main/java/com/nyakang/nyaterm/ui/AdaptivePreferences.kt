@@ -157,9 +157,8 @@ fun NyaTermChoicePreference(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     dismissLabel: String = "Close",
-    useWindowDialog: Boolean = false,
 ) {
-    if (LocalUiStyle.current == UiStyle.MIUIX && !useWindowDialog) {
+    if (LocalUiStyle.current == UiStyle.MIUIX) {
         OverlayDropdownPreference(
             modifier = modifier,
             title = title,
@@ -201,7 +200,6 @@ fun NyaTermChoicePreference(
             },
             onDismiss = { showDialog = false },
             dismissLabel = dismissLabel,
-            useWindowDialog = useWindowDialog,
         )
     }
 }

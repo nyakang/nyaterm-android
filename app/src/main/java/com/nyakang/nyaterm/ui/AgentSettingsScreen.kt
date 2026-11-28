@@ -114,7 +114,7 @@ internal fun AgentSettingsScreen(
         stringResource(R.string.agent_context_messages, it)
     }
 
-    NyaTermPageFrame(
+    NyaTermSettingsPageFrame(
         padding = padding,
         header = {
             NyaTermPageHeader(

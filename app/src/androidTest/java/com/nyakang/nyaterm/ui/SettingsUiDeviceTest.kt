@@ -8,7 +8,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -59,13 +63,31 @@ class SettingsUiDeviceTest {
         capture("settings-input-miuix")
         click(R.string.terminal_key_height)
         click(R.string.terminal_key_height_standard)
+        click(R.string.terminal_extra_keys)
+        click(R.string.terminal_key_height)
+        compose.onNodeWithText(app.getString(R.string.terminal_key_height_comfortable)).assertDoesNotExist()
+        click(R.string.terminal_extra_keys)
         back()
         click(R.string.settings_terminal)
         capture("settings-terminal-miuix")
+        click(R.string.terminal_font_size)
+        compose.onNodeWithText("8").assertIsDisplayed()
+        compose.onNodeWithText(app.getString(R.string.close)).assertDoesNotExist()
+        capture("settings-font-size-menu-miuix")
+        dismissMenuWithBack()
+        compose.onNodeWithText("8").assertDoesNotExist()
         back()
         click(R.string.security_auth)
         capture("security-miuix")
         assertStatusAreaMatchesPage()
+        back()
+        click(R.string.nav_agent)
+        compose.onNodeWithContentDescription(app.getString(R.string.agent_settings_title)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.agent_protocol)).performScrollTo().performClick()
+        compose.onNodeWithText(app.getString(R.string.agent_protocol_legacy)).assertIsDisplayed()
+        capture("settings-agent-protocol-menu-miuix")
+        dismissMenuWithBack()
         back()
         click(R.string.nav_agent)
         compose.onNodeWithText(app.getString(R.string.agent_no_session_summary)).assertDoesNotExist()
@@ -73,9 +95,32 @@ class SettingsUiDeviceTest {
         click(R.string.nav_settings)
         click(R.string.settings_appearance)
         capture("settings-appearance-miuix")
+        click(R.string.theme)
+        compose.onNodeWithText(app.getString(R.string.theme_dark)).assertIsDisplayed()
+        compose.onNodeWithText(app.getString(R.string.close)).assertDoesNotExist()
+        capture("settings-theme-menu-light")
+        dismissMenuWithBack()
+        compose.onNodeWithText(app.getString(R.string.theme_dark)).assertDoesNotExist()
+        click(R.string.theme)
+        // Touch the left margin, outside the menu, to dismiss without changing the theme.
+        compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(8f, height / 2f)) }
+        compose.waitForIdle()
+        compose.onNodeWithText(app.getString(R.string.theme_dark)).assertDoesNotExist()
+        click(R.string.theme)
+        click(R.string.theme_dark)
+        compose.onNodeWithText(app.getString(R.string.theme_light)).assertDoesNotExist()
+        compose.onNodeWithText(app.getString(R.string.theme_dark)).assertExists()
+        click(R.string.theme)
+        capture("settings-theme-menu-dark")
+        click(R.string.theme_light)
+        compose.onNodeWithText(app.getString(R.string.theme_dark)).assertDoesNotExist()
         click(R.string.interface_style)
+        capture("settings-interface-style-menu-miuix")
         click(R.string.interface_style_material)
         capture("settings-appearance-material")
+        click(R.string.theme)
+        compose.onNodeWithText(app.getString(R.string.close)).assertIsDisplayed()
+        click(R.string.close)
         back()
         capture("settings-home-material")
         click(R.string.settings_input)
@@ -91,6 +136,56 @@ class SettingsUiDeviceTest {
         click(R.string.close)
         compose.onNodeWithText(app.getString(R.string.agent_no_session_summary)).assertDoesNotExist()
         capture("agent-material")
+    }
+
+    @Test fun longChoiceMenusFitSmallViewports() {
+        data class Scenario(val width: Int, val height: Int, val fontScale: Float, val name: String)
+        for (scenario in listOf(
+            Scenario(320, 540, 1.5f, "narrow-large-text"),
+            Scenario(640, 320, 1f, "short-viewport"),
+        )) {
+            instrumentation.runOnMainSync {
+                val settings = TerminalSettingsState(app.getSharedPreferences("nyaterm_terminal", Context.MODE_PRIVATE))
+                settings.setTextSize(DEFAULT_TERMINAL_TEXT_SIZE)
+                activity.setContent {
+                    NyaTermTheme(AppearanceSettings(uiStyle = UiStyle.MIUIX, themeMode = NyaTermThemeMode.LIGHT)) {
+                        val density = LocalDensity.current
+                        val windowInfo = LocalWindowInfo.current
+                        val windowSize = with(density) {
+                            IntSize(
+                                minOf(scenario.width.dp.roundToPx(), windowInfo.containerSize.width),
+                                minOf(scenario.height.dp.roundToPx(), windowInfo.containerSize.height),
+                            )
+                        }
+                        // Popup placement uses window bounds, so simulate a smaller window
+                        // as well as constraining the page's layout.
+                        val smallWindow = remember(windowInfo, windowSize) {
+                            object : WindowInfo by windowInfo {
+                                override val containerSize = windowSize
+                            }
+                        }
+                        CompositionLocalProvider(
+                            LocalDensity provides Density(density.density, scenario.fontScale),
+                            LocalWindowInfo provides smallWindow,
+                        ) {
+                            Box(Modifier.widthIn(max = scenario.width.dp).heightIn(max = scenario.height.dp).testTag("viewport")) {
+                                TerminalPreferencesScreen(PaddingValues(0.dp), settings) {}
+                            }
+                        }
+                    }
+                }
+            }
+            compose.onNodeWithText(app.getString(R.string.terminal_font_size)).performScrollTo().performClick()
+            compose.onNodeWithText("32").performScrollTo().assertIsDisplayed()
+            val viewport = compose.onNodeWithTag("viewport").fetchSemanticsNode().boundsInRoot
+            val lastOption = compose.onNodeWithText("32").fetchSemanticsNode().boundsInRoot
+            assertTrue("Menu option must fit inside the viewport", viewport.contains(lastOption.topLeft) && viewport.contains(lastOption.bottomRight))
+            capture("settings-font-size-menu-${scenario.name}")
+            compose.onNodeWithText("32").performClick()
+            compose.onNodeWithText("30").assertDoesNotExist()
+            // The larger preview can push the setting below a short viewport.
+            compose.onNodeWithText("32").performScrollTo().assertIsDisplayed()
+        }
     }
 
     @Test fun commandRowsFilterInBothStylesAndThemes() {
@@ -150,6 +245,11 @@ class SettingsUiDeviceTest {
 
     private fun back() {
         compose.onNodeWithContentDescription(app.getString(R.string.back)).performClick()
+        compose.waitForIdle()
+    }
+
+    private fun dismissMenuWithBack() {
+        instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
     }
 

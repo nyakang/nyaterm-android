@@ -170,7 +170,7 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
             screenshots = ROOT / "app/build/reports/settings-ui"
             screenshots.mkdir(parents=True, exist_ok=True)
             subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/.", str(screenshots)], check=False, capture_output=True)
-        expected = "OK (2 tests)" if ui else "OK (4 tests)" if commands else "OK (7 tests)" if workspace else "OK (3 tests)" if editor else "OK (6 tests)"
+        expected = "OK (3 tests)" if ui else "OK (4 tests)" if commands else "OK (7 tests)" if workspace else "OK (3 tests)" if editor else "OK (6 tests)"
         if result.returncode or expected not in result.stdout:
             raise RuntimeError("Android instrumentation failed; see output above")
         if commands and sample_arguments:

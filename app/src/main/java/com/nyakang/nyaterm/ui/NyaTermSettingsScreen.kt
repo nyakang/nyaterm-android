@@ -10,11 +10,13 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 
 @Composable
 fun NyaTermSettingsScreen(
@@ -65,7 +67,7 @@ internal fun SettingsPage(
     onBack: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    NyaTermPageFrame(padding, header = { NyaTermPageHeader(title, onBack = onBack) }) { contentPadding ->
+    NyaTermSettingsPageFrame(padding, header = { NyaTermPageHeader(title, onBack = onBack) }) { contentPadding ->
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(
                 start = 16.dp, end = 16.dp,
@@ -75,6 +77,23 @@ internal fun SettingsPage(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             content = content,
         )
+    }
+}
+
+@Composable
+internal fun NyaTermSettingsPageFrame(
+    padding: PaddingValues,
+    header: @Composable () -> Unit,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    // Detail routes need their own popup host. Keep this transparent container in both
+    // styles so switching styles preserves the page's composition and scroll position.
+    MiuixScaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    ) {
+        // NyaTermPageFrame owns the background and caller's system-bar padding.
+        NyaTermPageFrame(padding, header = header, content = content)
     }
 }
 
@@ -91,6 +110,6 @@ internal fun InterfaceStylePreference(state: AppearanceSettingsState) {
         selectedIndex = state.value.uiStyle.ordinal,
         onSelectedIndexChange = { UiStyle.entries.getOrNull(it)?.let(state::setUiStyle) },
         icon = Icons.Rounded.DisplaySettings,
-        useWindowDialog = true, dismissLabel = stringResource(R.string.close),
+        dismissLabel = stringResource(R.string.close),
     )
 }
