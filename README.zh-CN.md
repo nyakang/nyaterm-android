@@ -66,6 +66,16 @@ NyaTerm Android 是 [NyaTerm](https://nyaterm.app) 的原生 Android 客户端�
     <td><img src="docs/screenshots/hosts-material-dark.png" alt="Material 3 深色界面：主机列表与悬浮底栏" width="300"></td>
     <td><img src="docs/screenshots/agent-settings.png" alt="Agent 设置：模型接入、上下文长度与命令确认策略" width="300"></td>
   </tr>
+  <tr>
+    <th>快捷命令 · 分类与置顶</th>
+    <th>Agent · 首页</th>
+    <th>设置 · 外观与终端控制</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/quick-commands.png" alt="快捷命令库：搜索、分类、置顶与备份导入" width="300"></td>
+    <td><img src="docs/screenshots/agent-welcome.png" alt="未连接终端时的 Agent 首页，包含新建对话、历史与模型设置入口" width="300"></td>
+    <td><img src="docs/screenshots/settings-miuix.png" alt="Miuix 设置首页：外观、终端、键盘、安全、快捷命令与 Agent" width="300"></td>
+  </tr>
 </table>
 
 ## 功能

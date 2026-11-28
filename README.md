@@ -66,6 +66,16 @@ NyaTerm Android is the native Android client for [NyaTerm](https://nyaterm.app).
     <td><img src="docs/screenshots/hosts-material-dark.png" alt="Material 3 dark interface with a host list and floating navigation bar" width="300"></td>
     <td><img src="docs/screenshots/agent-settings.png" alt="Agent settings for model providers, context length, and command approval policy" width="300"></td>
   </tr>
+  <tr>
+    <th>Quick commands · Categories and pins</th>
+    <th>Agent · Start screen</th>
+    <th>Settings · Appearance and terminal controls</th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/quick-commands.png" alt="Quick-command library with search, categories, pinned commands, and backup import" width="300"></td>
+    <td><img src="docs/screenshots/agent-welcome.png" alt="Agent start screen before connecting a terminal, with new conversation, history, and model settings controls" width="300"></td>
+    <td><img src="docs/screenshots/settings-miuix.png" alt="Miuix settings for appearance, terminal, keyboard, security, quick commands, and Agent" width="300"></td>
+  </tr>
 </table>
 
 ## Features
