@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
@@ -67,6 +68,7 @@ fun NyaTermText(
     lineHeight: TextUnit = TextUnit.Unspecified,
     textAlign: TextAlign? = null,
     maxLines: Int = Int.MAX_VALUE,
+    overflow: TextOverflow = TextOverflow.Clip,
 ) {
     val style = nyaTermTextStyle(role)
     val resolvedColor = color ?: nyaTermTextColor(tone)
@@ -82,6 +84,7 @@ fun NyaTermText(
             lineHeight = lineHeight,
             textAlign = textAlign,
             maxLines = maxLines,
+            overflow = overflow,
         )
     } else {
         MaterialText(
@@ -94,6 +97,7 @@ fun NyaTermText(
             lineHeight = lineHeight,
             textAlign = textAlign,
             maxLines = maxLines,
+            overflow = overflow,
         )
     }
 }

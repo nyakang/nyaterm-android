@@ -1,22 +1,18 @@
 package com.nyakang.nyaterm.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DisplaySettings
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 
@@ -27,150 +23,74 @@ fun NyaTermSettingsScreen(
     terminalSettingsState: TerminalSettingsState,
     onOpenTheme: () -> Unit,
     onOpenSecurity: () -> Unit,
-    onOpenCommands: () -> Unit = {},
+    onOpenCommands: () -> Unit,
+    onOpenTerminal: () -> Unit,
+    onOpenInput: () -> Unit,
+    onOpenAgent: () -> Unit,
 ) {
-    val settings = appearanceState.value
-    val terminalSettings = terminalSettingsState.value
-    val uiStyleLabels = listOf(
-        stringResource(R.string.interface_style_miuix),
-        stringResource(R.string.interface_style_material),
-    )
-    val terminalTextSizes = TERMINAL_TEXT_SIZE_STEPS
-    val followAppLabel = stringResource(R.string.terminal_color_follow_app)
-    val darkLabel = stringResource(R.string.terminal_color_dark)
-    val lightLabel = stringResource(R.string.terminal_color_light)
-    val terminalColorModeLabels = TerminalColorMode.entries.map { mode ->
-        when (mode) {
-            TerminalColorMode.FOLLOW_APP -> followAppLabel
-            TerminalColorMode.DARK -> darkLabel
-            TerminalColorMode.LIGHT -> lightLabel
-            else -> mode.displayName ?: mode.persistedValue
+    SettingsPage(padding, stringResource(R.string.settings_title)) {
+        NyaTermCard(Modifier.fillMaxWidth()) {
+            SettingsDestination(stringResource(R.string.settings_appearance), Icons.Rounded.Palette,
+                stringResource(if (appearanceState.value.uiStyle == UiStyle.MIUIX) R.string.interface_style_miuix else R.string.interface_style_material), onOpenTheme)
+            SettingsDestination(stringResource(R.string.settings_terminal), Icons.Rounded.Terminal,
+                stringResource(R.string.settings_font_value, terminalSettingsState.value.textSize), onOpenTerminal)
+            SettingsDestination(stringResource(R.string.settings_input), Icons.Rounded.Keyboard, onClick = onOpenInput)
+        }
+        NyaTermCard(Modifier.fillMaxWidth()) {
+            SettingsDestination(stringResource(R.string.security_auth), Icons.Rounded.Security, onClick = onOpenSecurity)
+            SettingsDestination(stringResource(R.string.qc_title), Icons.Rounded.Code, onClick = onOpenCommands)
+            SettingsDestination(stringResource(R.string.agent_title), Icons.Rounded.AutoAwesome, onClick = onOpenAgent)
         }
     }
-    val terminalFontFamilyLabels = listOf(
-        stringResource(R.string.terminal_font_nyaterm),
-        stringResource(R.string.terminal_font_system),
-    )
-    val themeSummary = when (settings.themeMode) {
-        NyaTermThemeMode.SYSTEM -> stringResource(R.string.theme_system)
-        NyaTermThemeMode.LIGHT -> stringResource(R.string.theme_light)
-        NyaTermThemeMode.DARK -> stringResource(R.string.theme_dark)
-        NyaTermThemeMode.AMOLED -> stringResource(R.string.theme_amoled)
-        NyaTermThemeMode.MONET_SYSTEM -> stringResource(R.string.theme_system)
-        NyaTermThemeMode.MONET_LIGHT -> stringResource(R.string.theme_light)
-        NyaTermThemeMode.MONET_DARK -> stringResource(R.string.theme_dark)
-    }
+}
 
-    NyaTermPageFrame(
-        padding = padding,
-        header = {
-            NyaTermPageHeader(title = stringResource(R.string.settings_title))
-        },
-    ) { contentPadding ->
+@Composable
+private fun SettingsDestination(title: String, icon: ImageVector, value: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 60.dp).padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        NyaTermIcon(icon, null, Modifier.size(24.dp))
+        NyaTermText(title, Modifier.weight(1f))
+        value?.let { NyaTermText(it, Modifier.widthIn(max = 100.dp), tone = NyaTermTextTone.SECONDARY, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        NyaTermIcon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(20.dp), tone = NyaTermTextTone.SECONDARY)
+    }
+}
+
+@Composable
+internal fun SettingsPage(
+    padding: PaddingValues,
+    title: String,
+    onBack: (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    NyaTermPageFrame(padding, header = { NyaTermPageHeader(title, onBack = onBack) }) { contentPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = 16.dp,
-                    top = contentPadding.calculateTopPadding() + 12.dp,
-                    end = 16.dp,
-                    bottom = contentPadding.calculateBottomPadding() + 12.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            NyaTermCard(modifier = Modifier.fillMaxWidth()) {
-                NyaTermChoicePreference(
-                    title = stringResource(R.string.interface_style),
-                    items = uiStyleLabels,
-                    selectedIndex = settings.uiStyle.ordinal,
-                    icon = Icons.Rounded.DisplaySettings,
-                    dismissLabel = stringResource(R.string.close),
-                    onSelectedIndexChange = { index ->
-                        UiStyle.entries.getOrNull(index)?.let(appearanceState::setUiStyle)
-                    },
-                )
-                NyaTermListItem(
-                    title = stringResource(R.string.theme),
-                    summary = stringResource(R.string.theme_summary),
-                    icon = Icons.Rounded.Palette,
-                    trailingText = themeSummary,
-                    onClick = onOpenTheme,
-                )
-            }
-
-            NyaTermCard(modifier = Modifier.fillMaxWidth()) {
-                NyaTermListItem(
-                    title = stringResource(R.string.security_auth),
-                    summary = stringResource(R.string.security_auth_summary),
-                    icon = Icons.Rounded.Security,
-                    onClick = onOpenSecurity,
-                )
-            }
-
-            NyaTermCard(modifier = Modifier.fillMaxWidth()) {
-                NyaTermListItem(title = stringResource(R.string.qc_title), summary = stringResource(R.string.qc_summary),
-                    icon = Icons.Rounded.Terminal, onClick = onOpenCommands)
-            }
-
-            NyaTermCard(modifier = Modifier.fillMaxWidth()) {
-                NyaTermChoicePreference(
-                    title = stringResource(R.string.terminal_color_scheme),
-                    summary = stringResource(R.string.terminal_color_scheme_summary),
-                    items = terminalColorModeLabels,
-                    selectedIndex = TerminalColorMode.entries.indexOf(terminalSettings.colorMode)
-                        .coerceAtLeast(0),
-                    icon = Icons.Rounded.Palette,
-                    dismissLabel = stringResource(R.string.close),
-                    onSelectedIndexChange = { index ->
-                        TerminalColorMode.entries.getOrNull(index)?.let(terminalSettingsState::setColorMode)
-                    },
-                )
-                NyaTermChoicePreference(
-                    title = stringResource(R.string.terminal_font_size),
-                    items = terminalTextSizes.map(Int::toString),
-                    selectedIndex = terminalTextSizes.indexOf(terminalSettings.textSize).coerceAtLeast(0),
-                    icon = Icons.Rounded.Terminal,
-                    dismissLabel = stringResource(R.string.close),
-                    onSelectedIndexChange = { index ->
-                        terminalTextSizes.getOrNull(index)?.let(terminalSettingsState::setTextSize)
-                    },
-                )
-                NyaTermChoicePreference(
-                    title = stringResource(R.string.terminal_font_family),
-                    summary = stringResource(R.string.terminal_font_family_summary),
-                    items = terminalFontFamilyLabels,
-                    selectedIndex = TerminalFontFamily.entries.indexOf(terminalSettings.fontFamily)
-                        .coerceAtLeast(0),
-                    icon = Icons.Rounded.Terminal,
-                    dismissLabel = stringResource(R.string.close),
-                    onSelectedIndexChange = { index ->
-                        TerminalFontFamily.entries.getOrNull(index)
-                            ?.let(terminalSettingsState::setFontFamily)
-                    },
-                )
-                NyaTermSwitchPreference(
-                    title = stringResource(R.string.terminal_extra_keys),
-                    summary = stringResource(R.string.terminal_extra_keys_summary),
-                    checked = terminalSettings.showExtraKeys,
-                    onCheckedChange = terminalSettingsState::setShowExtraKeys,
-                    icon = Icons.Rounded.Terminal,
-                )
-                NyaTermSwitchPreference(
-                    title = stringResource(R.string.terminal_compact_keys),
-                    summary = stringResource(R.string.terminal_key_hint),
-                    checked = terminalSettings.compactExtraKeys,
-                    onCheckedChange = terminalSettingsState::setCompactExtraKeys,
-                    icon = Icons.Rounded.Terminal,
-                )
-                NyaTermSwitchPreference(
-                    title = stringResource(R.string.terminal_haptic_feedback),
-                    summary = stringResource(R.string.terminal_haptic_feedback_summary),
-                    checked = terminalSettings.hapticFeedback,
-                    onCheckedChange = terminalSettingsState::setHapticFeedback,
-                    icon = Icons.Rounded.Vibration,
-                )
-            }
-        }
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(
+                start = 16.dp, end = 16.dp,
+                top = contentPadding.calculateTopPadding() + 12.dp,
+                bottom = contentPadding.calculateBottomPadding() + 16.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            content = content,
+        )
     }
+}
+
+@Composable
+internal fun SettingsSectionLabel(title: String) {
+    NyaTermText(title, Modifier.padding(start = 4.dp, top = 4.dp), role = NyaTermTextRole.SECTION, tone = NyaTermTextTone.SECONDARY)
+}
+
+@Composable
+internal fun InterfaceStylePreference(state: AppearanceSettingsState) {
+    NyaTermChoicePreference(
+        title = stringResource(R.string.interface_style),
+        items = listOf(stringResource(R.string.interface_style_miuix), stringResource(R.string.interface_style_material)),
+        selectedIndex = state.value.uiStyle.ordinal,
+        onSelectedIndexChange = { UiStyle.entries.getOrNull(it)?.let(state::setUiStyle) },
+        icon = Icons.Rounded.DisplaySettings,
+        useWindowDialog = true, dismissLabel = stringResource(R.string.close),
+    )
 }

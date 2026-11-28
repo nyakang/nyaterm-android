@@ -198,7 +198,7 @@ internal fun TerminalScreen(
                 ctrlActive = ctrlActive,
                 altActive = altActive,
                 hapticFeedback = terminalSettings.hapticFeedback,
-                compact = terminalSettings.compactExtraKeys,
+                keyHeight = terminalSettings.extraKeyHeight,
                 ctrlLocked = ctrlLocked,
                 altLocked = altLocked,
                 onCtrlClick = {

@@ -109,7 +109,7 @@ fun NyaTermListItem(
 @Composable
 fun NyaTermSwitchPreference(
     title: String,
-    summary: String,
+    summary: String? = null,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     icon: ImageVector,
@@ -157,8 +157,9 @@ fun NyaTermChoicePreference(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     dismissLabel: String = "Close",
+    useWindowDialog: Boolean = false,
 ) {
-    if (LocalUiStyle.current == UiStyle.MIUIX) {
+    if (LocalUiStyle.current == UiStyle.MIUIX && !useWindowDialog) {
         OverlayDropdownPreference(
             modifier = modifier,
             title = title,
@@ -200,6 +201,7 @@ fun NyaTermChoicePreference(
             },
             onDismiss = { showDialog = false },
             dismissLabel = dismissLabel,
+            useWindowDialog = useWindowDialog,
         )
     }
 }

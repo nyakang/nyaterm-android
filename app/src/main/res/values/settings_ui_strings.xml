@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_terminal">Terminal</string>
+    <string name="settings_input">Keyboard &amp; input</string>
+    <string name="settings_font_value">%1$d sp</string>
+    <string name="settings_colors">Colors</string>
+    <string name="settings_interface_motion">Interface &amp; motion</string>
+    <string name="terminal_key_height">Key height</string>
+    <string name="terminal_key_height_compact">Compact · 33 dp</string>
+    <string name="terminal_key_height_standard">Standard · 36 dp</string>
+    <string name="terminal_key_height_comfortable">Comfortable · 48 dp</string>
+    <string name="terminal_gesture_hint">Swipe up for corner symbols. Hold Ctrl or Alt to lock; hold − for |.</string>
+</resources>

@@ -39,13 +39,13 @@ import androidx.compose.ui.unit.sp
 import com.nyakang.nyaterm.core.terminal.TerminalKeySequences
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 
-private val LocalCompactKeys = staticCompositionLocalOf { false }
+private val LocalKeyHeight = staticCompositionLocalOf { TerminalExtraKeyHeight.STANDARD }
 
 @Composable
 internal fun TerminalExtraKeysBar(
     controller: TerminalSession,
     palette: NyaTerminalPalette,
-    compact: Boolean,
+    keyHeight: TerminalExtraKeyHeight,
     ctrlLocked: Boolean,
     altLocked: Boolean,
     ctrlActive: Boolean,
@@ -96,7 +96,7 @@ internal fun TerminalExtraKeysBar(
     // history navigation never inserts stray characters.
     val separatorColor = palette.foreground.copy(alpha = 0.06f)
         .compositeOver(palette.background)
-    CompositionLocalProvider(LocalCompactKeys provides compact) {
+    CompositionLocalProvider(LocalKeyHeight provides keyHeight) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -224,7 +224,7 @@ private fun TerminalExtraKey(
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    val compact = LocalCompactKeys.current
+    val keyHeight = LocalKeyHeight.current
     val activeDescription = stringResource(if (label.endsWith("•")) R.string.terminal_key_locked else if (selected) R.string.terminal_key_active else R.string.terminal_key_inactive)
     val longPressLabel = stringResource(R.string.terminal_key_long_press)
     val view = LocalView.current
@@ -252,7 +252,7 @@ private fun TerminalExtraKey(
     }
     Box(
         modifier = modifier
-            .height(if (compact) 33.dp else 48.dp)
+            .height(keyHeight.dp.dp)
             .semantics {
                 role = Role.Button
                 contentDescription = label

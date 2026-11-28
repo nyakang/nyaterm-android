@@ -1,5 +1,8 @@
 package com.nyakang.nyaterm.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -116,7 +119,7 @@ internal fun ChoiceDialogItems(
     selectedIndex: Int,
     onSelected: (Int) -> Unit,
 ) {
-    Column {
+    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
         items.forEachIndexed { index, label ->
             Row(
                 modifier =

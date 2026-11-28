@@ -60,6 +60,10 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 private sealed interface NyaTermRoute : NavKey {
     @Serializable data object Main : NyaTermRoute
 
+    @Serializable data object TerminalPreferences : NyaTermRoute
+
+    @Serializable data object InputPreferences : NyaTermRoute
+
     @Serializable data object Theme : NyaTermRoute
 
     @Serializable data object Security : NyaTermRoute
@@ -260,6 +264,9 @@ internal fun NyaTermScaffold(
                     onOpenTheme = { push(NyaTermRoute.Theme) },
                     onOpenSecurity = { push(NyaTermRoute.Security) },
                     onOpenCommands = { push(NyaTermRoute.QuickCommands) },
+                    onOpenTerminal = { push(NyaTermRoute.TerminalPreferences) },
+                    onOpenInput = { push(NyaTermRoute.InputPreferences) },
+                    onOpenAgent = { push(NyaTermRoute.AgentSettings) },
                 )
         }
     }
@@ -337,6 +344,14 @@ internal fun NyaTermScaffold(
 
             entry<NyaTermRoute.QuickCommands> {
                 QuickCommandsScreen(detailPadding, workspaceState.quickCommands, workspaceViewModel, ::pop)
+            }
+
+            entry<NyaTermRoute.TerminalPreferences> {
+                TerminalPreferencesScreen(detailPadding, terminalSettingsState, ::pop)
+            }
+
+            entry<NyaTermRoute.InputPreferences> {
+                InputPreferencesScreen(detailPadding, terminalSettingsState, ::pop)
             }
 
             entry<NyaTermRoute.Theme> {

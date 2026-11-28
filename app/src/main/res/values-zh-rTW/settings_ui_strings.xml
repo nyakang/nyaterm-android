@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_appearance">外觀</string>
+    <string name="settings_terminal">終端</string>
+    <string name="settings_input">鍵盤與輸入</string>
+    <string name="settings_font_value">%1$d sp</string>
+    <string name="settings_colors">顏色</string>
+    <string name="settings_interface_motion">介面與動效</string>
+    <string name="terminal_key_height">按鍵高度</string>
+    <string name="terminal_key_height_compact">緊湊 · 33 dp</string>
+    <string name="terminal_key_height_standard">標準 · 36 dp</string>
+    <string name="terminal_key_height_comfortable">寬鬆 · 48 dp</string>
+    <string name="terminal_gesture_hint">上滑輸入角標符號；長按 Ctrl 或 Alt 鎖定，長按 − 輸入 |。</string>
+</resources>
