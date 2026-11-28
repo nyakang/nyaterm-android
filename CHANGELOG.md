@@ -4,6 +4,30 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-28
+
+Settings and navigation fixes, with simpler quick-command actions. Requires Android 12 / API 31 or later.
+
+### Changed
+
+- Move quick-command creation to a floating action button and place import and category management in the header menu.
+- Refresh screenshots and simplify the English and Chinese READMEs.
+
+### Fixed
+
+- Use anchored dropdowns for Miuix settings choices and provide a popup host on settings detail pages.
+- Distribute floating navigation tabs evenly across the available width.
+
+### Testing
+
+- Expand device UI test coverage for Miuix settings dropdowns.
+
+### Known limitations
+
+- SSH Agent authentication is not implemented yet.
+- The optional HyperOS Bridge remains experimental and ROM-dependent.
+- Device validation primarily covers Android 15; Android 12 / 12L device compatibility and upgrades from the published alpha have not been fully verified.
+
 ## [0.1.1] - 2026-11-28
 
 Interface refinements for settings, terminals, quick commands and the Agent. Requires Android 12 / API 31 or later.
