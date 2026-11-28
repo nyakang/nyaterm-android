@@ -21,7 +21,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-12%2B-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android 12 and later">
-  <img src="https://img.shields.io/badge/Status-Alpha-0EA5E9?style=flat-square" alt="Alpha">
+  <img src="https://img.shields.io/badge/Status-Stable-22C55E?style=flat-square" alt="Stable">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&amp;logo=kotlin&amp;logoColor=white" alt="Kotlin / Jetpack Compose">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-0EA5E9?style=flat-square" alt="Apache License 2.0"></a>
 </p>
@@ -43,7 +43,7 @@
 
 NyaTerm Android is the native Android client for [NyaTerm](https://nyaterm.app). Connect to servers, inspect terminal output, transfer files, edit remote configuration, or let an Agent help troubleshoot problems, all from your phone.
 
-> The current version is **0.1.0-alpha.1**, requiring **Android 12 / API 31 or later**. Features and data formats are still evolving, and the Android and desktop editions do not yet have feature parity.
+> The current stable version is **0.1.0**, requiring **Android 12 / API 31 or later**. The Android and desktop editions do not yet have feature parity.
 
 ## Why NyaTerm Android
 

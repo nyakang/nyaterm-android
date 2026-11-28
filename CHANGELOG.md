@@ -4,6 +4,10 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-28
+
+First stable Android release, with SSH terminals, SFTP transfers, remote editing, encrypted backups, quick commands, and an OpenAI-compatible Agent. Requires Android 12 / API 31 or later.
+
 ### Added
 
 - A categorized quick-command library with desktop `.nya` import, Android backup support, legacy snippet migration, full-screen editing, and session-bound parameter/send previews.
@@ -23,10 +27,19 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 - Preserve authentication data when an import fails instead of clearing secrets before installation.
 - Serialize first creation of the application master key across repository instances and check durable secret writes.
+- Preserve existing credentials when replacement fails and serialize workspace updates to prevent stale writes from losing changes.
+- Require approval for Agent commands that expose process environments, and cancel blocked HTTP requests promptly.
+- Keep file connections bound to the active session's original connection settings and prevent incomplete Agent tool-call histories.
 
 - Prevent disconnected sessions from being silently replaced by another Agent execution target; disable command approval and sending for unavailable sessions.
 - Discard canceled streaming replies before allowing a session switch.
 - Display the resolved SSH account username when it differs from the saved host username.
+
+### Known limitations
+
+- SSH Agent authentication is not implemented yet.
+- The optional HyperOS Bridge remains experimental and ROM-dependent.
+- Device validation primarily covers Android 15; Android 12 / 12L device compatibility and upgrades from the published alpha have not been fully verified.
 
 ## [0.1.0-alpha.1] - 2026-11-27
 

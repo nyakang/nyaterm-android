@@ -21,7 +21,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android-12%2B-3DDC84?style=flat-square&amp;logo=android&amp;logoColor=white" alt="Android 12 及以上">
-  <img src="https://img.shields.io/badge/Status-Alpha-0EA5E9?style=flat-square" alt="Alpha">
+  <img src="https://img.shields.io/badge/Status-Stable-22C55E?style=flat-square" alt="Stable">
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?style=flat-square&amp;logo=kotlin&amp;logoColor=white" alt="Kotlin / Jetpack Compose">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-0EA5E9?style=flat-square" alt="Apache License 2.0"></a>
 </p>
@@ -43,7 +43,7 @@
 
 NyaTerm Android 是 [NyaTerm](https://nyaterm.app) 的原生 Android 客户端。连接服务器、查看终端输出、传输文件、修改远程配置，或让 Agent 协助排查问题，都可以在手机上完成。
 
-> 当前版本为 **0.1.0-alpha.1**，要求 **Android 12 / API 31 及以上**。功能与数据格式仍在迭代，桌面版与 Android 版的能力尚未完全对齐。
+> 当前正式版本为 **0.1.0**，要求 **Android 12 / API 31 及以上**。桌面版与 Android 版的能力尚未完全对齐。
 
 ## 为什么选择 NyaTerm Android
 
