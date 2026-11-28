@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.core.ssh
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import android.content.Context
 import com.jcraft.jsch.JSch
 import com.jcraft.jsch.Session
@@ -29,6 +31,10 @@ internal class SshConnectionFactory(context: Context) {
         jumpHostId: String? = null,
         visited: Set<String> = emptySet(),
     ): Session {
+        val startedAt = System.nanoTime()
+        Diagnostics.record(DiagnosticEvent.CONNECT_STARTED, connectionId, fields = mapOf(
+            DiagnosticField.PORT to port.toLong(), DiagnosticField.HOPS to visited.size.toLong(),
+        ))
         val connectionIdentity = identity.copySensitive()
         try {
             val hostKeyRepository = TofuHostKeyRepository(appContext)
@@ -41,7 +47,13 @@ internal class SshConnectionFactory(context: Context) {
                 password = passwordSecret,
                 otp = connectionIdentity.otp,
                 hostKeyRepository = hostKeyRepository,
-                onHostKeyVerification = onHostKeyVerification,
+                onHostKeyVerification = { record ->
+                    Diagnostics.record(DiagnosticEvent.HOST_KEY_REQUESTED, connectionId)
+                    onHostKeyVerification(record).also { accepted ->
+                        Diagnostics.record(DiagnosticEvent.HOST_KEY_RESULT, connectionId,
+                            fields = mapOf(DiagnosticField.ACCEPTED to if (accepted) 1L else 0L))
+                    }
+                },
             )
             val preferredAuthentications = when (val auth = connectionIdentity.auth) {
                 ResolvedSshAuth.None -> "none"
@@ -95,6 +107,7 @@ internal class SshConnectionFactory(context: Context) {
             var proxy: JumpHostProxy? = null
             try {
                 if (jumpHostId != null) {
+                    Diagnostics.record(DiagnosticEvent.JUMP_STARTED, connectionId)
                     require(jumpHostId !in visited && visited.size < 4) { "Jump host cycle or chain exceeds four hops" }
                     val jumpHost = com.nyakang.nyaterm.core.host.HostRepository(appContext).load().firstOrNull { it.id == jumpHostId }
                         ?: error("Jump host was deleted")
@@ -111,12 +124,20 @@ internal class SshConnectionFactory(context: Context) {
                     connectionIdentity.otp?.onAccepted?.invoke()
                 }
                 hostKeyRepository.commitPending()
+                Diagnostics.record(DiagnosticEvent.AUTHENTICATED, connectionId, fields = Diagnostics.elapsedSince(startedAt))
                 return session
             } catch (error: Throwable) {
                 runCatching { session.disconnect() }
                 runCatching { proxy?.close() }
                 throw error
             }
+        } catch (error: Throwable) {
+            if (error is kotlinx.coroutines.CancellationException) {
+                Diagnostics.record(DiagnosticEvent.CONNECT_CANCELED, connectionId)
+            } else if (visited.isEmpty()) {
+                Diagnostics.record(DiagnosticEvent.CONNECT_FAILED, connectionId, error, Diagnostics.elapsedSince(startedAt))
+            }
+            throw error
         } finally {
             connectionIdentity.clearSensitiveData()
         }

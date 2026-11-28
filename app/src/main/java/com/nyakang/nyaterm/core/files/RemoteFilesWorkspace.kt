@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.core.files
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import android.app.Application
 import android.net.Uri
 import com.nyakang.nyaterm.R
@@ -69,6 +71,7 @@ internal class RemoteFilesWorkspace(
         return try {
             editor.open(editorTarget(entry.path))
         } catch (error: Exception) {
+            if (error !is CancellationException) Diagnostics.record(DiagnosticEvent.FILE_OPERATION_FAILED, error = error)
             _state.update { it.copy(errorMessage = error.message ?: error.javaClass.simpleName) }
             null
         }
@@ -192,6 +195,7 @@ internal class RemoteFilesWorkspace(
                         throw error
                     } catch (error: Exception) {
                         if (openedPath == home) throw error
+                        Diagnostics.record(DiagnosticEvent.FILE_OPERATION_FAILED, error = error)
                         openedPath = home
                         connectedFileSystem.list(home)
                     }
@@ -220,6 +224,7 @@ internal class RemoteFilesWorkspace(
                 }
                 throw error
             } catch (error: Throwable) {
+                if (connectedFileSystem != null) Diagnostics.record(DiagnosticEvent.FILE_OPERATION_FAILED, error = error)
                 connectedFileSystem?.let { fs ->
                     workspaceScope.launch(Dispatchers.IO) { fs.close() }
                 }
@@ -423,6 +428,7 @@ internal class RemoteFilesWorkspace(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                Diagnostics.record(DiagnosticEvent.FILE_OPERATION_FAILED, error = error)
                 if (fileSystem !== fs) return@launch
                 if (!fs.isConnected) {
                     handleConnectionFailure(fs)
@@ -457,6 +463,7 @@ internal class RemoteFilesWorkspace(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                Diagnostics.record(DiagnosticEvent.FILE_OPERATION_FAILED, error = error)
                 if (fileSystem !== fs) return@launch
                 if (!fs.isConnected) {
                     handleConnectionFailure(fs)

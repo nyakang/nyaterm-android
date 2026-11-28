@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.core.agent
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import java.io.BufferedReader
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
@@ -144,6 +146,7 @@ class OpenAiCompatibleAgentClient : AgentCompletionClient {
         } catch (error: AgentHttpException) {
             when {
                 isStrictCompatibilityError(error) -> {
+                    Diagnostics.record(DiagnosticEvent.PROTOCOL_FALLBACK)
                     try {
                         return completeNative(
                                 endpoint = endpoint,
@@ -167,6 +170,7 @@ class OpenAiCompatibleAgentClient : AgentCompletionClient {
             }
         }
 
+        Diagnostics.record(DiagnosticEvent.PROTOCOL_FALLBACK)
         protocolModes[key] = ProviderProtocolMode.LEGACY_JSON
         return completeLegacy(
             endpoint = endpoint,
@@ -200,6 +204,7 @@ class OpenAiCompatibleAgentClient : AgentCompletionClient {
             )
         } catch (error: AgentHttpException) {
             if (strict && isStrictCompatibilityError(error)) {
+                Diagnostics.record(DiagnosticEvent.PROTOCOL_FALLBACK)
                 try {
                     return completeNative(
                             endpoint = endpoint,
@@ -222,6 +227,7 @@ class OpenAiCompatibleAgentClient : AgentCompletionClient {
             if (!isToolCompatibilityError(error)) throw error
         }
 
+        Diagnostics.record(DiagnosticEvent.PROTOCOL_FALLBACK)
         protocolModes[key] = ProviderProtocolMode.LEGACY_JSON
         return completeLegacy(
             endpoint = endpoint,

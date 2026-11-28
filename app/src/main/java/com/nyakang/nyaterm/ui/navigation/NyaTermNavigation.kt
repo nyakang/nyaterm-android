@@ -60,6 +60,7 @@ import com.nyakang.nyaterm.ui.hosts.HostsScreen
 import com.nyakang.nyaterm.ui.security.NyaTermSecuritySettingsScreen
 import com.nyakang.nyaterm.ui.sessions.SessionReconnectDialog
 import com.nyakang.nyaterm.ui.sessions.SessionsScreen
+import com.nyakang.nyaterm.ui.settings.DiagnosticsScreen
 import com.nyakang.nyaterm.ui.settings.NyaTermSettingsScreen
 import com.nyakang.nyaterm.ui.settings.NyaTermThemeSettingsScreen
 import com.nyakang.nyaterm.ui.terminal.InputPreferencesScreen
@@ -116,6 +117,10 @@ private sealed interface NyaTermRoute : NavKey {
     @Serializable
     @SerialName("com.nyakang.nyaterm.ui.NyaTermRoute.AgentSettings")
     data object AgentSettings : NyaTermRoute
+
+    @Serializable
+    @SerialName("com.nyakang.nyaterm.ui.NyaTermRoute.Diagnostics")
+    data object Diagnostics : NyaTermRoute
 
     @Serializable
     @SerialName("com.nyakang.nyaterm.ui.NyaTermRoute.Editor")
@@ -316,6 +321,7 @@ internal fun NyaTermScaffold(
                     onOpenTerminal = { push(NyaTermRoute.TerminalPreferences) },
                     onOpenInput = { push(NyaTermRoute.InputPreferences) },
                     onOpenAgent = { push(NyaTermRoute.AgentSettings) },
+                    onOpenDiagnostics = { push(NyaTermRoute.Diagnostics) },
                 )
         }
     }
@@ -401,6 +407,10 @@ internal fun NyaTermScaffold(
 
             entry<NyaTermRoute.InputPreferences> {
                 InputPreferencesScreen(detailPadding, terminalSettingsState, ::pop)
+            }
+
+            entry<NyaTermRoute.Diagnostics> {
+                DiagnosticsScreen(detailPadding, ::pop)
             }
 
             entry<NyaTermRoute.Theme> {

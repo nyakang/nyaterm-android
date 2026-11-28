@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.service
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -40,6 +42,7 @@ class FileTransferService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        Diagnostics.record(DiagnosticEvent.SERVICE_CREATED, fields = mapOf(DiagnosticField.SERVICE_KIND to 1L))
         hyperOsNotificationEnhancer = HyperOsTransferNotificationEnhancer(this)
         createNotificationChannel()
         // Even a tiny transfer may finish before Android delivers the service start.
@@ -71,6 +74,7 @@ class FileTransferService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        Diagnostics.record(DiagnosticEvent.SERVICE_DESTROYED, fields = mapOf(DiagnosticField.SERVICE_KIND to 1L))
         serviceScope.cancel()
         super.onDestroy()
     }
@@ -102,12 +106,19 @@ class FileTransferService : Service() {
     }
 
     private fun enterForeground(notification: Notification) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            foreground = true
+            Diagnostics.record(DiagnosticEvent.FOREGROUND_STARTED, fields = mapOf(DiagnosticField.SERVICE_KIND to 1L))
+        } catch (error: Exception) {
+            Diagnostics.record(DiagnosticEvent.FOREGROUND_FAILED, error = error,
+                fields = mapOf(DiagnosticField.SERVICE_KIND to 1L))
+            throw error
         }
-        foreground = true
     }
 
     private suspend fun buildNotification(active: List<FileTransferTask>): Notification {

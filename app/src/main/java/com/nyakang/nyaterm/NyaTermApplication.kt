@@ -9,6 +9,8 @@ import com.nyakang.nyaterm.core.files.RemoteFilesWorkspace
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 
 class NyaTermApplication : Application() {
+    internal lateinit var diagnostics: com.nyakang.nyaterm.core.diagnostics.DiagnosticController
+        private set
     val workspaceRepository by lazy { com.nyakang.nyaterm.core.workspace.WorkspaceRepository(this) }
     internal val fileTransferManager by lazy { FileTransferManager() }
     internal val filesWorkspace by lazy {
@@ -19,6 +21,7 @@ class NyaTermApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        diagnostics = com.nyakang.nyaterm.core.diagnostics.DiagnosticController(this)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val enablePredictiveBack =

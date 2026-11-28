@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.service
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import android.app.Notification
 import android.content.Context
 import android.os.SystemClock
@@ -33,8 +35,16 @@ internal class HyperOsTransferNotificationEnhancer(
 
         val now = SystemClock.elapsedRealtime()
         if (capabilityCheckedAt?.let { now - it >= 60_000L } != false) {
+            val oldProtocol = cachedProtocol
+            val oldPermission = cachedPermission
             cachedProtocol = focusProtocolVersion()
             cachedPermission = cachedProtocol >= PROTOCOL_OS2 && hasFocusPermission()
+            if (capabilityCheckedAt == null || oldProtocol != cachedProtocol || oldPermission != cachedPermission) {
+                Diagnostics.record(DiagnosticEvent.HYPEROS_CAPABILITY, fields = mapOf(
+                    DiagnosticField.PROTOCOL to cachedProtocol.toLong(),
+                    DiagnosticField.PERMISSION to if (cachedPermission) 1L else 0L,
+                ))
+            }
             capabilityCheckedAt = now
         }
         val protocol = cachedProtocol
@@ -80,7 +90,8 @@ internal class HyperOsTransferNotificationEnhancer(
             SETTING_FOCUS_PROTOCOL,
             PROTOCOL_UNSUPPORTED,
         )
-    }.getOrDefault(PROTOCOL_UNSUPPORTED)
+    }.onFailure { Diagnostics.record(DiagnosticEvent.HYPEROS_QUERY_FAILED, error = it) }
+        .getOrDefault(PROTOCOL_UNSUPPORTED)
 
     private fun hasFocusPermission(): Boolean = runCatching {
         val extras = Bundle().apply {
@@ -92,7 +103,8 @@ internal class HyperOsTransferNotificationEnhancer(
             null,
             extras,
         )?.getBoolean(METHOD_CAN_SHOW_FOCUS, false) == true
-    }.getOrDefault(false)
+    }.onFailure { Diagnostics.record(DiagnosticEvent.HYPEROS_QUERY_FAILED, error = it) }
+        .getOrDefault(false)
 
     private fun buildOs2FocusPayload(content: TransferNotificationContent): String {
         val param = JSONObject()

@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.core.host
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import android.content.Context
 import com.nyakang.nyaterm.core.auth.PasswordSource
 import com.nyakang.nyaterm.core.auth.SshAuthConfig
@@ -48,6 +50,7 @@ class HostRepository(context: Context) {
                     }
                 }
             }
+            .onFailure { Diagnostics.record(DiagnosticEvent.LOAD_FAILED, error = it) }
             .getOrDefault(emptyList())
     }
 
@@ -117,6 +120,7 @@ class HostRepository(context: Context) {
                 }
                     .distinct()
             }
+            .onFailure { Diagnostics.record(DiagnosticEvent.LOAD_FAILED, error = it) }
             .getOrDefault(emptyList())
     }
 

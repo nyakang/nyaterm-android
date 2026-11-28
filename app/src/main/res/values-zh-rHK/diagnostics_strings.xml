@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_title">記錄與診斷</string>
+    <string name="diagnostics_privacy">僅儲存在本機，不會自動上傳。不記錄憑證、地址、路徑、終端內容和 AI 對話。記錄保留 7 天，最多 5 MiB，另加當機摘要。匯出包含全部保留記錄，不受篩選影響。</string>
+    <string name="diagnostics_recording">記錄模式</string>
+    <string name="diagnostics_remaining">%1$d:%2$02d 後恢復基本模式</string>
+    <string name="diagnostics_usage">已用空間：%1$d KiB · 捨棄事件：%2$d</string>
+    <string name="diagnostics_storage_failed">記錄寫入失敗。</string>
+    <string name="diagnostics_action_failed">操作失敗，請重試。</string>
+    <string name="diagnostics_exported">診斷記錄已匯出。</string>
+    <string name="diagnostics_export">匯出記錄</string>
+    <string name="diagnostics_clear">清除</string>
+    <string name="diagnostics_clear_message">清除本機記錄和當機摘要？已匯出的檔案不受影響。</string>
+    <string name="diagnostics_events">最近記錄</string>
+    <string name="diagnostics_level">層級</string>
+    <string name="diagnostics_module">模組</string>
+    <string name="diagnostics_all">全部</string>
+    <string name="diagnostics_search">搜尋事件</string>
+    <string name="diagnostics_refresh">重新整理</string>
+    <string name="diagnostics_loading">正在載入記錄…</string>
+    <string name="diagnostics_empty">沒有符合的記錄。</string>
+    <string name="diagnostics_previous">上一頁</string>
+    <string name="diagnostics_next">下一頁</string>
+    <string name="diagnostics_page">第 %1$d 頁</string>
+    <string name="diagnostics_detail">事件詳細資訊</string>
+    <string name="diagnostics_module_app">應用程式</string>
+    <string name="diagnostics_module_ssh">SSH</string>
+    <string name="diagnostics_module_terminal">終端</string>
+    <string name="diagnostics_module_files">檔案</string>
+    <string name="diagnostics_module_service">背景服務</string>
+    <string name="diagnostics_module_ai">AI</string>
+    <string name="diagnostics_module_storage">本機資料</string>
+    <string name="diagnostics_mode_off">不記錄</string>
+    <string name="diagnostics_mode_basic">基本</string>
+    <string name="diagnostics_mode_detailed">詳細 · 30 分鐘</string>
+    <string name="diagnostics_filter">篩選</string>
+    <string name="diagnostics_filtered">篩選 · %1$d</string>
+    <string name="diagnostics_reset_filters">重設篩選</string>
+    <string name="diagnostics_about">關於記錄</string>
+    <string name="diagnostics_dropped">%1$d 條記錄未儲存</string>
+    <string name="diagnostics_crash">上次當機</string>
+    <string name="diagnostics_exit">上次程序結束</string>
+</resources>

@@ -1,7 +1,8 @@
 package com.nyakang.nyaterm.core.terminal
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import android.os.SystemClock
-import android.util.Log
 import com.jcraft.jsch.ChannelExec
 import com.jcraft.jsch.Session
 import java.io.ByteArrayOutputStream
@@ -30,7 +31,7 @@ internal class RemoteSystemProbe(private val sessionProvider: () -> Session?) {
                     executeProbeCommand(session, UNIX_SYSTEM_PROBE_COMMAND)
                 }
                     .onFailure { error ->
-                        Log.d(LOG_TAG, "Unix remote-system probe failed", error)
+                        Diagnostics.record(DiagnosticEvent.PROBE_FAILED, error = error)
                     }
                     .getOrNull()
                     ?.let(::parseUnixProbeOutput)
@@ -41,7 +42,7 @@ internal class RemoteSystemProbe(private val sessionProvider: () -> Session?) {
                                 executeProbeCommand(session, WINDOWS_SYSTEM_PROBE_COMMAND)
                             }
                             .onFailure { error ->
-                                Log.d(LOG_TAG, "Windows remote-system probe failed", error)
+                                Diagnostics.record(DiagnosticEvent.PROBE_FAILED, error = error)
                             }
                             .getOrNull()
                             ?.let(::parseWindowsProbeOutput)
@@ -135,7 +136,6 @@ internal class RemoteSystemProbe(private val sessionProvider: () -> Session?) {
     }
 
     private companion object {
-        const val LOG_TAG = "NyaTermSystemProbe"
         const val PROBE_CONNECT_TIMEOUT_MS = 3_000
         const val PROBE_READ_TIMEOUT_MS = 3_000L
         const val PROBE_POLL_INTERVAL_MS = 25L

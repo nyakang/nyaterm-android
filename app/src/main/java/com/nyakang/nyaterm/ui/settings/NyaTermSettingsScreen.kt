@@ -34,6 +34,7 @@ fun NyaTermSettingsScreen(
     onOpenTerminal: () -> Unit,
     onOpenInput: () -> Unit,
     onOpenAgent: () -> Unit,
+    onOpenDiagnostics: () -> Unit = {},
 ) {
     SettingsPage(padding, stringResource(R.string.settings_title)) {
         NyaTermCard(Modifier.fillMaxWidth()) {
@@ -47,6 +48,7 @@ fun NyaTermSettingsScreen(
             SettingsDestination(stringResource(R.string.security_auth), Icons.Rounded.Security, onClick = onOpenSecurity)
             SettingsDestination(stringResource(R.string.qc_title), Icons.Rounded.Code, onClick = onOpenCommands)
             SettingsDestination(stringResource(R.string.agent_title), Icons.Rounded.AutoAwesome, onClick = onOpenAgent)
+            SettingsDestination(stringResource(R.string.diagnostics_title), Icons.Rounded.BugReport, onClick = onOpenDiagnostics)
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.core.files
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import android.app.Application
 import java.io.File
 import java.util.UUID
@@ -60,7 +62,9 @@ internal class RemoteEditorController(
     }
 
     private suspend fun <T> disk(block: () -> T): T = withContext(ioDispatcher) { diskMutex.withLock { block() } }
-    private fun fail(error: Throwable) { _state.value = _state.value.copy(loading = false, saving = false, error = error.message ?: error.javaClass.simpleName) }
+    private fun fail(error: Throwable) {
+        if (error !is CancellationException) Diagnostics.record(DiagnosticEvent.EDITOR_FAILED, error = error)
+        _state.value = _state.value.copy(loading = false, saving = false, error = error.message ?: error.javaClass.simpleName) }
 
     fun open(target: EditorTarget): String {
         check(!_state.value.saving && !_state.value.loading)
@@ -199,7 +203,10 @@ internal class RemoteEditorController(
             if (written && _state.value.id == state.id && _state.value.revision == state.revision)
                 _state.value = _state.value.copy(persistedVersion = state.editVersion)
         } catch (e: CancellationException) { throw e }
-        catch (e: Exception) { _state.value = _state.value.copy(error = "Draft: ${e.message}") }
+        catch (e: Exception) {
+            Diagnostics.record(DiagnosticEvent.EDITOR_FAILED, error = e)
+            _state.value = _state.value.copy(error = "Draft: ${e.message}")
+        }
     }
 
     fun flush() {
@@ -310,6 +317,7 @@ internal class RemoteEditorController(
                         fail(result.cause)
                     }
                     is EditorSaveResult.Uncertain -> {
+                        Diagnostics.record(DiagnosticEvent.EDITOR_FAILED, error = result.cause)
                         val uncertain = doc.copy(uncertain = true)
                         disk { store.write(uncertain); _drafts.value = store.summaries() }
                         _state.value = _state.value.copy(document = uncertain, saving = false, dirty = true, error = result.cause.message)

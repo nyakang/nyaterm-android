@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.ui.agent
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import com.nyakang.nyaterm.core.agent.AgentCommandClassifier
 import com.nyakang.nyaterm.core.agent.AgentCommandProposal
 import com.nyakang.nyaterm.core.agent.AgentCommandStatus
@@ -78,6 +80,8 @@ internal class AgentRunController(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
+                if (error !is com.nyakang.nyaterm.core.agent.AgentHttpException && error !is java.io.IOException)
+                    Diagnostics.record(DiagnosticEvent.AGENT_FAILED, error = error)
                 val message = userFacingError(error)
                 _state.update {
                     it.copy(
@@ -139,6 +143,8 @@ internal class AgentRunController(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
+                if (error !is com.nyakang.nyaterm.core.agent.AgentHttpException && error !is java.io.IOException)
+                    Diagnostics.record(DiagnosticEvent.AGENT_FAILED, error = error)
                 val message = userFacingError(error)
                 _state.update {
                     it.copy(

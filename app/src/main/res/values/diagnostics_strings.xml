@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_title">Logs and diagnostics</string>
+    <string name="diagnostics_privacy">Stored only on this device; never uploaded automatically. Records exclude credentials, addresses, paths, terminal contents and AI conversations. Logs expire after 7 days (up to 5 MiB plus crash summaries). Export contains all retained records, regardless of filters.</string>
+    <string name="diagnostics_recording">Recording</string>
+    <string name="diagnostics_remaining">Basic mode in %1$d:%2$02d</string>
+    <string name="diagnostics_usage">Storage: %1$d KiB · Dropped events: %2$d</string>
+    <string name="diagnostics_storage_failed">Cannot write logs.</string>
+    <string name="diagnostics_action_failed">Operation failed. Try again.</string>
+    <string name="diagnostics_exported">Diagnostics exported.</string>
+    <string name="diagnostics_export">Export logs</string>
+    <string name="diagnostics_clear">Clear</string>
+    <string name="diagnostics_clear_message">Clear all local logs and crash summaries? Exported files will be kept.</string>
+    <string name="diagnostics_events">Recent logs</string>
+    <string name="diagnostics_level">Level</string>
+    <string name="diagnostics_module">Module</string>
+    <string name="diagnostics_all">All</string>
+    <string name="diagnostics_search">Search events</string>
+    <string name="diagnostics_refresh">Refresh</string>
+    <string name="diagnostics_loading">Loading records…</string>
+    <string name="diagnostics_empty">No matching records.</string>
+    <string name="diagnostics_previous">Previous page</string>
+    <string name="diagnostics_next">Next page</string>
+    <string name="diagnostics_page">Page %1$d</string>
+    <string name="diagnostics_detail">Event details</string>
+    <string name="diagnostics_module_app">Application</string>
+    <string name="diagnostics_module_ssh">SSH</string>
+    <string name="diagnostics_module_terminal">Terminal</string>
+    <string name="diagnostics_module_files">Files</string>
+    <string name="diagnostics_module_service">Background services</string>
+    <string name="diagnostics_module_ai">AI</string>
+    <string name="diagnostics_module_storage">Local data</string>
+    <string name="diagnostics_mode_off">Off</string>
+    <string name="diagnostics_mode_basic">Basic</string>
+    <string name="diagnostics_mode_detailed">Detailed · 30 min</string>
+    <string name="diagnostics_filter">Filter</string>
+    <string name="diagnostics_filtered">Filter · %1$d</string>
+    <string name="diagnostics_reset_filters">Reset filters</string>
+    <string name="diagnostics_about">About logs</string>
+    <string name="diagnostics_dropped">%1$d events dropped</string>
+    <string name="diagnostics_crash">Last crash</string>
+    <string name="diagnostics_exit">Last process exit</string>
+</resources>

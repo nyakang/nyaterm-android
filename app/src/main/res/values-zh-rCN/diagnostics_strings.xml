@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diagnostics_title">日志与诊断</string>
+    <string name="diagnostics_privacy">仅保存在本机，不会自动上传。不记录凭据、地址、路径、终端内容和 AI 对话。日志保留 7 天，最多 5 MiB，另加崩溃摘要。导出包含全部保留记录，不受筛选影响。</string>
+    <string name="diagnostics_recording">记录模式</string>
+    <string name="diagnostics_remaining">%1$d:%2$02d 后恢复基础模式</string>
+    <string name="diagnostics_usage">已用空间：%1$d KiB · 丢弃事件：%2$d</string>
+    <string name="diagnostics_storage_failed">日志写入失败。</string>
+    <string name="diagnostics_action_failed">操作失败，请重试。</string>
+    <string name="diagnostics_exported">诊断日志已导出。</string>
+    <string name="diagnostics_export">导出日志</string>
+    <string name="diagnostics_clear">清空</string>
+    <string name="diagnostics_clear_message">清空本地日志和崩溃记录？已导出的文件不受影响。</string>
+    <string name="diagnostics_events">最近日志</string>
+    <string name="diagnostics_level">级别</string>
+    <string name="diagnostics_module">模块</string>
+    <string name="diagnostics_all">全部</string>
+    <string name="diagnostics_search">搜索事件</string>
+    <string name="diagnostics_refresh">刷新</string>
+    <string name="diagnostics_loading">正在加载记录…</string>
+    <string name="diagnostics_empty">没有匹配的记录。</string>
+    <string name="diagnostics_previous">上一页</string>
+    <string name="diagnostics_next">下一页</string>
+    <string name="diagnostics_page">第 %1$d 页</string>
+    <string name="diagnostics_detail">事件详情</string>
+    <string name="diagnostics_module_app">应用</string>
+    <string name="diagnostics_module_ssh">SSH</string>
+    <string name="diagnostics_module_terminal">终端</string>
+    <string name="diagnostics_module_files">文件</string>
+    <string name="diagnostics_module_service">后台服务</string>
+    <string name="diagnostics_module_ai">AI</string>
+    <string name="diagnostics_module_storage">本地数据</string>
+    <string name="diagnostics_mode_off">不记录</string>
+    <string name="diagnostics_mode_basic">基础</string>
+    <string name="diagnostics_mode_detailed">详细 · 30 分钟</string>
+    <string name="diagnostics_filter">筛选</string>
+    <string name="diagnostics_filtered">筛选 · %1$d</string>
+    <string name="diagnostics_reset_filters">重置筛选</string>
+    <string name="diagnostics_about">关于日志</string>
+    <string name="diagnostics_dropped">%1$d 条记录未保存</string>
+    <string name="diagnostics_crash">上次崩溃</string>
+    <string name="diagnostics_exit">上次进程退出</string>
+</resources>

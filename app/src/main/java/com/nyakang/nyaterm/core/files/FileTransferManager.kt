@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.core.files
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -121,6 +123,9 @@ class FileTransferManager(
     private fun enqueueLocked(request: Request): String {
         scope.ensureActive()
         val id = UUID.randomUUID().toString()
+        val queuedAt = System.nanoTime()
+        Diagnostics.record(DiagnosticEvent.TRANSFER_QUEUED, id,
+            fields = mapOf(DiagnosticField.DIRECTION to request.task.direction.ordinal.toLong()))
         val ready = CompletableDeferred<Unit>()
         requests[id] = request
         // Enter try/finally synchronously: even cancellation before dispatch must run cleanup.
@@ -138,6 +143,7 @@ class FileTransferManager(
                                 it.copy(status = FileTransferStatus.RUNNING)
                             else it
                         }
+                        Diagnostics.record(DiagnosticEvent.TRANSFER_STARTED, id)
                         val startedAt = nanoTime()
                         var lastPublishedAt = startedAt
                         request.operation.transfer(
@@ -195,6 +201,7 @@ class FileTransferManager(
                 } catch (error: Exception) {
                     if (coroutineContext[Job]?.isActive == true) {
                         outcome = FileTransferStatus.FAILED
+                        Diagnostics.record(DiagnosticEvent.TRANSFER_FAILED, id, error)
                         failure = error.message ?: error.javaClass.simpleName
                     }
                 } finally {
@@ -203,6 +210,7 @@ class FileTransferManager(
                             try {
                                 request.operation.onFailure()
                             } catch (error: Exception) {
+                                Diagnostics.record(DiagnosticEvent.TRANSFER_CLEANUP_FAILED, id, error)
                                 failure =
                                     listOfNotNull(
                                             failure,
@@ -212,6 +220,13 @@ class FileTransferManager(
                             }
                         }
                     }
+                    Diagnostics.record(
+                        if (outcome == FileTransferStatus.CANCELED) DiagnosticEvent.TRANSFER_CANCELED
+                        else DiagnosticEvent.TRANSFER_FINISHED,
+                        id, fields = Diagnostics.elapsedSince(queuedAt) + mapOf(
+                            DiagnosticField.BYTES to actualBytes, DiagnosticField.STATUS to outcome.ordinal.toLong(),
+                        ),
+                    )
                     updateTask(id) {
                         it.copy(
                             status = outcome,
@@ -246,6 +261,7 @@ class FileTransferManager(
             val request = requests[id] ?: return null
             if (jobs.containsKey(id) || !task.retryAvailable || !request.canRetry()) return null
             if (task.retryNeedsDestination && replacement == null) return null
+            Diagnostics.record(DiagnosticEvent.TRANSFER_RETRIED, id)
             val newId = enqueueLocked(request.copy(operation = replacement ?: request.operation))
             if (replacement != null) discardRequestLocked(id) else requests.remove(id)
             _tasks.value = _tasks.value.filterNot { it.id == id }

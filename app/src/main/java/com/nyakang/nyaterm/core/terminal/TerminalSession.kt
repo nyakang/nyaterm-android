@@ -1,9 +1,10 @@
 package com.nyakang.nyaterm.core.terminal
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.util.Log
 import android.view.HapticFeedbackConstants
 import android.view.View
 import com.jcraft.jsch.ChannelExec
@@ -141,6 +142,7 @@ internal class TerminalSession(
             TerminalOutboundQueue.Admission.ACCEPTED -> true
             TerminalOutboundQueue.Admission.CLOSED -> false
             TerminalOutboundQueue.Admission.FULL -> {
+                Diagnostics.record(DiagnosticEvent.OUTPUT_QUEUE_FULL, snapshot.id)
                 finishTransport(TerminalSessionStatus.FAILED, errorMessage =
                     appContext.getString(com.nyakang.nyaterm.R.string.terminal_input_overflow))
                 false
@@ -169,6 +171,10 @@ internal class TerminalSession(
         synchronized(transportLock) {
             if (ended) return
             ended = true
+            Diagnostics.record(DiagnosticEvent.SESSION_ENDED, snapshot.id, fields = buildMap {
+                put(DiagnosticField.STATUS, status.ordinal.toLong())
+                exitCode?.let { put(DiagnosticField.EXIT_CODE, it.toLong()) }
+            })
             outbound.close()
             writerJob?.cancel()
             onStatus(status, exitCode, errorMessage)
@@ -368,7 +374,7 @@ internal class TerminalSession(
                 shellChannel?.setPtySize(columns, rows, cellWidthPixels, cellHeightPixels)
             }
                 .onFailure { error ->
-                    Log.w(LOG_TAG, "Failed to resize SSH PTY", error)
+                    Diagnostics.record(DiagnosticEvent.PTY_RESIZE_FAILED, snapshot.id, error)
                 }
         }
         refreshView()
@@ -470,31 +476,31 @@ internal class TerminalSession(
     override fun getTerminalCursorStyle(): Int? = null
 
     override fun logError(tag: String, message: String) {
-        Log.e(tag, message)
+        Diagnostics.record(DiagnosticEvent.EMULATOR_ERROR, snapshot.id)
     }
 
     override fun logWarn(tag: String, message: String) {
-        Log.w(tag, message)
+        Diagnostics.record(DiagnosticEvent.EMULATOR_WARN, snapshot.id)
     }
 
     override fun logInfo(tag: String, message: String) {
-        Log.i(tag, message)
+        Diagnostics.record(DiagnosticEvent.EMULATOR_INFO, snapshot.id)
     }
 
     override fun logDebug(tag: String, message: String) {
-        Log.d(tag, message)
+        Diagnostics.record(DiagnosticEvent.EMULATOR_DEBUG, snapshot.id)
     }
 
     override fun logVerbose(tag: String, message: String) {
-        Log.v(tag, message)
+        Diagnostics.record(DiagnosticEvent.EMULATOR_DEBUG, snapshot.id)
     }
 
     override fun logStackTraceWithMessage(tag: String, message: String, error: Exception) {
-        Log.e(tag, message, error)
+        Diagnostics.record(DiagnosticEvent.EMULATOR_ERROR, snapshot.id, error)
     }
 
     override fun logStackTrace(tag: String, error: Exception) {
-        Log.e(tag, error.message ?: error.javaClass.simpleName, error)
+        Diagnostics.record(DiagnosticEvent.EMULATOR_ERROR, snapshot.id, error)
     }
 
     private fun connect() {
@@ -532,6 +538,7 @@ internal class TerminalSession(
                 if (transportEnded()) return@launch
 
                 if (!reportRunning()) return@launch
+                Diagnostics.record(DiagnosticEvent.SHELL_STARTED, snapshot.id)
                 launchWriter(output)
                 snapshot.launchSpec.tmuxSession?.let { name ->
                     require(name.matches(Regex("[A-Za-z0-9_-]{1,64}")))
@@ -541,8 +548,8 @@ internal class TerminalSession(
             } catch (error: Throwable) {
                 finishTransport(TerminalSessionStatus.FAILED,
                     errorMessage = error.message ?: error.javaClass.simpleName)
-                if (error !is CancellationException)
-                    Log.e(LOG_TAG, "SSH session failed for ${snapshot.launchSpec.destination}", error)
+                if (error !is CancellationException && sshSession != null)
+                    Diagnostics.record(DiagnosticEvent.SHELL_FAILED, snapshot.id, error)
             } finally {
                 runCatching { shellChannel?.disconnect() }
                 runCatching { sshSession?.disconnect() }
@@ -566,6 +573,7 @@ internal class TerminalSession(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
+                Diagnostics.record(DiagnosticEvent.WRITE_FAILED, snapshot.id, error)
                 finishTransport(TerminalSessionStatus.FAILED,
                     errorMessage = error.message ?: error.javaClass.simpleName)
             }
@@ -591,7 +599,6 @@ internal class TerminalSession(
     }
 
     private companion object {
-        const val LOG_TAG = "NyaTermSshSession"
         const val TRANSCRIPT_ROWS = 5_000
         const val DEFAULT_COLUMNS = 80
         const val DEFAULT_ROWS = 24

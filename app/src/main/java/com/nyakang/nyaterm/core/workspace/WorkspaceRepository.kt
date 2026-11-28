@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.core.workspace
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import android.content.Context
 import android.net.Uri
 import com.nyakang.nyaterm.core.commands.*
@@ -43,11 +45,12 @@ class WorkspaceRepository(context: Context) {
         )
     }
 
-    private fun <T> submit(action: suspend () -> T): Deferred<T> = queue.submit {
+    private fun <T> submit(failureEvent: DiagnosticEvent = DiagnosticEvent.SAVE_FAILED, action: suspend () -> T): Deferred<T> = queue.submit {
         try {
             if (!_state.value.hostsReady) _state.value = load()
             action()
         } catch (error: Exception) {
+            if (error !is CancellationException) Diagnostics.record(failureEvent, error = error)
             // Reflect any durable partial operation without hiding its failure.
             val latest = runCatching { load() }.getOrDefault(_state.value)
             _state.value = latest.copy(errorMessage = error.message ?: error.javaClass.simpleName)
@@ -142,15 +145,31 @@ class WorkspaceRepository(context: Context) {
         }
     }
 
-    suspend fun previewBackup(uri: Uri, password: String) =
-        NyaBackupImporter(appContext).importHosts(uri, password)
+    suspend fun previewBackup(uri: Uri, password: String): NyaBackupImportResult {
+        val operation = java.util.UUID.randomUUID().toString()
+        Diagnostics.record(DiagnosticEvent.BACKUP_STARTED, operation)
+        return try {
+            NyaBackupImporter(appContext).importHosts(uri, password).also {
+                Diagnostics.record(DiagnosticEvent.BACKUP_FINISHED, operation)
+            }
+        } catch (error: Exception) {
+            if (error !is CancellationException) Diagnostics.record(DiagnosticEvent.BACKUP_FAILED, operation, error)
+            throw error
+        }
+    }
 
     suspend fun exportBackup(uri: Uri, password: String) {
-        submit { NyaBackupExporter(appContext).export(uri, password) }.await()
+        submit(DiagnosticEvent.BACKUP_FAILED) {
+            val operation = java.util.UUID.randomUUID().toString()
+            Diagnostics.record(DiagnosticEvent.BACKUP_STARTED, operation)
+            NyaBackupExporter(appContext).export(uri, password)
+            Diagnostics.record(DiagnosticEvent.BACKUP_FINISHED, operation)
+        }.await()
     }
 
     suspend fun applyBackup(imported: NyaBackupImportResult, mode: BackupMergeMode) {
-        submit {
+        submit(DiagnosticEvent.BACKUP_FAILED) {
+            Diagnostics.record(DiagnosticEvent.BACKUP_STARTED)
             val before = _state.value.quickCommands
             val next = imported.quickCommands?.let {
                 if (mode == BackupMergeMode.REPLACE_ALL) it else mergeQuickCommands(before, it, imported.commandMergeMode)
@@ -160,6 +179,7 @@ class WorkspaceRepository(context: Context) {
             try { backup.applyBackup(imported, mode) }
             catch (error: Exception) { commands.save(before); throw error }
             _state.update { it.copy(quickCommands = next) }
+            Diagnostics.record(DiagnosticEvent.BACKUP_FINISHED)
         }.await()
     }
 

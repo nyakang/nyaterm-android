@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.core.agent
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import java.io.BufferedReader
 import java.io.StringReader
 import java.util.concurrent.TimeUnit
@@ -12,6 +14,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -35,6 +38,10 @@ internal class AgentHttpTransport(private val client: OkHttpClient = defaultClie
     ): AgentModelReply =
         withContext(Dispatchers.IO) {
             coroutineScope {
+                val operation = java.util.UUID.randomUUID().toString()
+                val startedAt = System.nanoTime()
+                var httpStatus: Int? = null
+                Diagnostics.record(DiagnosticEvent.REQUEST_STARTED, operation)
                 val request =
                     Request.Builder()
                         .url(endpoint)
@@ -56,6 +63,7 @@ internal class AgentHttpTransport(private val client: OkHttpClient = defaultClie
                 try {
                     runInterruptible {
                         call.execute().use { response ->
+                            httpStatus = response.code
                             val responseBody =
                                 checkNotNull(response.body) { "Provider returned no response body" }
                             if (!response.isSuccessful) {
@@ -110,8 +118,18 @@ internal class AgentHttpTransport(private val client: OkHttpClient = defaultClie
                             }
                         }
                     }
-                        .also { currentCoroutineContext().ensureActive() }
+                        .also {
+                            currentCoroutineContext().ensureActive()
+                            Diagnostics.record(DiagnosticEvent.REQUEST_FINISHED, operation,
+                                fields = Diagnostics.elapsedSince(startedAt) + mapOf(DiagnosticField.HTTP_STATUS to (httpStatus ?: 0).toLong()))
+                        }
                 } catch (error: Exception) {
+                    val canceled = !currentCoroutineContext().isActive || error is kotlinx.coroutines.CancellationException
+                    Diagnostics.record(
+                        if (canceled) DiagnosticEvent.REQUEST_CANCELED else DiagnosticEvent.REQUEST_FAILED,
+                        operation, if (canceled) null else error,
+                        Diagnostics.elapsedSince(startedAt) + mapOf(DiagnosticField.HTTP_STATUS to (httpStatus ?: 0).toLong()),
+                    )
                     // Closing the socket reports IOException; preserve coroutine cancellation.
                     currentCoroutineContext().ensureActive()
                     throw error

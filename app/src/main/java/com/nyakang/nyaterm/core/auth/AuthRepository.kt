@@ -1,6 +1,7 @@
 package com.nyakang.nyaterm.core.auth
 
 import android.content.Context
+import com.nyakang.nyaterm.core.diagnostics.*
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -34,6 +35,7 @@ class AuthRepository(context: Context) : AuthMetadataSource, OtpCounterStore {
                     }
                 }
             }
+            .onFailure { Diagnostics.record(DiagnosticEvent.LOAD_FAILED, error = it) }
             .getOrDefault(emptyList())
     }
 
@@ -58,6 +60,7 @@ class AuthRepository(context: Context) : AuthMetadataSource, OtpCounterStore {
                     }
                 }
             }
+            .onFailure { Diagnostics.record(DiagnosticEvent.LOAD_FAILED, error = it) }
             .getOrDefault(emptyList())
     }
 
@@ -89,6 +92,7 @@ class AuthRepository(context: Context) : AuthMetadataSource, OtpCounterStore {
                     }
                 }
             }
+            .onFailure { Diagnostics.record(DiagnosticEvent.LOAD_FAILED, error = it) }
             .getOrDefault(emptyList())
     }
 

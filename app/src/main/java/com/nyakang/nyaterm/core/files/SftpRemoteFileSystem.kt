@@ -1,5 +1,7 @@
 package com.nyakang.nyaterm.core.files
 
+import com.nyakang.nyaterm.core.diagnostics.*
+
 import android.content.Context
 import com.jcraft.jsch.ChannelSftp
 import com.jcraft.jsch.Session
@@ -295,6 +297,7 @@ internal class SftpRemoteFileSystem internal constructor(
             identity: ResolvedSshIdentity,
             onHostKeyVerification: (KnownHostRecord) -> Boolean,
         ): SftpRemoteFileSystem {
+            val operation = UUID.randomUUID().toString()
             var result: SftpRemoteFileSystem? = null
             try {
                 return withContext(Dispatchers.IO) {
@@ -303,14 +306,17 @@ internal class SftpRemoteFileSystem internal constructor(
                         port = host.port,
                         identity = identity,
                         jumpHostId = host.jumpHostId,
-                        connectionId = "sftp-${UUID.randomUUID()}",
+                        connectionId = operation,
                         onHostKeyVerification = onHostKeyVerification,
                     )
                     try {
                         val channel = session.openChannel("sftp") as ChannelSftp
                         channel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
+                        Diagnostics.record(DiagnosticEvent.SFTP_READY, operation)
                         SftpRemoteFileSystem(session, channel).also { result = it }
                     } catch (error: Throwable) {
+                        if (error !is kotlinx.coroutines.CancellationException)
+                            Diagnostics.record(DiagnosticEvent.SFTP_FAILED, operation, error)
                         runCatching { session.disconnect() }
                         throw error
                     }
