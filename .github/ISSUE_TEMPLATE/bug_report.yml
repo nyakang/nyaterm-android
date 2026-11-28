@@ -1,0 +1,131 @@
+name: 🐛 缺陷报告 / Bug report
+description: 报告 NyaTerm Android 的问题 / Report an issue with NyaTerm Android
+title: "[Bug]: "
+labels: ["bug"]
+
+body:
+  - type: checkboxes
+    id: duplicate-check
+    attributes:
+      label: 重复检查 / Duplicate check
+      options:
+        - label: 我已搜索现有的开放和已关闭 Issue，确认这不是重复报告。 / I have searched open and closed issues to confirm this is not a duplicate report.
+          required: true
+
+  - type: markdown
+    attributes:
+      value: |
+        此表单用于报告 NyaTerm Android 的缺陷，可使用中文或英文填写。
+        新功能或改进建议请使用[功能请求表单](https://github.com/nyakang/nyaterm-android/issues/new?template=feature_request.yml)。
+        分享日志、截图或录屏前，请移除密码、私钥、OTP、API Key 等敏感信息；不要上传包含真实凭据的备份文件。安全漏洞请参阅[安全政策](https://github.com/nyakang/nyaterm-android/blob/master/SECURITY.md)。
+
+        Use this form to report bugs in NyaTerm Android in Chinese or English.
+        For new features or enhancements, use the [feature request form](https://github.com/nyakang/nyaterm-android/issues/new?template=feature_request.yml).
+        Remove passwords, private keys, OTP secrets/codes, API keys, and other sensitive data from logs, screenshots, or recordings. Do not upload backups containing real credentials. For security vulnerabilities, see our [security policy](https://github.com/nyakang/nyaterm-android/blob/master/SECURITY.md).
+
+  - type: textarea
+    id: bug
+    attributes:
+      label: 问题描述 / Bug description
+      description: 请描述你想完成的操作、实际发生的情况和预期结果。 / Describe what you were trying to do, what happened, and what you expected to happen.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: NyaTerm Android 版本 / NyaTerm Android version
+      description: 自行构建或使用 CI 构建时，请同时提供提交 SHA。 / For source or CI builds, also include the commit SHA.
+      placeholder: 例如 / e.g. 0.1.0-alpha.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install-method
+    attributes:
+      label: 安装来源 / Installation source
+      options:
+        - GitHub Releases
+        - GitHub Actions 构建产物 / GitHub Actions artifact
+        - 从源码构建 / Built from source
+        - 其他（请在补充信息中说明） / Other (please specify in additional information)
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: 设备型号 / Device model
+      placeholder: 例如 / e.g. Google Pixel 9, Xiaomi 15, Android Emulator
+    validations:
+      required: true
+
+  - type: input
+    id: android-rom
+    attributes:
+      label: Android 与 ROM 版本 / Android and ROM version
+      description: 请提供 Android 版本及系统／ROM 的完整版本号。 / Include the Android version and full system/ROM build version.
+      placeholder: Android 版本 / Android version; ROM 名称与版本 / ROM name and version
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ui-style
+    attributes:
+      label: 界面风格 / Interface style
+      options:
+        - Miuix
+        - Material 3
+        - 两种风格均可复现 / Reproduces with both styles
+        - 不确定或不适用 / Unsure or not applicable
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤 / Reproduction steps
+      description: 请逐步描述如何触发问题，并说明出现频率。 / Describe how to trigger the issue step by step and how often it occurs.
+      placeholder: |
+        1. 打开…… / Open...
+        2. 点击…… / Tap...
+        3. 出现…… / Observe...
+    validations:
+      required: true
+
+  - type: textarea
+    id: related-environment
+    attributes:
+      label: 相关环境 / Related environment
+      description: 仅填写与问题有关的项目。 / Include only details relevant to the issue.
+      placeholder: |
+        SSH / SFTP：远端系统、Shell、SSH 服务版本、认证方式（不含凭据）。
+        终端输入：输入法名称与版本、是否使用外接键盘。
+        后台连接／通知：电池限制、通知权限、前后台切换情况。
+        Agent：模型服务商、模型名称、执行策略。
+        备份：来源版本、.nya 或 .nyaa 格式、导入方式。
+        HyperOS Bridge：模块、HyperOS、LSPosed 版本与启用状态。
+
+        SSH / SFTP: remote OS, shell, SSH server version, authentication method (no credentials).
+        Terminal input: keyboard app/version and external keyboard use.
+        Background connections/notifications: battery restrictions, notification permission, foreground/background transitions.
+        Agent: provider, model name, execution policy.
+        Backup: source version, .nya or .nyaa format, import mode.
+        HyperOS Bridge: module, HyperOS, and LSPosed versions and whether enabled.
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志 / Relevant logs
+      description: 粘贴已脱敏的错误信息、崩溃堆栈或相关 Logcat 片段，无需添加反引号。 / Paste redacted errors, crash stack traces, or relevant Logcat excerpts; no backticks needed.
+      render: text
+
+  - type: textarea
+    id: additional
+    attributes:
+      label: 补充信息 / Additional information
+      description: 可添加已脱敏的截图、录屏、临时解决办法或最后正常工作的版本。 / Add redacted screenshots, recordings, workarounds, or the last working version.
+
+  - type: markdown
+    attributes:
+      value: 感谢你提交问题报告！ / Thank you for submitting the report!

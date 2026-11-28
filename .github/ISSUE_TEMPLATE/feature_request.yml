@@ -1,0 +1,97 @@
+name: ✨ 功能请求 / Feature request
+description: 为 NyaTerm Android 提出新功能或改进建议 / Suggest a feature or enhancement for NyaTerm Android
+title: "[Feature]: "
+labels: ["enhancement"]
+
+body:
+  - type: checkboxes
+    id: duplicate-check
+    attributes:
+      label: 重复检查 / Duplicate check
+      options:
+        - label: 我已搜索现有的开放和已关闭 Issue，确认这不是重复请求。 / I have searched open and closed issues to confirm this is not a duplicate request.
+          required: true
+
+  - type: markdown
+    attributes:
+      value: |
+        感谢你为 NyaTerm Android 提出改进建议，可使用中文或英文填写。
+        请描述使用场景、想解决的问题，以及希望实现的方案。
+        如果现有功能未按预期工作，请使用[缺陷报告表单](https://github.com/nyakang/nyaterm-android/issues/new?template=bug_report.yml)。
+
+        Thank you for suggesting an improvement for NyaTerm Android. You may use Chinese or English.
+        Describe your use case, the problem you want to solve, and your proposed solution.
+        If an existing feature is not working as expected, use the [bug report form](https://github.com/nyakang/nyaterm-android/issues/new?template=bug_report.yml).
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与问题 / Use case and problem
+      description: 在什么场景下遇到了哪些限制或不便？ / What are you trying to do, and what limitations or difficulties do you encounter?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: 建议方案 / Proposed solution
+      description: 请描述希望增加的功能或改进，以及预期的使用方式。 / Describe the feature or enhancement and how you expect to use it.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 考虑过的替代方案 / Alternatives considered
+      description: 是否有其他方案或临时解决办法？它们有什么不足？ / Have you considered alternatives or workarounds? What are their limitations?
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 改进范围 / Area of improvement
+      options:
+        - 终端与输入法 / Terminal and keyboard input
+        - SSH、认证与主机管理 / SSH, authentication, and host management
+        - 会话与后台连接 / Sessions and background connections
+        - SFTP 与文件传输 / SFTP and file transfers
+        - 远程文本编辑 / Remote text editing
+        - AI Agent
+        - 快捷命令 / Quick commands
+        - 备份与桌面版迁移 / Backups and desktop migration
+        - 界面、主题与交互 / UI, themes, and UX
+        - 无障碍与多语言 / Accessibility and localization
+        - 设置与配置 / Settings and configuration
+        - 通知与 HyperOS Bridge / Notifications and HyperOS Bridge
+        - 性能与电池消耗 / Performance and battery usage
+        - 打包与安装 / Packaging and installation
+        - 文档 / Documentation
+        - 其他 / Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: device-context
+    attributes:
+      label: 适用设备与环境 / Device and environment context
+      description: 如有设备或系统限制，请说明；通用功能可留空。 / Describe any device or system requirements; leave blank for general features.
+      placeholder: |
+        例如：手机／平板／折叠屏、Android 或 ROM 版本、Miuix／Material 3、外接键盘。
+        For example: phone/tablet/foldable, Android or ROM version, Miuix/Material 3, external keyboard.
+
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: 参与意愿 / Willingness to contribute
+      options:
+        - label: 我愿意为此功能提交 Pull Request。 / I am willing to submit a pull request for this feature.
+        - label: 我愿意协助测试此功能。 / I am willing to help test this feature.
+
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: 补充信息 / Additional context
+      description: 可添加截图、设计图、参考链接或其他工具中类似功能的示例。 / Add screenshots, mockups, reference links, or examples of similar features in other tools.
+
+  - type: markdown
+    attributes:
+      value: 感谢你帮助改进 NyaTerm Android！ / Thank you for helping improve NyaTerm Android!

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 使用文档 / Documentation
+    url: https://github.com/nyakang/nyaterm-android/blob/master/README.zh-CN.md
+    about: 查看 Android 版功能、使用说明和构建方法；文档内可切换英文。 / Read about Android features, usage, and builds; an English link is available in the document.
+  - name: 🔒 安全问题 / Security issues
+    url: https://github.com/nyakang/nyaterm-android/blob/master/SECURITY.md
+    about: 报告安全漏洞前请阅读安全政策。 / Read the security policy before reporting a vulnerability.
