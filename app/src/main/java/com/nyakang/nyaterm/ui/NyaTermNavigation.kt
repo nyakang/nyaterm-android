@@ -50,6 +50,7 @@ import com.nyakang.nyaterm.core.terminal.HostKeyVerificationRequest
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.NavKey
@@ -289,7 +290,7 @@ internal fun NyaTermScaffold(
         },
     )
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    NyaTermNavigationHost {
         NavDisplay(
             backStack = navBackStack,
             effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
@@ -524,5 +525,20 @@ internal fun NyaTermScaffold(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun NyaTermNavigationHost(content: @Composable () -> Unit) {
+    val modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+    if (LocalUiStyle.current == UiStyle.MIUIX) {
+        // Detail routes are siblings of the main page's scaffold. Keep an overlay
+        // host above navigation so their dialogs have somewhere to render too.
+        MiuixScaffold(modifier = modifier) {
+            // Each route already handles its own system bar and content padding.
+            Box(modifier = Modifier.fillMaxSize()) { content() }
+        }
+    } else {
+        Box(modifier = modifier) { content() }
     }
 }

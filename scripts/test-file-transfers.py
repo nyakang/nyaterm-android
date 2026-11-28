@@ -29,7 +29,7 @@ def main():
     parser.add_argument("--release", action="store_true", help="test the minified release variant with a disposable debug signature")
     parser.add_argument("--editor", action="store_true", help="run editor instrumentation instead of transfer instrumentation")
     parser.add_argument("--workspace", action="store_true", help="run session workflow and reconnect instrumentation")
-    parser.add_argument("--ui", action="store_true", help="run settings navigation, theme and command-list UI checks")
+    parser.add_argument("--ui", action="store_true", help="run settings navigation, security dialogs, theme and command-list UI checks")
     parser.add_argument("--commands", action="store_true", help="run quick-command import, UI and SSH instrumentation")
     parser.add_argument("--skip-unit", action="store_true", help="only run device checks")
     parser.add_argument("--all-unit", action="store_true", help="run the full application unit-test suite")
@@ -146,7 +146,7 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
 
         result = subprocess.run([
             *adb, "shell", "am", "instrument", "-w", "-r",
-            "-e", "class", ("com.nyakang.nyaterm.ui.SettingsUiDeviceTest" if ui else "com.nyakang.nyaterm.ui.QuickCommandsDeviceTest" if commands else "com.nyakang.nyaterm.ui.WorkspaceDeviceTest" if workspace else "com.nyakang.nyaterm.ui.RemoteEditorDeviceTest" if editor else "com.nyakang.nyaterm.core.files.FileTransferDeviceTest"),
+            "-e", "class", ("com.nyakang.nyaterm.ui.SettingsUiDeviceTest,com.nyakang.nyaterm.ui.SecurityUiDeviceTest" if ui else "com.nyakang.nyaterm.ui.QuickCommandsDeviceTest" if commands else "com.nyakang.nyaterm.ui.WorkspaceDeviceTest" if workspace else "com.nyakang.nyaterm.ui.RemoteEditorDeviceTest" if editor else "com.nyakang.nyaterm.core.files.FileTransferDeviceTest"),
             "-e", "sftpPort", str(port),
             "-e", "sftpUser", getpass.getuser(),
             "-e", "sftpKey", base64.b64encode(client_key.read_bytes()).decode(),
@@ -170,7 +170,7 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
             screenshots = ROOT / "app/build/reports/settings-ui"
             screenshots.mkdir(parents=True, exist_ok=True)
             subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/.", str(screenshots)], check=False, capture_output=True)
-        expected = "OK (3 tests)" if ui else "OK (4 tests)" if commands else "OK (7 tests)" if workspace else "OK (3 tests)" if editor else "OK (6 tests)"
+        expected = "OK (5 tests)" if ui else "OK (4 tests)" if commands else "OK (7 tests)" if workspace else "OK (3 tests)" if editor else "OK (6 tests)"
         if result.returncode or expected not in result.stdout:
             raise RuntimeError("Android instrumentation failed; see output above")
         if commands and sample_arguments:
