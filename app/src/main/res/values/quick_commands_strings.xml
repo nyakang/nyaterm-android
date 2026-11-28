@@ -7,6 +7,8 @@
     <string name="qc_all">All categories</string>
     <string name="qc_uncategorized">Uncategorized</string>
     <string name="qc_categories">Categories</string>
+    <string name="qc_manage_categories">Manage categories</string>
+    <string name="qc_more_actions">More actions</string>
     <string name="qc_pinned_first">Pinned first</string>
     <string name="qc_recent">Recently used</string>
     <string name="qc_new">New</string>

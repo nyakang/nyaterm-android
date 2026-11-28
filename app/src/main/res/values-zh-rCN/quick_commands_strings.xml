@@ -7,6 +7,8 @@
     <string name="qc_all">全部分类</string>
     <string name="qc_uncategorized">未分类</string>
     <string name="qc_categories">分类</string>
+    <string name="qc_manage_categories">管理分类</string>
+    <string name="qc_more_actions">更多操作</string>
     <string name="qc_pinned_first">置顶优先</string>
     <string name="qc_recent">最近使用</string>
     <string name="qc_new">新建</string>

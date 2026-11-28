@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -161,11 +160,6 @@ fun NyaTermAppShell(
                                 FloatingBottomBarItem(
                                     selected = selectedIndex == index,
                                     onClick = { activateTab(index) },
-                                    modifier =
-                                        Modifier.defaultMinSize(
-                                            minWidth =
-                                                if (navigationItems.size >= 5) 64.dp else 76.dp
-                                        ),
                                 ) {
                                     MiuixIcon(
                                         imageVector = item.icon,
