@@ -63,8 +63,6 @@
 - **Backups** — import desktop `.nya` backups and import/export encrypted Android `.nyaa` backups. Desktop compatibility with `.nyaa` is not guaranteed.
 - **Appearance** — Miuix or Material 3, light/dark themes, dynamic colors, and customizable terminal fonts. English, Simplified Chinese, and Traditional Chinese interfaces.
 
-Details: [Workflows](docs/workflows.md) · [Quick commands](docs/quick-commands.md) · [Remote editor](docs/remote-editor.md)
-
 ## Getting started
 
 Requires **Android 12 or later**. The main app does not require root.
@@ -92,10 +90,6 @@ git clone https://github.com/nyakang/nyaterm-android.git
 cd nyaterm-android
 ./gradlew :app:assembleDebug
 ```
-
-Output: `app/build/outputs/apk/debug/app-debug.apk`.
-
-Development and tests: [CONTRIBUTING.md](CONTRIBUTING.md). Signing and releases: [Release guide](docs/releasing.md).
 
 ## Optional: HyperOS Bridge
 

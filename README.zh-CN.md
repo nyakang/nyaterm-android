@@ -63,7 +63,6 @@
 - **备份迁移**：导入桌面版 `.nya` 备份，导入和导出 Android 加密 `.nyaa` 备份。`.nyaa` 不保证桌面版兼容。
 - **个性化**：Miuix / Material 3、深浅主题、动态颜色与自定义终端字体，提供英文、简体中文和繁体中文界面。
 
-详细用法：[工作流](docs/workflows.md) · [快捷命令](docs/quick-commands.md) · [远程编辑器](docs/remote-editor.md)
 
 ## 开始使用
 
@@ -92,10 +91,6 @@ git clone https://github.com/nyakang/nyaterm-android.git
 cd nyaterm-android
 ./gradlew :app:assembleDebug
 ```
-
-输出：`app/build/outputs/apk/debug/app-debug.apk`。
-
-开发与测试见 [CONTRIBUTING.md](CONTRIBUTING.md)，签名与发布见[发版说明](docs/releasing.md)。
 
 ## 可选：HyperOS Bridge
 
