@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="terminal_input_overflow">輸入佇列已滿。工作階段已中斷，以避免傳送不完整的指令。</string>
+    <string name="agent_error_response_too_large">AI 回應過大，請求已停止。</string>
+    <string name="editor_save_as_failed">另存新檔失敗。編輯內容仍屬於原檔案。重試前請檢查 %1$s，新檔案可能已存在。</string>
+</resources>

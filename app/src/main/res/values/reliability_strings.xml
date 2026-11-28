@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="terminal_input_overflow">Input queue is full. The session was disconnected to avoid sending an incomplete command.</string>
+    <string name="agent_error_response_too_large">AI response is too large. The request was stopped.</string>
+    <string name="editor_save_as_failed">Save As failed. Your edits still belong to the original file. Check %1$s before trying again; the new file may already exist.</string>
+</resources>

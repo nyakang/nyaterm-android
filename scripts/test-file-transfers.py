@@ -160,6 +160,7 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
         print(result.stdout, flush=True)
         if editor:
             subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/editor.png", str(ROOT / "app/build/reports/editor-device.png")], check=False, capture_output=True)
+            subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/editor-performance.txt", str(ROOT / "app/build/reports/editor-performance.txt")], check=False, capture_output=True)
         if workspace:
             for name in ("workspace-agent-offline", "workspace-files", "workspace-terminal", "workspace-failure", "workspace-hosts-material", "workspace-hosts-miuix"):
                 subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/{name}.png", str(ROOT / f"app/build/reports/{name}.png")], check=False, capture_output=True)
@@ -170,7 +171,7 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
             screenshots = ROOT / "app/build/reports/settings-ui"
             screenshots.mkdir(parents=True, exist_ok=True)
             subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/.", str(screenshots)], check=False, capture_output=True)
-        expected = "OK (5 tests)" if ui else "OK (4 tests)" if commands else "OK (7 tests)" if workspace else "OK (3 tests)" if editor else "OK (6 tests)"
+        expected = "OK (5 tests)" if ui else "OK (4 tests)" if commands else "OK (8 tests)" if workspace else "OK (4 tests)" if editor else "OK (6 tests)"
         if result.returncode or expected not in result.stdout:
             raise RuntimeError("Android instrumentation failed; see output above")
         if commands and sample_arguments:

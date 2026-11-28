@@ -1,6 +1,9 @@
 package com.nyakang.nyaterm.core.terminal
 
 import java.net.URI
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 
 /**
  * Observes OSC 7 (file://host/path) escape sequences emitted by remote shells.
@@ -19,7 +22,7 @@ internal class Osc7CurrentDirectoryParser(
     }
 
     private var state = State.TEXT
-    private val payload = StringBuilder()
+    private val payload = ByteArrayOutputStream()
     private var lastDirectory: String? = null
 
     fun consume(bytes: ByteArray, count: Int = bytes.size) {
@@ -37,7 +40,7 @@ internal class Osc7CurrentDirectoryParser(
 
             State.ESCAPE -> {
                 if (value == OSC_START) {
-                    payload.setLength(0)
+                    payload.reset()
                     state = State.OSC
                 } else {
                     state = State.TEXT
@@ -63,17 +66,23 @@ internal class Osc7CurrentDirectoryParser(
     }
 
     private fun append(value: Int) {
-        if (payload.length >= MAX_OSC_PAYLOAD_LENGTH) {
-            payload.setLength(0)
+        if (payload.size() >= MAX_OSC_PAYLOAD_LENGTH) {
+            payload.reset()
             state = State.TEXT
             return
         }
-        payload.append(value.toChar())
+        payload.write(value)
     }
 
     private fun finishOsc() {
-        val directory = parseDirectory(payload.toString())
-        payload.setLength(0)
+        val directory = runCatching {
+            val text = Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(payload.toByteArray())).toString()
+            parseDirectory(text)
+        }.getOrNull()
+        payload.reset()
         state = State.TEXT
         if (directory != null && directory != lastDirectory) {
             lastDirectory = directory
@@ -88,6 +97,7 @@ internal class Osc7CurrentDirectoryParser(
         return uri.path
             ?.takeIf { it.startsWith('/') }
             ?.takeIf(String::isNotBlank)
+            ?.takeIf { path -> path.none { it.code < 0x20 || it.code == 0x7f } }
     }
 
     private companion object {

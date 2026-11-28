@@ -23,6 +23,9 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -87,7 +90,10 @@ internal class TerminalSession(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val closed = AtomicBoolean(false)
-    private val outbound = Channel<ByteArray>(Channel.UNLIMITED)
+    private val outbound = TerminalOutboundQueue()
+    private val transportLock = Any()
+    private var ended = false
+    private var writerJob: Job? = null
     private val inbound = Channel<ByteArray>(8)
     private val agentCommandMutex = Mutex()
     private var terminalView = WeakReference<View>(null)
@@ -115,35 +121,64 @@ internal class TerminalSession(
             this,
         )
 
-    init {
-        scope.launch(Dispatchers.Main.immediate) {
-            while (!closed.get()) {
-                val first = inbound.receiveCatching().getOrNull() ?: break
-                emulator.append(first, first.size)
-                repeat(3) {
-                    val next = inbound.tryReceive().getOrNull()
-                    if (next != null) emulator.append(next, next.size)
-                }
-                refreshView()
-                delay(16) // Bound parsing work per frame and let input/layout run.
-            }
-        }
-        connect()
-    }
-
     fun write(bytes: ByteArray) {
         write(bytes, 0, bytes.size)
     }
 
     override fun write(data: ByteArray, offset: Int, count: Int) {
-        if (closed.get() || count <= 0 || offset < 0 || offset + count > data.size) return
-        outbound.trySend(data.copyOfRange(offset, offset + count))
+        if (count <= 0 || offset < 0 || offset > data.size - count) return
+        enqueue(data, offset, count)
     }
 
     /** The caller captures this controller, never resolves the currently visible session at send time. */
     fun sendQuickCommand(sessionId: String, payload: ByteArray): Boolean {
         if (sessionId != snapshot.id || closed.get() || shellChannel?.isConnected != true || payload.isEmpty()) return false
-        return outbound.trySend(payload.copyOf()).isSuccess
+        return enqueue(payload, 0, payload.size)
+    }
+
+    private fun enqueue(data: ByteArray, offset: Int, count: Int): Boolean {
+        return when (outbound.offer(data, offset, count)) {
+            TerminalOutboundQueue.Admission.ACCEPTED -> true
+            TerminalOutboundQueue.Admission.CLOSED -> false
+            TerminalOutboundQueue.Admission.FULL -> {
+                finishTransport(TerminalSessionStatus.FAILED, errorMessage =
+                    appContext.getString(com.nyakang.nyaterm.R.string.terminal_input_overflow))
+                false
+            }
+        }
+    }
+
+    private fun reportRunning(): Boolean = synchronized(transportLock) {
+        if (ended) false else {
+            onStatus(TerminalSessionStatus.RUNNING, null, null)
+            true
+        }
+    }
+
+    private fun reportStartup(phase: TerminalStartupPhase) = synchronized(transportLock) {
+        if (!ended) onStartupPhase(phase)
+    }
+
+    private fun transportEnded(): Boolean = synchronized(transportLock) { ended }
+
+    private fun finishTransport(
+        status: TerminalSessionStatus,
+        exitCode: Int? = null,
+        errorMessage: String? = null,
+    ) {
+        synchronized(transportLock) {
+            if (ended) return
+            ended = true
+            outbound.close()
+            writerJob?.cancel()
+            onStatus(status, exitCode, errorMessage)
+        }
+        cancelPaste()
+        // Disconnect may wait on JSch locks; never block the main thread here.
+        scope.launch(NonCancellable + Dispatchers.IO) {
+            runCatching { shellChannel?.disconnect() }
+            runCatching { sshSession?.disconnect() }
+        }
     }
 
     fun attachToView(view: View) {
@@ -341,16 +376,31 @@ internal class TerminalSession(
 
     private val systemProbe = RemoteSystemProbe { sshSession }
 
+    init {
+        scope.launch(Dispatchers.Main.immediate) {
+            try {
+                while (!closed.get()) {
+                    val first = inbound.receiveCatching().getOrNull() ?: break
+                    emulator.append(first, first.size)
+                    repeat(3) {
+                        val next = inbound.tryReceive().getOrNull()
+                        if (next != null) emulator.append(next, next.size)
+                    }
+                    refreshView()
+                    delay(16) // Bound parsing work per frame and let input/layout run.
+                }
+            } finally { scope.cancel() }
+        }
+        connect()
+    }
+
     suspend fun probeRemoteSystem(): RemoteSystemInfo? = systemProbe.probe()
 
     fun close() {
         cancelPaste()
         if (!closed.compareAndSet(false, true)) return
-        onStatus(TerminalSessionStatus.CLOSED, null, null)
-        outbound.close()
+        finishTransport(TerminalSessionStatus.CLOSED)
         inbound.cancel()
-        runCatching { shellChannel?.disconnect() }
-        runCatching { sshSession?.disconnect() }
         identity.clearSensitiveData()
         scope.cancel()
         terminalView.clear()
@@ -459,18 +509,18 @@ internal class TerminalSession(
                             connectionId = snapshot.id,
                             jumpHostId = snapshot.launchSpec.jumpHostId,
                             onHostKeyVerification = { record ->
-                                onStartupPhase(TerminalStartupPhase.VERIFYING_HOST_KEY)
-                                val accepted = onHostKeyVerification(record)
-                                if (accepted) {
-                                    onStartupPhase(TerminalStartupPhase.CONNECTING)
+                                if (transportEnded()) false else {
+                                    reportStartup(TerminalStartupPhase.VERIFYING_HOST_KEY)
+                                    val accepted = onHostKeyVerification(record) && !transportEnded()
+                                    if (accepted) reportStartup(TerminalStartupPhase.CONNECTING)
+                                    accepted
                                 }
-                                accepted
                             },
                         )
                 sshSession = session
-                if (closed.get()) return@launch
+                if (transportEnded()) return@launch
 
-                onStartupPhase(TerminalStartupPhase.STARTING_TERMINAL)
+                reportStartup(TerminalStartupPhase.STARTING_TERMINAL)
                 val channel = session.openChannel("shell") as ChannelShell
                 channel.setPty(true)
                 channel.setPtyType(PTY_TYPE)
@@ -479,9 +529,9 @@ internal class TerminalSession(
                 val output = channel.outputStream
                 shellChannel = channel
                 channel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
-                if (closed.get()) return@launch
+                if (transportEnded()) return@launch
 
-                onStatus(TerminalSessionStatus.RUNNING, null, null)
+                if (!reportRunning()) return@launch
                 launchWriter(output)
                 snapshot.launchSpec.tmuxSession?.let { name ->
                     require(name.matches(Regex("[A-Za-z0-9_-]{1,64}")))
@@ -489,14 +539,10 @@ internal class TerminalSession(
                 }
                 readRemote(channel, input)
             } catch (error: Throwable) {
-                if (!closed.get()) {
-                    onStatus(
-                        TerminalSessionStatus.FAILED,
-                        null,
-                        error.message ?: error.javaClass.simpleName,
-                    )
-                }
-                Log.e(LOG_TAG, "SSH session failed for ${snapshot.launchSpec.destination}", error)
+                finishTransport(TerminalSessionStatus.FAILED,
+                    errorMessage = error.message ?: error.javaClass.simpleName)
+                if (error !is CancellationException)
+                    Log.e(LOG_TAG, "SSH session failed for ${snapshot.launchSpec.destination}", error)
             } finally {
                 runCatching { shellChannel?.disconnect() }
                 runCatching { sshSession?.disconnect() }
@@ -509,15 +555,19 @@ internal class TerminalSession(
         }
     }
 
-    private fun launchWriter(output: OutputStream) {
-        scope.launch {
+    private fun launchWriter(output: OutputStream): Unit = synchronized(transportLock) {
+        if (ended) return
+        writerJob = scope.launch {
             try {
-                for (payload in outbound) {
+                outbound.consume { payload ->
                     output.write(payload)
                     output.flush()
                 }
-            } catch (error: Throwable) {
-                if (!closed.get()) Log.w(LOG_TAG, "SSH writer stopped", error)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                finishTransport(TerminalSessionStatus.FAILED,
+                    errorMessage = error.message ?: error.javaClass.simpleName)
             }
         }
     }
@@ -536,7 +586,7 @@ internal class TerminalSession(
 
         if (!closed.get()) {
             val exitCode = channel.exitStatus.takeIf { it >= 0 }
-            onStatus(TerminalSessionStatus.EXITED, exitCode, null)
+            finishTransport(TerminalSessionStatus.EXITED, exitCode)
         }
     }
 

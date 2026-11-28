@@ -57,6 +57,8 @@ internal class TerminalSessionManager(
                         errorMessage = errorMessage,
                     )
                 }
+                if (status != TerminalSessionStatus.STARTING && status != TerminalSessionStatus.RUNNING)
+                    rejectHostKeyRequestsForSession(id)
             },
             onStartupPhase = { startupPhase ->
                 updateSession(id) {
@@ -140,6 +142,9 @@ internal class TerminalSessionManager(
                 fingerprintSha256 = record.fingerprintSha256,
             )
         }
+        // The transport can terminate between entering the callback and publishing the prompt.
+        if (_sessions.value.none { it.id == sessionId && it.status == TerminalSessionStatus.STARTING })
+            respondHostKeyVerification(requestId, false)
         onStateChanged()
         return try {
             runBlocking {

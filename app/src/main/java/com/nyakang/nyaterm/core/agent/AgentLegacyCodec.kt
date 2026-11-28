@@ -43,9 +43,12 @@ internal object AgentLegacyCodec {
             val message = choices.getJSONObject(0).getJSONObject("message")
             val rawContent = message.get("content")
             require(rawContent is String)
+            AgentResponseLimits.check(rawContent.length, AgentResponseLimits.CONTENT_CHARS)
             rawContent.trim().also {
                 require(it.isNotBlank())
             }
+        } catch (error: AgentResponseTooLargeException) {
+            throw error
         } catch (error: Throwable) {
             throw AgentProviderProtocolException(error)
         }
@@ -53,13 +56,15 @@ internal object AgentLegacyCodec {
     fun readLegacyStreamingContent(
         reader: BufferedReader,
         onPartialReply: (String) -> Unit,
+        nanoTime: () -> Long = System::nanoTime,
     ): String {
         val content = StringBuilder()
-        var lastEmittedReply = ""
-        var lastEmitNanos = 0L
+        val emitter = AgentPartialEmitter(onPartialReply, nanoTime)
+        val replyField = IncrementalReplyField()
 
         try {
-            reader.useLines { lines ->
+            reader.use { input ->
+                val lines = input.limitedLines()
                 for (line in lines) {
                     if (!line.startsWith("data:")) continue
                     val data = line.removePrefix("data:").trim()
@@ -75,18 +80,14 @@ internal object AgentLegacyCodec {
                     require(value is String)
                     if (value.isEmpty()) continue
 
-                    content.append(value)
-                    val partial = extractPartialJsonStringField(content, "reply") ?: continue
-                    if (partial == lastEmittedReply) continue
-                    val now = System.nanoTime()
-                    if (lastEmitNanos == 0L || now - lastEmitNanos >= STREAM_UI_INTERVAL_NANOS) {
-                        onPartialReply(partial)
-                        lastEmittedReply = partial
-                        lastEmitNanos = now
-                    }
+                    AgentResponseLimits.append(content, value, AgentResponseLimits.CONTENT_CHARS)
+                    replyField.append(value)
+                    emitter.update(replyField::text)
                 }
             }
         } catch (error: CancellationException) {
+            throw error
+        } catch (error: AgentResponseTooLargeException) {
             throw error
         } catch (error: Throwable) {
             throw AgentProviderProtocolException(error)
@@ -98,11 +99,13 @@ internal object AgentLegacyCodec {
                 IllegalStateException("Streaming response did not contain message content")
             )
         }
+        emitter.finish(parseLegacyReply(result).reply)
         return result
     }
 
     fun parseLegacyReply(raw: String): AgentModelReply {
         try {
+            AgentResponseLimits.check(raw.length, AgentResponseLimits.CONTENT_CHARS)
             val payload = JSONObject(raw.trim())
             val reply = payload.optString("reply").trim()
             val commandValue = payload.opt("command")
@@ -112,6 +115,9 @@ internal object AgentLegacyCodec {
                     commandValue is JSONObject -> commandValue
                     else -> throw AgentModelProtocolException()
                 }
+            commandObject?.let {
+                AgentResponseLimits.check(it.toString().length, AgentResponseLimits.ARGUMENT_CHARS)
+            }
             val command = commandObject?.optString("shell")?.trim()?.takeIf(String::isNotEmpty)
             val reason = commandObject?.optString("reason")?.trim()?.takeIf(String::isNotEmpty)
 
@@ -131,55 +137,10 @@ internal object AgentLegacyCodec {
             )
         } catch (error: AgentModelProtocolException) {
             throw error
+        } catch (error: AgentResponseTooLargeException) {
+            throw error
         } catch (error: Throwable) {
             throw AgentModelProtocolException(error)
-        }
-    }
-
-    fun extractPartialJsonStringField(
-        source: CharSequence,
-        field: String,
-    ): String? {
-        val marker = "\"$field\""
-        val markerIndex = source.indexOf(marker)
-        if (markerIndex < 0) return null
-
-        var cursor = markerIndex + marker.length
-        while (cursor < source.length && source[cursor].isWhitespace()) cursor++
-        if (cursor >= source.length || source[cursor] != ':') return null
-        cursor++
-        while (cursor < source.length && source[cursor].isWhitespace()) cursor++
-        if (cursor >= source.length || source[cursor] != '"') return null
-        cursor++
-
-        return buildString {
-            while (cursor < source.length) {
-                when (val char = source[cursor++]) {
-                    '"' -> return@buildString
-                    '\\' -> {
-                        if (cursor >= source.length) return@buildString
-                        when (val escaped = source[cursor++]) {
-                            '"',
-                            '\\',
-                            '/' -> append(escaped)
-                            'b' -> append('\b')
-                            'f' -> append('\u000C')
-                            'n' -> append('\n')
-                            'r' -> append('\r')
-                            't' -> append('\t')
-                            'u' -> {
-                                if (cursor + 4 > source.length) return@buildString
-                                val hex = source.subSequence(cursor, cursor + 4).toString()
-                                val codePoint = hex.toIntOrNull(16) ?: return@buildString
-                                append(codePoint.toChar())
-                                cursor += 4
-                            }
-                            else -> return@buildString
-                        }
-                    }
-                    else -> append(char)
-                }
-            }
         }
     }
 }

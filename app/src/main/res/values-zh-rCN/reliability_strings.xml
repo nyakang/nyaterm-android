@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="terminal_input_overflow">输入队列已满。会话已断开，以避免发送不完整的命令。</string>
+    <string name="agent_error_response_too_large">AI 响应过大，请求已停止。</string>
+    <string name="editor_save_as_failed">另存为失败。编辑内容仍属于原文件。重试前请检查 %1$s，新文件可能已经存在。</string>
+</resources>

@@ -124,6 +124,26 @@ internal fun RemoteFilesScreen(
     var createName by rememberSaveable { mutableStateOf("") }
     var renameName by rememberSaveable { mutableStateOf("") }
 
+    var actionVersion by remember { mutableStateOf(-1L) }
+    var actionDirectory by remember { mutableStateOf<com.nyakang.nyaterm.core.files.RemotePath?>(null) }
+    fun captureAction() {
+        actionVersion = filesWorkspace.connectionVersion
+        actionDirectory = filesWorkspace.state.value.currentPath
+    }
+    fun validAction(entry: RemoteFileEntry? = null) =
+        filesWorkspace.validateAction(actionVersion, actionDirectory, entry)
+    fun showActions(entry: RemoteFileEntry) {
+        captureAction()
+        actionEntry = entry
+        renameName = entry.name
+    }
+    LaunchedEffect(state.status, filesWorkspace.connectionVersion, state.currentPath) {
+        actionEntry = null
+        deleteEntry = null
+        createKind = null
+        confirmBatchDelete = false
+    }
+
     val uploadLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenMultipleDocuments()
@@ -208,22 +228,24 @@ internal fun RemoteFilesScreen(
         onRenameNameChange = { renameName = it },
         renameEnabled = !state.isOperationInProgress,
         onRename = { entry, newName ->
-            filesWorkspace.rename(entry, newName)
+            if (validAction(entry)) filesWorkspace.rename(entry, newName)
             actionEntry = null
             renameName = ""
         },
         onDelete = { entry ->
             actionEntry = null
-            deleteEntry = entry
+            if (validAction(entry)) deleteEntry = entry
         },
         onEdit = { entry ->
             actionEntry = null
-            onOpenEditor(filesWorkspace.editor.open(filesWorkspace.editorTarget(entry.path)))
+            filesWorkspace.openEditor(entry, actionVersion, actionDirectory)?.let(onOpenEditor)
         },
         onDownload = { entry ->
             actionEntry = null
-            filesWorkspace.prepareDownload(entry)
-            downloadLauncher.launch(entry.name)
+            if (validAction(entry)) {
+                filesWorkspace.prepareDownload(entry)
+                downloadLauncher.launch(entry.name)
+            }
         },
     )
 
@@ -234,7 +256,7 @@ internal fun RemoteFilesScreen(
         dismissLabel = stringResource(R.string.close),
         confirmEnabled = !state.isOperationInProgress,
         onConfirm = {
-            deleteEntry?.let(filesWorkspace::delete)
+            deleteEntry?.takeIf { validAction(it) }?.let(filesWorkspace::delete)
             deleteEntry = null
         },
         onDismiss = { deleteEntry = null },
@@ -261,8 +283,8 @@ internal fun RemoteFilesScreen(
         confirmEnabled = createName.isNotBlank() && !state.isOperationInProgress,
         onConfirm = {
             when (createKind) {
-                FilesCreateKind.FILE -> filesWorkspace.createFile(createName)
-                FilesCreateKind.DIRECTORY -> filesWorkspace.createDirectory(createName)
+                FilesCreateKind.FILE -> if (validAction()) filesWorkspace.createFile(createName)
+                FilesCreateKind.DIRECTORY -> if (validAction()) filesWorkspace.createDirectory(createName)
                 null -> Unit
             }
             createKind = null
@@ -464,13 +486,12 @@ internal fun RemoteFilesScreen(
                             } else if (entry.isDirectory) {
                                 filesWorkspace.open(entry)
                             } else {
-                                actionEntry = entry
+                                showActions(entry)
                             }
                         },
                         onEntryLongClick = { selection = selection + it.path.value },
                         onEntryActions = {
-                            actionEntry = it
-                            renameName = it.name
+                            showActions(it)
                         },
                         onDismissError = filesWorkspace::clearError,
                     )
@@ -483,10 +504,12 @@ internal fun RemoteFilesScreen(
                                     bottom = contentPadding.calculateBottomPadding() + 20.dp,
                                 ),
                         onNewFile = {
+                            captureAction()
                             createName = ""
                             createKind = FilesCreateKind.FILE
                         },
                         onNewFolder = {
+                            captureAction()
                             createName = ""
                             createKind = FilesCreateKind.DIRECTORY
                         },

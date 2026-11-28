@@ -130,13 +130,14 @@ class RemoteEditorDeviceTest {
         }
         until { findEditor(activity!!.window.decorView) != null }
         lateinit var original: CodeEditor
+        lateinit var text: String
         onMain {
             original = findEditor(activity!!.window.decorView)!!
             original.setSelection(0, 0)
             original.insertText("# 中文\r\n", 6)
+            text = original.text.toString()
         }
         until { editor.state.value.dirty }
-        val text = editor.state.value.document!!.text
         onMain { settings.value = settings.value.copy(themeMode = NyaTermThemeMode.DARK) }
         instrumentation.waitForIdleSync()
         onMain {
@@ -179,16 +180,71 @@ class RemoteEditorDeviceTest {
         onMain { recovered.dispose() }
     }
 
-    @Test fun twoMiBPlainTextCanBeDisplayedAndSelected() {
+    @Test fun twoMiBTypingCoalescesSnapshotsAndFlushesLastEdit() = runBlocking {
+        val content = "0123456789abcdef\n".repeat((EDITOR_MAX_BYTES - 4096) / 17)
+        val base = content.toByteArray()
+        val seed = EditorDraft("performance-test", EditorTarget("offline", "offline", 22, "test", "/large.txt"),
+            content, false, EditorBaseline(editorDigest(base), base.size.toLong(), 1, 33188, 0, 0))
+        val report = mutableListOf<String>()
+        for (coalesced in listOf(false, true)) {
+            val directory = File(app.cacheDir, "editor-perf-$coalesced")
+            lateinit var controller: RemoteEditorController
+            lateinit var view: CodeEditor
+            var copies = 0
+            onMain {
+                controller = RemoteEditorController(workspace, directory)
+                controller.restore(seed)
+                view = CodeEditor(activity!!)
+                activity!!.setContentView(view)
+                view.setText(content)
+                view.setSelection(view.lineCount - 1, 0)
+                controller.attachSnapshot(seed.id, view) {
+                    copies++
+                    EditorContentSnapshot(view.text.toString(), view.cursor.left, view.offsetX, view.offsetY)
+                }
+                view.subscribeEvent(io.github.rosemoe.sora.event.ContentChangeEvent::class.java) { _, _ ->
+                    if (coalesced) controller.contentChanged(view)
+                    else {
+                        copies++
+                        controller.edit(view.text.toString(), view.cursor.left, view.offsetX, view.offsetY)
+                    }
+                }
+                val started = android.os.Debug.threadCpuTimeNanos()
+                repeat(30) { view.insertText("x", 1) }
+                val cpuMs = (android.os.Debug.threadCpuTimeNanos() - started) / 1_000_000.0
+                assertEquals(if (coalesced) 0 else 30, copies)
+                assertTrue(controller.state.value.dirty)
+                controller.flush()
+                assertEquals(if (coalesced) 1 else 30, copies)
+                assertEquals(view.text.toString(), controller.state.value.document!!.text)
+                report += "coalesced=$coalesced edits=30 chars=${content.length} snapshots=$copies inputCpuMs=$cpuMs"
+                controller.detachSnapshot(view)
+                view.release()
+            }
+            until { controller.state.value.persistedVersion == controller.state.value.editVersion }
+            onMain { controller.dispose() }
+            directory.deleteRecursively()
+        }
+        val message = report.joinToString("\n", postfix = "\n")
+        File(app.getExternalFilesDir(null), "editor-performance.txt").writeText(message)
+        instrumentation.sendStatus(0, android.os.Bundle().apply { putString("stream", message) })
+    }
+
+    @Test fun staleFileActionCannotOpenEditorAfterDisconnectOrReconnect() = runBlocking {
+        assumeTrue(args.containsKey("sftpPort"))
+        connect()
+        val version = workspace.connectionVersion
+        val directory = workspace.state.value.currentPath
+        val entry = workspace.state.value.entries.first { it.name == "editor.yaml" }
         onMain {
-            val view = CodeEditor(activity!!)
-            activity!!.setContentView(view)
-            val content = "0123456789abcdef\n".repeat(EDITOR_MAX_BYTES / 17) + "a".repeat(EDITOR_MAX_BYTES % 17)
-            view.setText(content)
-            view.setSelection(view.lineCount - 1, 0)
-            assertEquals(EDITOR_MAX_BYTES, view.text.length)
-            assertEquals(content, view.text.toString())
-            view.release()
+            workspace.disconnect()
+            assertNull(workspace.openEditor(entry, version, directory))
+            assertNotNull(workspace.state.value.errorMessage)
+        }
+        connect()
+        onMain {
+            assertNull(workspace.openEditor(entry, version, directory))
+            assertTrue(workspace.state.value.status == FilesConnectionStatus.CONNECTED)
         }
     }
 

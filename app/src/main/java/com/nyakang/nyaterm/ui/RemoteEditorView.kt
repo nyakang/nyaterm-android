@@ -48,6 +48,7 @@ internal object EditorLanguages {
 
 internal class NyaCodeEditor(context: Context) : CodeEditor(context) {
     var appliedRevision = -1
+    var appliedDocumentId: String? = null
     var applying = false
     var appliedTheme: Boolean? = null
     var languagePath: String? = null
@@ -75,19 +76,23 @@ internal fun RemoteEditorView(
                 tabWidth = 4
                 isLineNumberEnabled = true
                 subscribeEvent(ContentChangeEvent::class.java) { _, _ ->
-                    if (!applying) controller.edit(text.toString(), cursor.left, offsetX, offsetY)
+                    if (!applying) controller.contentChanged(this)
                 }
                 subscribeEvent(SelectionChangeEvent::class.java) { _, _ ->
-                    if (!applying) controller.position(cursor.left, offsetX, offsetY)
+                    if (!applying) controller.position(cursor.left, offsetX, offsetY, this)
                 }
                 subscribeEvent(ScrollEvent::class.java) { _, _ ->
-                    if (!applying) controller.position(cursor.left, offsetX, offsetY)
+                    if (!applying) controller.position(cursor.left, offsetX, offsetY, this)
                 }
                 onView(this)
             }
         },
         update = { view ->
             val doc = state.document ?: return@AndroidView
+            controller.attachSnapshot(state.id, view) {
+                com.nyakang.nyaterm.core.files.EditorContentSnapshot(
+                    view.text.toString(), view.cursor.left, view.offsetX, view.offsetY)
+            }
             view.applying = true
             try {
                 if (view.appliedTheme != dark) {
@@ -102,12 +107,13 @@ internal fun RemoteEditorView(
                     view.setEditorLanguage(EditorLanguages.scope(doc.target.path)?.let { TextMateLanguage.create(it, false).apply { useTab(false); tabSize = 4 } })
                     view.languagePath = doc.target.path
                 }
-                if (view.appliedRevision != state.revision) {
+                if (view.appliedRevision != state.revision || view.appliedDocumentId != state.id) {
                     view.setText(doc.text)
                     view.lineSeparator = if (doc.text.contains("\r\n")) LineSeparator.CRLF else if ('\r' in doc.text && '\n' !in doc.text) LineSeparator.CR else LineSeparator.LF
                     val position = view.text.indexer.getCharPosition(doc.selection.coerceIn(0, view.text.length))
                     view.setSelection(position.line, position.column, false)
                     view.appliedRevision = state.revision
+                    view.appliedDocumentId = state.id
                     view.post {
                         view.scroller.startScroll(0, 0, doc.scrollX.coerceIn(0, view.scrollMaxX), doc.scrollY.coerceIn(0, view.scrollMaxY), 0)
                         view.invalidate()
@@ -118,7 +124,7 @@ internal fun RemoteEditorView(
             } finally { view.applying = false }
         },
         onRelease = { view ->
-            controller.position(view.cursor.left, view.offsetX, view.offsetY)
+            controller.detachSnapshot(view)
             controller.flush()
             onView(null)
             view.release()

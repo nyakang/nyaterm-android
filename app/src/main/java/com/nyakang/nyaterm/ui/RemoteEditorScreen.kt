@@ -40,7 +40,6 @@ internal fun RemoteEditorScreen(
     onExit: () -> Unit,
 ) {
     val state by controller.state.collectAsStateWithLifecycle()
-    val drafts by controller.drafts.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var ready by remember { mutableStateOf(false) }
@@ -142,7 +141,7 @@ internal fun RemoteEditorScreen(
                 stringResource(
                     when {
                         !state.dirty -> R.string.editor_remote_saved
-                        drafts.any { it.id == doc.id && it.text == doc.text } ->
+                        state.persistedVersion == state.editVersion ->
                             R.string.editor_local_saved
                         else -> R.string.editor_local_pending
                     }
@@ -155,6 +154,10 @@ internal fun RemoteEditorScreen(
                 stringResource(R.string.editor_link_readonly),
                 modifier = Modifier.padding(8.dp),
             )
+        state.failedSaveAsPath?.let { path ->
+            NyaTermText(stringResource(R.string.editor_save_as_failed, path),
+                modifier = Modifier.padding(8.dp), tone = NyaTermTextTone.ERROR)
+        }
         if (doc?.uncertain == true)
             NyaTermText(
                 stringResource(R.string.editor_uncertain),

@@ -15,14 +15,15 @@ internal object AgentNativeCodec {
     fun readNativeStreaming(
         reader: BufferedReader,
         onPartialReply: (String) -> Unit,
+        nanoTime: () -> Long = System::nanoTime,
     ): AgentModelReply {
         val content = StringBuilder()
         val toolCalls = linkedMapOf<Int, NativeToolCallAccumulator>()
-        var lastEmittedReply = ""
-        var lastEmitNanos = 0L
+        val emitter = AgentPartialEmitter(onPartialReply, nanoTime)
 
         try {
-            reader.useLines { lines ->
+            reader.use { input ->
+                val lines = input.limitedLines()
                 for (line in lines) {
                     if (!line.startsWith("data:")) continue
                     val data = line.removePrefix("data:").trim()
@@ -36,24 +37,16 @@ internal object AgentNativeCodec {
 
                     val contentValue = delta.opt("content")
                     if (contentValue is String && contentValue.isNotEmpty()) {
-                        content.append(contentValue)
-                        val partial = content.toString()
-                        val now = System.nanoTime()
-                        if (
-                            partial != lastEmittedReply &&
-                                (lastEmitNanos == 0L ||
-                                    now - lastEmitNanos >= STREAM_UI_INTERVAL_NANOS)
-                        ) {
-                            onPartialReply(partial)
-                            lastEmittedReply = partial
-                            lastEmitNanos = now
-                        }
+                        AgentResponseLimits.append(content, contentValue, AgentResponseLimits.CONTENT_CHARS)
+                        emitter.update { content.toString() }
                     }
 
                     val callDeltas = delta.optJSONArray("tool_calls") ?: continue
                     for (index in 0 until callDeltas.length()) {
                         val callDelta = callDeltas.getJSONObject(index)
                         val callIndex = callDelta.optInt("index", index)
+                        if (callIndex !in toolCalls && toolCalls.isNotEmpty())
+                            throw AgentProviderProtocolException(IllegalStateException("Multiple tool calls are unsupported"))
                         val accumulator =
                             toolCalls.getOrPut(callIndex) {
                                 NativeToolCallAccumulator()
@@ -68,21 +61,21 @@ internal object AgentNativeCodec {
                         }
                         val arguments = function.optString("arguments")
                         if (arguments.isNotEmpty()) {
-                            accumulator.arguments.append(arguments)
+                            AgentResponseLimits.append(accumulator.arguments, arguments, AgentResponseLimits.ARGUMENT_CHARS)
                         }
                     }
                 }
             }
         } catch (error: CancellationException) {
             throw error
+        } catch (error: AgentResponseTooLargeException) {
+            throw error
         } catch (error: Throwable) {
             throw AgentProviderProtocolException(error)
         }
 
         val reply = buildNativeReply(content.toString(), toolCalls)
-        if (reply.reply.isNotBlank() && reply.reply != lastEmittedReply) {
-            onPartialReply(reply.reply)
-        }
+        emitter.finish(reply.reply)
         return reply
     }
 
@@ -104,6 +97,8 @@ internal object AgentNativeCodec {
             val toolCalls = linkedMapOf<Int, NativeToolCallAccumulator>()
             val calls = message.optJSONArray("tool_calls")
             if (calls != null) {
+                if (calls.length() > 1)
+                    throw AgentProviderProtocolException(IllegalStateException("Multiple tool calls are unsupported"))
                 for (index in 0 until calls.length()) {
                     val call = calls.getJSONObject(index)
                     val function = call.getJSONObject("function")
@@ -118,6 +113,8 @@ internal object AgentNativeCodec {
             return buildNativeReply(content, toolCalls)
         } catch (error: AgentProviderProtocolException) {
             throw error
+        } catch (error: AgentResponseTooLargeException) {
+            throw error
         } catch (error: Throwable) {
             throw AgentProviderProtocolException(error)
         }
@@ -127,6 +124,10 @@ internal object AgentNativeCodec {
         content: String,
         toolCalls: Map<Int, NativeToolCallAccumulator>,
     ): AgentModelReply {
+        AgentResponseLimits.check(content.length, AgentResponseLimits.CONTENT_CHARS)
+        toolCalls.values.forEach {
+            AgentResponseLimits.check(it.arguments.length, AgentResponseLimits.ARGUMENT_CHARS)
+        }
         if (toolCalls.size > 1) {
             throw AgentProviderProtocolException(
                 IllegalStateException(

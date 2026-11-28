@@ -167,6 +167,8 @@ class FileTransferManagerTest {
                 ) { error("failure") }
                 manager.await { it.id == id && it.retryAvailable }
             }
+            // Retry availability is published before the completion callback trims history.
+            withTimeout(5000) { manager.tasks.first { it.size == 2 } }
             assertEquals(2, manager.tasks.value.size)
             assertEquals(2, discarded.get())
             manager.clearFinished()

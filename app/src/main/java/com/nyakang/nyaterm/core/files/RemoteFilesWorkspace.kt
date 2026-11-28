@@ -54,6 +54,26 @@ internal class RemoteFilesWorkspace(
 ) : EditorConnectionAccess {
     internal val editor by lazy { RemoteEditorController(application, this) }
 
+    internal fun validateAction(version: Long, directory: RemotePath?, entry: RemoteFileEntry? = null): Boolean {
+        val current = _state.value
+        val valid = isCurrentFileAction(version, connectionAttempt, directory, current,
+            fileSystem?.isConnected == true, entry)
+        if (!valid) _state.update {
+            it.copy(errorMessage = appContext.getString(R.string.files_selection_expired))
+        }
+        return valid
+    }
+
+    internal fun openEditor(entry: RemoteFileEntry, version: Long, directory: RemotePath?): String? {
+        if (!validateAction(version, directory, entry)) return null
+        return try {
+            editor.open(editorTarget(entry.path))
+        } catch (error: Exception) {
+            _state.update { it.copy(errorMessage = error.message ?: error.javaClass.simpleName) }
+            null
+        }
+    }
+
     internal fun editorTarget(path: RemotePath): EditorTarget {
         val current = connection ?: error("No remote connection")
         val host = _state.value.host ?: error("No remote host")
@@ -509,3 +529,14 @@ internal class RemoteFilesWorkspace(
         const val TRANSFER_REFRESH_DEBOUNCE_MS = 250L
     }
 }
+
+internal fun isCurrentFileAction(
+    expectedVersion: Long,
+    version: Long,
+    directory: RemotePath?,
+    state: FilesUiState,
+    connected: Boolean,
+    entry: RemoteFileEntry? = null,
+): Boolean = expectedVersion == version && connected &&
+    state.status == FilesConnectionStatus.CONNECTED && directory != null &&
+    state.currentPath == directory && (entry == null || state.entries.any { it.path == entry.path })

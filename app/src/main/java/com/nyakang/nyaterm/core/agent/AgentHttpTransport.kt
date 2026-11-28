@@ -17,6 +17,10 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.ResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 
@@ -56,7 +60,16 @@ internal class AgentHttpTransport(private val client: OkHttpClient = defaultClie
                                 checkNotNull(response.body) { "Provider returned no response body" }
                             if (!response.isSuccessful) {
                                 val detail =
-                                    responseBody.charStream().use { it.readText().take(2_000) }
+                                    responseBody.charStream().use { reader ->
+                                        val chars = CharArray(2_000)
+                                        var count = 0
+                                        while (count < chars.size) {
+                                            val read = reader.read(chars, count, chars.size - count)
+                                            if (read < 0) break
+                                            count += read
+                                        }
+                                        String(chars, 0, count)
+                                    }
                                 val message =
                                     runCatching {
                                             JSONObject(detail)
@@ -69,7 +82,24 @@ internal class AgentHttpTransport(private val client: OkHttpClient = defaultClie
                                         ?: "AI request failed with HTTP ${response.code}"
                                 throw AgentHttpException(response.code, message)
                             }
-                            val reader = responseBody.charStream().buffered()
+                            if (responseBody.contentLength() > AgentResponseLimits.BYTES)
+                                throw AgentResponseTooLargeException()
+                            val source = object : ForwardingSource(responseBody.source()) {
+                                private var received = 0L
+                                override fun read(sink: Buffer, byteCount: Long): Long {
+                                    val count = super.read(sink, minOf(byteCount,
+                                        AgentResponseLimits.BYTES - received + 1))
+                                    if (count > 0) received += count
+                                    if (received > AgentResponseLimits.BYTES) throw AgentResponseTooLargeException()
+                                    return count
+                                }
+                            }.buffer()
+                            val boundedBody = object : ResponseBody() {
+                                override fun contentType() = responseBody.contentType()
+                                override fun contentLength() = responseBody.contentLength()
+                                override fun source() = source
+                            }
+                            val reader = boundedBody.charStream().buffered()
                             if (responseBody.contentType()?.subtype == "event-stream")
                                 readStream(reader)
                             else {

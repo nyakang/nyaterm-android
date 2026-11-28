@@ -246,6 +246,8 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
     private fun userFacingError(error: Throwable): String {
         val application = getApplication<Application>()
         return when (error) {
+            is com.nyakang.nyaterm.core.agent.AgentResponseTooLargeException ->
+                application.getString(R.string.agent_error_response_too_large)
             is com.nyakang.nyaterm.core.terminal.AgentCommandTimeoutException ->
                 application.getString(R.string.agent_error_command_timeout)
             is com.nyakang.nyaterm.core.terminal.AgentCommandFailedException ->

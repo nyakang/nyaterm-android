@@ -41,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -407,6 +408,48 @@ class WorkspaceDeviceTest {
             assertEquals(2, hosts.value.size)
             capture("workspace-hosts-${style.name.lowercase()}")
         }
+    }
+
+    @Test fun terminalExitOverflowAndCloseKeepTheirFinalStatus() = runBlocking {
+        assumeTrue(args.containsKey("sftpPort"))
+        suspend fun connected(): String {
+            val user = args.getString("sftpUser")!!
+            val spec = TerminalLaunchSpec.ssh("127.0.0.1", args.getString("sftpPort")!!.toInt(), user)
+            val identity = ResolvedSshIdentity(user,
+                ResolvedSshAuth.PublicKey(Base64.decode(args.getString("sftpKey"), Base64.DEFAULT), null))
+            val id = withContext(Dispatchers.Main) { terminals.createSession(spec, identity) }
+            createdSessions += id
+            until("terminal connection") {
+                terminals.hostKeyVerificationRequests.value.forEach { request ->
+                    onMain { terminals.respondHostKeyVerification(request.requestId, true) }
+                }
+                val session = terminals.sessions.value.firstOrNull { it.id == id }
+                assertNotEquals(session?.errorMessage, TerminalSessionStatus.FAILED, session?.status)
+                session?.status == TerminalSessionStatus.RUNNING
+            }
+            return id
+        }
+        val exited = connected()
+        val first = terminals.controller(exited)!!
+        onMain { first.write("printf 'final-%s\\n' 'output-marker'; exit\n") }
+        until("natural exit") { terminals.sessions.value.first { it.id == exited }.status == TerminalSessionStatus.EXITED }
+        until("last output rendered") { first.transcriptSnapshot().contains("final-output-marker") }
+        onMain {
+            repeat(20) { first.write(ByteArray(64 * 1024)) }
+            assertFalse(first.sendQuickCommand(exited, "echo ignored".toByteArray()))
+        }
+        val overflow = connected()
+        val second = terminals.controller(overflow)!!
+        onMain { assertFalse(second.sendQuickCommand(overflow, ByteArray(1024 * 1024 + 1))) }
+        until("input overflow") { terminals.sessions.value.first { it.id == overflow }.status == TerminalSessionStatus.FAILED }
+        assertEquals(app.getString(com.nyakang.nyaterm.R.string.terminal_input_overflow),
+            terminals.sessions.value.first { it.id == overflow }.errorMessage)
+        val closed = connected()
+        onMain { terminals.closeSession(closed) }
+        until { terminals.sessions.value.first { it.id == closed }.status == TerminalSessionStatus.CLOSED }
+        delay(250)
+        assertEquals(TerminalSessionStatus.FAILED, terminals.sessions.value.first { it.id == overflow }.status)
+        assertEquals(TerminalSessionStatus.EXITED, terminals.sessions.value.first { it.id == exited }.status)
     }
 
     private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
