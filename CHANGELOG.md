@@ -4,6 +4,30 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-28
+
+Interface refinements for settings, terminals, quick commands and the Agent. Requires Android 12 / API 31 or later.
+
+### Changed
+
+- Group preferences into clearer settings pages, refresh theme previews, and add compact terminal extra-key height controls.
+- Streamline the quick-command sheet layout and simplify Agent header actions and the welcome state.
+- Simplify host management by removing favorites and recent-connection filters.
+
+### Fixed
+
+- Correct system inset coverage and coordinate status/navigation bar appearance with the active interface.
+
+### Testing
+
+- Expand device UI test coverage for settings navigation, quick commands and terminal interactions, with unit tests for terminal extra-key heights.
+
+### Known limitations
+
+- SSH Agent authentication is not implemented yet.
+- The optional HyperOS Bridge remains experimental and ROM-dependent.
+- Device validation primarily covers Android 15; Android 12 / 12L device compatibility and upgrades from the published alpha have not been fully verified.
+
 ## [0.1.0] - 2026-11-28
 
 First stable Android release, with SSH terminals, SFTP transfers, remote editing, encrypted backups, quick commands, and an OpenAI-compatible Agent. Requires Android 12 / API 31 or later.
