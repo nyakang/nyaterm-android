@@ -43,8 +43,6 @@
 
 NyaTerm Android is the native Android client for [NyaTerm](https://nyaterm.app). Connect to servers, inspect terminal output, transfer files, edit remote configuration, or let an Agent help troubleshoot problems, all from your phone.
 
-> The current stable version is **0.1.1**, requiring **Android 12 / API 31 or later**. The Android and desktop editions do not yet have feature parity.
-
 ## Why NyaTerm Android
 
 - **Remote work from your phone** — connect to hosts, use terminals, transfer files, and edit configuration in one app.

@@ -43,8 +43,6 @@
 
 NyaTerm Android 是 [NyaTerm](https://nyaterm.app) 的原生 Android 客户端。连接服务器、查看终端输出、传输文件、修改远程配置，或让 Agent 协助排查问题，都可以在手机上完成。
 
-> 当前正式版本为 **0.1.1**，要求 **Android 12 / API 31 及以上**。桌面版与 Android 版的能力尚未完全对齐。
-
 ## 为什么选择 NyaTerm Android
 
 - **在手机上完成远程工作**：连接主机、操作终端、传输文件和修改配置，在同一个应用中完成。
