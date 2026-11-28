@@ -31,11 +31,10 @@ jobs:
       - name: Test, lint and build both variants
         run: |
           ./gradlew --no-daemon --stacktrace --continue -PunsignedRelease=true \
-            :app:testDebugUnitTest :hyperos-bridge:testDebugUnitTest \
-            :app:lintDebug :hyperos-bridge:lintDebug \
-            :app:lintRelease :hyperos-bridge:lintRelease \
-            :app:verifyDebugApkNativeLibs :app:verifyReleaseApkNativeLibs \
-            :hyperos-bridge:assembleDebug :hyperos-bridge:assembleRelease
+            :app:testDebugUnitTest \
+            :app:lintDebug \
+            :app:lintRelease \
+            :app:verifyDebugApkNativeLibs :app:verifyReleaseApkNativeLibs
       - name: Upload verification reports
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
@@ -44,16 +43,13 @@ jobs:
           path: |
             app/build/reports/
             app/build/test-results/
-            hyperos-bridge/build/reports/
-            hyperos-bridge/build/test-results/
           if-no-files-found: warn
           retention-days: 14
-      - name: Upload debug APKs
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: debug-apks-${{ github.sha }}
           path: |
             app/build/outputs/apk/debug/*.apk
-            hyperos-bridge/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7

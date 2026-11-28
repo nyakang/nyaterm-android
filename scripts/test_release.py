@@ -66,17 +66,21 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             release.check(self.root, "v1.2.4")
 
-    def test_package_both_apks_and_checksums(self):
+    def test_package_app_apk_and_checksums(self):
         self.create_apks()
         destination = self.root / "dist"
         release.package(self.root, f"v{self.version}", destination)
         sums = (destination / "SHA256SUMS").read_text().splitlines()
-        self.assertEqual(len(sums), 2)
+        self.assertEqual(len(sums), 1)
+        self.assertEqual(
+            {file.name for file in destination.iterdir()},
+            {f"nyaterm-{self.version}.apk", "SHA256SUMS", "release-notes.md"},
+        )
         for line in sums:
             digest, name = line.split("  ")
             self.assertEqual(digest, hashlib.sha256((destination / name).read_bytes()).hexdigest())
         self.assertTrue((destination / f"nyaterm-{self.version}.apk").is_file())
-        self.assertTrue((destination / f"nyaterm-hyperos-bridge-{self.version}.apk").is_file())
+        self.assertFalse((destination / f"nyaterm-hyperos-bridge-{self.version}.apk").exists())
         with self.assertRaises(ValueError):
             release.package(self.root, f"v{self.version}", destination)
 

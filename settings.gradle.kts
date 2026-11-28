@@ -20,4 +20,3 @@ dependencyResolutionManagement {
 
 rootProject.name = "NyaTerm"
 include(":app")
-include(":hyperos-bridge")

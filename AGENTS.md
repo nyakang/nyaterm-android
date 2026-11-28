@@ -7,7 +7,7 @@ NyaTerm is an Android SSH/SFTP client built with Kotlin and Jetpack Compose.
 - `app/src/main/java/com/nyakang/nyaterm/`: application code; `core/` contains domain logic and `ui/` contains presentation code.
 - `app/src/main/res/` and `app/src/main/assets/`: localized strings, drawables, fonts, editor grammars, and licenses.
 - `app/src/test/`: JVM tests and backup fixtures; `app/src/androidTest/`: device and Compose UI tests.
-- `hyperos-bridge/`: optional LSPosed/libxposed integration, with its own source and unit tests.
+- Optional HyperOS Bridge is maintained separately in [nyaterm-hyperos-bridge](https://github.com/nyakang/nyaterm-hyperos-bridge); the notification contract is documented in `docs/bridge-notification-protocol.md`.
 - `gradle/libs.versions.toml`: dependency catalog; `scripts/`: release and transfer tooling; `docs/`: workflow and release documentation.
 
 ## Build, Test, and Development Commands
@@ -15,10 +15,10 @@ NyaTerm is an Android SSH/SFTP client built with Kotlin and Jetpack Compose.
 Use JDK 21, Android SDK 37.0 / 37.2, and Build Tools 37.0.0. Configure `ANDROID_HOME` or `sdk.dir` in `local.properties`. Python tooling requires Python 3.11+.
 
 - `./gradlew :app:compileDebugKotlin`: quick compilation check.
-- `./gradlew :app:assembleDebug :hyperos-bridge:assembleDebug`: build both debug APKs.
+- `./gradlew :app:assembleDebug`: build the main application debug APK.
 - `./gradlew :app:installDebug`: install on a connected Android 12+ device/emulator; launch NyaTerm from the launcher.
-- `./gradlew :app:testDebugUnitTest :hyperos-bridge:testDebugUnitTest`: run JVM tests.
-- `./gradlew :app:lintDebug :hyperos-bridge:lintDebug`: run Android Lint.
+- `./gradlew :app:testDebugUnitTest`: run JVM tests.
+- `./gradlew :app:lintDebug`: run Android Lint.
 - `./gradlew :app:connectedDebugAndroidTest`: run instrumentation tests on a connected device/emulator.
 - `python3 -m unittest discover -s scripts -p 'test_release.py'`: test release tooling.
 

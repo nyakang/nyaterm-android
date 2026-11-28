@@ -4,6 +4,11 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ## [Unreleased]
 
+### Changed
+
+- Move the optional HyperOS Bridge to [its own repository](https://github.com/nyakang/nyaterm-hyperos-bridge) with independent builds and releases. Future NyaTerm releases contain only the main application APK; historical releases are unchanged.
+- Document notification protocol v1 for independently maintained adapters.
+
 ## [0.1.2] - 2026-11-28
 
 Settings and navigation fixes, with simpler quick-command actions. Requires Android 12 / API 31 or later.

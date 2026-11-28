@@ -6,3 +6,6 @@ contact_links:
   - name: 🔒 安全问题 / Security issues
     url: https://github.com/nyakang/nyaterm-android/blob/master/SECURITY.md
     about: 报告安全漏洞前请阅读安全政策。 / Read the security policy before reporting a vulnerability.
+  - name: HyperOS Bridge 模块问题 / Module issues
+    url: https://github.com/nyakang/nyaterm-hyperos-bridge/issues
+    about: 超级岛、SystemUI Hook 与 LSPosed 兼容性问题。 / HyperIsland, SystemUI hooks and LSPosed compatibility.

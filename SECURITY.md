@@ -25,6 +25,6 @@ The project intends to preserve these boundaries:
 - Sensitive connection/authentication data is excluded from Android cloud backup and device transfer.
 - AI provider HTTP endpoints are rejected unless they target localhost; remote providers must use HTTPS.
 - Agent command auto-execution is restricted by configurable policy and command-risk classification.
-- HyperOS Bridge is an optional rooted/LSPosed component and is not part of the trust boundary of stock Android.
+- [HyperOS Bridge](https://github.com/nyakang/nyaterm-hyperos-bridge) is maintained independently as an optional rooted/LSPosed component and is not part of the trust boundary of stock Android. Report module-specific vulnerabilities using [its security policy](https://github.com/nyakang/nyaterm-hyperos-bridge/blob/master/SECURITY.md).
 
 A change that weakens one of these guarantees should be treated as a security-sensitive change and documented explicitly.

@@ -16,10 +16,12 @@ body:
     attributes:
       value: |
         此表单用于报告 NyaTerm Android 的缺陷，可使用中文或英文填写。
+        HyperOS Bridge 模块问题请前往[独立仓库](https://github.com/nyakang/nyaterm-hyperos-bridge/issues)。
         新功能或改进建议请使用[功能请求表单](https://github.com/nyakang/nyaterm-android/issues/new?template=feature_request.yml)。
         分享日志、截图或录屏前，请移除密码、私钥、OTP、API Key 等敏感信息；不要上传包含真实凭据的备份文件。安全漏洞请参阅[安全政策](https://github.com/nyakang/nyaterm-android/blob/master/SECURITY.md)。
 
         Use this form to report bugs in NyaTerm Android in Chinese or English.
+        Report HyperOS Bridge module issues in [its repository](https://github.com/nyakang/nyaterm-hyperos-bridge/issues).
         For new features or enhancements, use the [feature request form](https://github.com/nyakang/nyaterm-android/issues/new?template=feature_request.yml).
         Remove passwords, private keys, OTP secrets/codes, API keys, and other sensitive data from logs, screenshots, or recordings. Do not upload backups containing real credentials. For security vulnerabilities, see our [security policy](https://github.com/nyakang/nyaterm-android/blob/master/SECURITY.md).
 
@@ -104,14 +106,12 @@ body:
         后台连接／通知：电池限制、通知权限、前后台切换情况。
         Agent：模型服务商、模型名称、执行策略。
         备份：来源版本、.nya 或 .nyaa 格式、导入方式。
-        HyperOS Bridge：模块、HyperOS、LSPosed 版本与启用状态。
 
         SSH / SFTP: remote OS, shell, SSH server version, authentication method (no credentials).
         Terminal input: keyboard app/version and external keyboard use.
         Background connections/notifications: battery restrictions, notification permission, foreground/background transitions.
         Agent: provider, model name, execution policy.
         Backup: source version, .nya or .nyaa format, import mode.
-        HyperOS Bridge: module, HyperOS, and LSPosed versions and whether enabled.
 
   - type: textarea
     id: logs

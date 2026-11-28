@@ -46,7 +46,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-android
-      - name: Build signed release APKs
+      - name: Build signed release APK
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_FILE: ${{ runner.temp }}/nyaterm-release.jks
@@ -62,13 +62,13 @@ jobs:
           trap 'rm -f "$KEYSTORE_FILE"' EXIT
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_FILE"
           ./gradlew --no-daemon --stacktrace -PrequireReleaseSigning=true \
-            :app:verifyReleaseApkNativeLibs :hyperos-bridge:assembleRelease
+            :app:verifyReleaseApkNativeLibs
       - name: Verify signatures and prepare release assets
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          for apk in app/build/outputs/apk/release/*.apk hyperos-bridge/build/outputs/apk/release/*.apk; do
+          for apk in app/build/outputs/apk/release/*.apk; do
             "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$apk"
           done
           python3 scripts/release.py package --tag "$RELEASE_TAG"

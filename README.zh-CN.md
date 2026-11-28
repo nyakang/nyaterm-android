@@ -94,7 +94,7 @@ cd nyaterm-android
 
 ## 可选：HyperOS Bridge
 
-实验性通知增强模块，在受支持的 HyperOS 3 上提供焦点通知 / 超级岛效果。需要 **root + LSPosed / libxposed**，兼容性取决于 ROM。未安装时，主应用使用标准传输通知。构建命令：`./gradlew :hyperos-bridge:assembleDebug`。
+实验性通知增强模块，在受支持的 HyperOS 3 上提供焦点通知 / 超级岛效果。需要 **root + LSPosed / libxposed**，兼容性取决于 ROM。未安装时，主应用使用标准传输通知。模块现由独立仓库 [nyaterm-hyperos-bridge](https://github.com/nyakang/nyaterm-hyperos-bridge) 维护和发布，安装、构建及兼容性问题请前往该仓库。
 
 ## 许可与致谢
 

@@ -15,9 +15,9 @@ Useful commands:
 
 ```bash
 ./gradlew :app:compileDebugKotlin
-./gradlew :app:testDebugUnitTest :hyperos-bridge:testDebugUnitTest
-./gradlew :app:lintDebug :hyperos-bridge:lintDebug
-./gradlew :app:assembleDebug :hyperos-bridge:assembleDebug
+./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
+./gradlew :app:assembleDebug
 ```
 
 See the [CI and release guide](docs/releasing.md) for the complete verification command, downloadable artifacts, and the tag-based release process.
@@ -58,3 +58,9 @@ feat(files): add background transfer notifications
 fix(terminal): preserve IME focus
 refactor(ui): unify settings presentation
 ```
+
+## Optional HyperOS Bridge
+
+Maintain and report ROM/LSPosed adapter issues in [the Bridge repository](https://github.com/nyakang/nyaterm-hyperos-bridge).
+Changes to app-emitted metadata must preserve the [notification protocol](docs/bridge-notification-protocol.md).
+Coordinate breaking protocol changes with the adapter before changing the producer.

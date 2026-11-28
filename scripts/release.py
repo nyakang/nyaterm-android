@@ -14,7 +14,6 @@ IDENTIFIER = rf"(?:{NUMBER}|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
 VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}(?:-{IDENTIFIER}(?:\.{IDENTIFIER})*)?")
 MODULES = {
     "app": ("com.nyakang.nyaterm", "nyaterm"),
-    "hyperos-bridge": ("com.nyakang.nyaterm.hyperosbridge", "nyaterm-hyperos-bridge"),
 }
 
 

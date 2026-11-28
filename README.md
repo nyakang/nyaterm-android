@@ -93,7 +93,7 @@ cd nyaterm-android
 
 ## Optional: HyperOS Bridge
 
-An experimental module for Focus notification / HyperIsland effects on supported HyperOS 3 devices. Requires **root + LSPosed / libxposed**; compatibility varies by ROM. The main app provides standard transfer notifications without it. Build with `./gradlew :hyperos-bridge:assembleDebug`.
+An experimental module for Focus notification / HyperIsland effects on supported HyperOS 3 devices. Requires **root + LSPosed / libxposed**; compatibility varies by ROM. The main app provides standard transfer notifications without it. The module is maintained and released independently in [nyaterm-hyperos-bridge](https://github.com/nyakang/nyaterm-hyperos-bridge); see that repository for installation, builds and compatibility reports.
 
 ## License and credits
 
