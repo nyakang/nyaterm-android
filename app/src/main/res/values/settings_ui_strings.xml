@@ -11,4 +11,5 @@
     <string name="terminal_key_height_standard">Standard · 36 dp</string>
     <string name="terminal_key_height_comfortable">Comfortable · 48 dp</string>
     <string name="terminal_gesture_hint">Swipe up for corner symbols. Hold Ctrl or Alt to lock; hold − for |.</string>
+    <string name="qc_search_compact">Search commands</string>
 </resources>

@@ -11,4 +11,5 @@
     <string name="terminal_key_height_standard">標準 · 36 dp</string>
     <string name="terminal_key_height_comfortable">寬鬆 · 48 dp</string>
     <string name="terminal_gesture_hint">上滑輸入角標符號；長按 Ctrl 或 Alt 鎖定，長按 − 輸入 |。</string>
+    <string name="qc_search_compact">搜尋命令</string>
 </resources>
