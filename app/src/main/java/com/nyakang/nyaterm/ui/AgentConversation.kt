@@ -89,7 +89,6 @@ internal fun AgentSessionStrip(
 internal fun AgentConversation(
     modifier: Modifier,
     messages: List<AgentMessage>,
-    policy: com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy,
     runningSession: TerminalSessionSnapshot?,
     hasSelectedConversation: Boolean,
     hasRunningSessions: Boolean,
@@ -124,8 +123,6 @@ internal fun AgentConversation(
             item {
                 AgentWelcome(
                     hasRunningSessions = hasRunningSessions,
-                    policy = policy,
-                    runningSession = runningSession,
                     onSuggestion = onSuggestion,
                 )
             }
@@ -150,9 +147,7 @@ internal fun AgentConversation(
 
 @Composable
 internal fun AgentWelcome(
-    policy: com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy,
     hasRunningSessions: Boolean,
-    runningSession: TerminalSessionSnapshot?,
     onSuggestion: (String) -> Unit,
 ) {
     Column(
@@ -185,43 +180,7 @@ internal fun AgentWelcome(
                 },
             style = MaterialTheme.typography.titleLarge,
         )
-        Text(
-            text =
-                if (hasRunningSessions) {
-                    stringResource(
-                        R.string.agent_welcome_summary,
-                        runningSession?.title.orEmpty(),
-                    )
-                } else {
-                    stringResource(R.string.agent_no_session_summary)
-                },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
         if (hasRunningSessions) {
-            NyaTermText(
-                text = stringResource(R.string.agent_execution_summary),
-                tone = NyaTermTextTone.SECONDARY,
-                role = NyaTermTextRole.BODY_SMALL,
-            )
-            NyaTermText(
-                text =
-                    stringResource(
-                        when (policy) {
-                            com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy.STRICT ->
-                                R.string.agent_command_policy_strict_summary
-                            com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy.BALANCED ->
-                                R.string.agent_command_policy_balanced_summary
-                            com.nyakang.nyaterm.core.agent.AgentCommandExecutionPolicy.PERMISSIVE ->
-                                R.string.agent_command_policy_permissive_summary
-                        }
-                    ),
-                tone = NyaTermTextTone.SECONDARY,
-                role = NyaTermTextRole.BODY_SMALL,
-            )
             Column(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),

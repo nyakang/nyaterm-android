@@ -13,6 +13,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +41,7 @@ import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
 import com.nyakang.nyaterm.core.terminal.TerminalSessionStatus
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AgentScreen(
     padding: PaddingValues,
@@ -232,10 +239,15 @@ internal fun AgentScreen(
                             contentDescription = stringResource(R.string.agent_new_chat),
                         )
                     }
-                    NyaTermTextButton(
-                        stringResource(R.string.agent_history_storage),
-                        { historyOptions = true },
-                    )
+                    TooltipBox(
+                        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+                        tooltip = { PlainTooltip { NyaTermText(stringResource(R.string.agent_history_storage)) } },
+                        state = rememberTooltipState(),
+                    ) {
+                        IconButton(onClick = { historyOptions = true }) {
+                            NyaTermIcon(Icons.Outlined.History, stringResource(R.string.agent_history_storage))
+                        }
+                    }
                     IconButton(onClick = onOpenSettings) {
                         NyaTermIcon(
                             imageVector = Icons.Outlined.Settings,
@@ -320,7 +332,6 @@ internal fun AgentScreen(
             AgentConversation(
                 modifier = Modifier.weight(1f),
                 messages = state.messages,
-                policy = state.provider.commandExecutionPolicy,
                 runningSession = selectedSession,
                 hasSelectedConversation = state.selectedSessionId != null,
                 hasRunningSessions = selectedSession != null,
