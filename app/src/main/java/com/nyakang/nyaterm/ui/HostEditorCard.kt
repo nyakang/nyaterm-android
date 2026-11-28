@@ -400,8 +400,6 @@ internal fun HostEditorCard(
                                 iconAutoDetect = iconAutoDetect,
                                 jumpHostId = jumpHostId,
                                 tmuxSession = tmuxSession.takeIf { it.isNotEmpty() },
-                                favorite = initialHost?.favorite ?: false,
-                                lastConnectedAt = initialHost?.lastConnectedAt ?: 0,
                                 auth = when (authMode) {
                                     SshAuthMode.PASSWORD -> SshAuthConfig(
                                         mode = SshAuthMode.PASSWORD,

@@ -242,7 +242,7 @@ class WorkspaceDeviceTest {
         val secretId = secrets.put(com.nyakang.nyaterm.core.auth.SecretType.ACCOUNT_PASSWORD, "backup-device-secret".toByteArray())
         val account = com.nyakang.nyaterm.core.auth.SavedAccount("backup-account", "Backup account", "alice", secretId)
         auth.replaceAccounts(listOf(account))
-        val host = HostProfile("backup-host", "Backup server", "example.org", username = "alice", favorite = true,
+        val host = HostProfile("backup-host", "Backup server", "example.org", username = "alice",
             auth = com.nyakang.nyaterm.core.auth.SshAuthConfig(accountId = account.id, passwordSource = com.nyakang.nyaterm.core.auth.PasswordSource.ACCOUNT))
         hosts.saveImportedSnapshot(listOf(host), listOf("work"))
         val file = File(app.cacheDir, "roundtrip.nyaa")
@@ -251,7 +251,7 @@ class WorkspaceDeviceTest {
             assertFalse(file.readText().contains("backup-device-secret"))
             val decoded = com.nyakang.nyaterm.core.backup.NyaBackupImporter(app).importHosts(android.net.Uri.fromFile(file), "device backup password")
             assertEquals("backup-device-secret", decoded.accounts.single().password)
-            assertTrue(decoded.hosts.single().favorite)
+            assertEquals(host.name, decoded.hosts.single().name)
             val prepared = com.nyakang.nyaterm.core.backup.prepareBackupImport(decoded, listOf(host), com.nyakang.nyaterm.core.backup.BackupMergeMode.KEEP_BOTH)
             val installer = com.nyakang.nyaterm.core.backup.NyaBackupAuthInstaller(auth, secrets)
             try { installer.install(prepared, true) { throw IllegalStateException("simulated storage failure") }; fail("Expected failure") }
@@ -370,11 +370,11 @@ class WorkspaceDeviceTest {
         }
     }
 
-    @Test fun hostFavoritesRecentAndQuickConnectWorkInBothThemes() = runBlocking {
+    @Test fun hostListAndQuickConnectWorkInBothThemes() = runBlocking {
         for (style in listOf(UiStyle.MATERIAL, UiStyle.MIUIX)) {
             val hosts = mutableStateOf(listOf(
                 HostProfile("alpha", "Alpha", "alpha.example"),
-                HostProfile("bravo", "Bravo", "bravo.example", favorite = true, lastConnectedAt = 1),
+                HostProfile("bravo", "Bravo", "bravo.example"),
             ))
             var connected: HostProfile? = null
             onMain {
@@ -395,12 +395,7 @@ class WorkspaceDeviceTest {
                 }
             }
             until("host cards") { nodes().any { it.text?.toString() == "Alpha" } }
-            compose.onNode(hasText("Alpha") and hasClickAction()).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnLongClick) { it() }
-            clickText(app.getString(R.string.host_favorite))
-            until { hosts.value.first().favorite }
-            clickText(app.getString(R.string.host_recent))
-            compose.onNode(hasText("★ Alpha")).assertDoesNotExist()
-            clickText(app.getString(R.string.host_all))
+            compose.onNode(hasText("Bravo") and hasClickAction()).assertExists()
             compose.onNodeWithContentDescription(app.getString(R.string.hosts_add)).performClick()
             clickText(app.getString(R.string.quick_connect))
             compose.onAllNodes(hasSetTextAction()).onLast().performTextReplacement("ssh -p 2222 alice@quick.example")

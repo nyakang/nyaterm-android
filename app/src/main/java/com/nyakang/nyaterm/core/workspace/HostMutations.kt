@@ -25,8 +25,6 @@ internal fun mergeHostEdit(
             if (edited.jumpHostId != base.jumpHostId) edited.jumpHostId else latest.jumpHostId,
         tmuxSession =
             if (edited.tmuxSession != base.tmuxSession) edited.tmuxSession else latest.tmuxSession,
-        favorite = if (edited.favorite != base.favorite) edited.favorite else latest.favorite,
-        lastConnectedAt = maxOf(edited.lastConnectedAt, latest.lastConnectedAt),
         auth = if (edited.auth != base.auth) edited.auth else latest.auth,
     )
 }

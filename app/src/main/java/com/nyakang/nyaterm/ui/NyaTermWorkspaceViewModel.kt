@@ -28,8 +28,6 @@ class NyaTermWorkspaceViewModel(application: Application) : AndroidViewModel(app
     suspend fun deleteCommandCategory(id: String) = repository.deleteCommandCategory(id)
     fun recordQuickCommandUse(id: String) = repository.recordQuickCommandUse(id)
 
-    fun recordConnection(hostId: String) = repository.recordConnection(hostId)
-
     fun saveHost(host: HostProfile) = repository.saveHost(host)
 
     fun saveHost(host: HostProfile, base: HostProfile?) = repository.saveHost(host, base)

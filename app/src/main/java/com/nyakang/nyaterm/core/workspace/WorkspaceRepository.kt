@@ -69,17 +69,6 @@ class WorkspaceRepository(context: Context) {
         _state.update { it.copy(hosts = next) }
     }
 
-    fun recordConnection(hostId: String) {
-        submit {
-            saveHosts(
-                _state.value.hosts.map {
-                    if (it.id == hostId) it.copy(lastConnectedAt = System.currentTimeMillis())
-                    else it
-                }
-            )
-        }
-    }
-
     fun saveHost(
         host: HostProfile,
         base: HostProfile? = _state.value.hosts.firstOrNull { it.id == host.id },
@@ -116,13 +105,10 @@ class WorkspaceRepository(context: Context) {
                     check(!usesPassword || id != null) { "SSH password is required" }
                     val secured =
                         host.copy(
-                            lastConnectedAt =
-                                maxOf(host.lastConnectedAt, previous?.lastConnectedAt ?: 0),
                             icon =
                                 if (host.iconAutoDetect && previous?.iconAutoDetect == true)
                                     previous.icon ?: host.icon
                                 else host.icon,
-                            favorite = previous?.favorite ?: host.favorite,
                             auth = host.auth.copy(connectionPasswordSecretId = id),
                         )
                     saveHosts(_state.value.hosts.filterNot { it.id == host.id } + secured)

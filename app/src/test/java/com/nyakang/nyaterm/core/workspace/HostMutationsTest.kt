@@ -8,12 +8,11 @@ class HostMutationsTest {
     private val host = HostProfile("h", "Host", "example.org")
 
     @Test
-    fun favoriteEditPreservesConcurrentIconAndConnectionTime() {
-        val latest = host.copy(icon = "linux", lastConnectedAt = 123)
-        val result = mergeHostEdit(host, host.copy(favorite = true), latest)
-        assertTrue(result.favorite)
+    fun nameEditPreservesConcurrentIcon() {
+        val latest = host.copy(icon = "linux")
+        val result = mergeHostEdit(host, host.copy(name = "Renamed host"), latest)
+        assertEquals("Renamed host", result.name)
         assertEquals("linux", result.icon)
-        assertEquals(123L, result.lastConnectedAt)
     }
 
     @Test
@@ -24,9 +23,9 @@ class HostMutationsTest {
             mergeHostListEdit(
                 listOf(host, other),
                 listOf(other),
-                listOf(host, other.copy(favorite = true), added),
+                listOf(host, other.copy(name = "Renamed other"), added),
             )
-        assertEquals(listOf(other.copy(favorite = true), added), result)
+        assertEquals(listOf(other.copy(name = "Renamed other"), added), result)
     }
 
     @Test

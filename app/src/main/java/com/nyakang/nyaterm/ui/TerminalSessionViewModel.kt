@@ -99,7 +99,6 @@ class TerminalSessionViewModel(application: Application) : AndroidViewModel(appl
                 }
             if (settled.none { it.id == id && it.status == TerminalSessionStatus.RUNNING })
                 return@launch
-            workspace.recordConnection(host.id)
             if (host.iconAutoDetect) {
                 val system = service.probeRemoteSystem(id) ?: return@launch
                 com.nyakang.nyaterm.core.host.HostIconKeyResolver.inferFromRemoteSystem(

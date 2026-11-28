@@ -3,11 +3,6 @@
     <string name="quick_connect">Quick connect</string>
     <string name="quick_connect_hint">Supports ssh [-p port] [-l user] user@host. Prompts for credentials; does not save the host.</string>
     <string name="quick_connect_invalid">Check the address and port. Other SSH options and remote commands are not supported.</string>
-    <string name="host_favorite">Add to favorites</string>
-    <string name="host_unfavorite">Remove favorite</string>
-    <string name="host_all">All</string>
-    <string name="host_favorites">Favorites</string>
-    <string name="host_recent">Recent</string>
     <string name="host_connection_group">Connection</string>
     <string name="host_field_error">Address must not contain spaces. Port must be 1–65535.</string>
     <string name="terminal_tools">Terminal tools</string>

@@ -12,7 +12,6 @@ class AndroidBackupCodecTest {
             "Server",
             "example.org",
             username = "alice",
-            favorite = true,
             auth = SshAuthConfig(accountId = "account", passwordSource = PasswordSource.ACCOUNT),
         )
     private val result =
@@ -41,6 +40,17 @@ class AndroidBackupCodecTest {
         assertThrows(NyaBackupImportException::class.java) {
             NyaBackupDecoder().decode(damaged, "long test password")
         }
+    }
+
+    @Test
+    fun legacyFavoriteAndConnectionTimeDoNotPreventImport() {
+        val legacy = AndroidBackupCodec.encode(result).toString(Charsets.UTF_8)
+            .replace("\"hostname\":\"example.org\"", "\"hostname\":\"example.org\",\"favorite\":true,\"lastConnectedAt\":123")
+
+        assertEquals(result, AndroidBackupCodec.decode(legacy.toByteArray(Charsets.UTF_8)))
+        val exported = AndroidBackupCodec.encode(result).toString(Charsets.UTF_8)
+        assertFalse(exported.contains("\"favorite\""))
+        assertFalse(exported.contains("\"lastConnectedAt\""))
     }
 
     @Test

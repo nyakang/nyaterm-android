@@ -20,8 +20,6 @@ data class HostProfile(
     val iconAutoDetect: Boolean = icon.isNullOrBlank(),
     val jumpHostId: String? = null,
     val tmuxSession: String? = null,
-    val favorite: Boolean = false,
-    val lastConnectedAt: Long = 0,
     val auth: SshAuthConfig = SshAuthConfig(),
 ) {
     init {

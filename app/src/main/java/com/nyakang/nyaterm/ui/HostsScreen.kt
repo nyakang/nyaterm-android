@@ -81,7 +81,6 @@ internal fun HostsScreen(
 ) {
     var quickConnect by remember { mutableStateOf(false) }
     var quickInput by remember { mutableStateOf("") }
-    var hostOrder by rememberSaveable { mutableStateOf(0) }
     var showAddHost by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
@@ -283,7 +282,7 @@ internal fun HostsScreen(
             editingHostId = null
         }
     }
-    val filteredHosts = remember(hosts, searchQuery, selectedCategory, hostOrder) {
+    val filteredHosts = remember(hosts, searchQuery, selectedCategory) {
         val query = searchQuery.trim()
         hosts.filter { host ->
             val categoryMatches = selectedCategory == null || host.category == selectedCategory
@@ -292,8 +291,8 @@ internal fun HostsScreen(
                 host.hostname.contains(query, ignoreCase = true) ||
                 host.username.contains(query, ignoreCase = true) ||
                 host.category?.contains(query, ignoreCase = true) == true
-            categoryMatches && queryMatches && (hostOrder != 1 || host.favorite) && (hostOrder != 2 || host.lastConnectedAt > 0)
-        }.let { list -> if (hostOrder == 2) list.sortedByDescending { it.lastConnectedAt } else list.sortedByDescending { it.favorite } }
+            categoryMatches && queryMatches
+        }
     }
     val hostsHeaderHeight = if (hostsHeaderCompact) 64.dp else 126.dp
 
@@ -341,13 +340,6 @@ internal fun HostsScreen(
                     Spacer(modifier = Modifier.height(40.dp))
                 }
 
-                item(key = "order") {
-                    androidx.compose.foundation.layout.Row {
-                        listOf(R.string.host_all, R.string.host_favorites, R.string.host_recent).forEachIndexed { index, label ->
-                            NyaTermTextButton(text = (if (hostOrder == index) "✓ " else "") + stringResource(label), onClick = { hostOrder = index })
-                        }
-                    }
-                }
                 if (showAddHost) {
                     item(key = "add-host") {
                         HostEditorCard(
@@ -393,7 +385,6 @@ internal fun HostsScreen(
                         } else {
                             HostListItem(
                                 host = host,
-                                onToggleFavorite = { onSaveHost(host.copy(favorite = !host.favorite)) },
                                 onConnect = { connectHost(host) },
                                 onEdit = {
                                     showAddHost = false
@@ -403,7 +394,6 @@ internal fun HostsScreen(
                                     onSaveHost(
                                         host.copy(
                                             id = UUID.randomUUID().toString(),
-                                            lastConnectedAt = 0,
                                             name = resources.getString(
                                                 R.string.hosts_duplicate_name,
                                                 host.name,

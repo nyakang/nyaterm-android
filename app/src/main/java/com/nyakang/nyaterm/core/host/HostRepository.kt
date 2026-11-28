@@ -41,8 +41,6 @@ class HostRepository(context: Context) {
                                 iconAutoDetect = item.optBoolean("icon_auto_detect", icon == null),
                                 jumpHostId = item.optNullableString("jump_host_id"),
                                 tmuxSession = item.optNullableString("tmux_session"),
-                                favorite = item.optBoolean("favorite", false),
-                                lastConnectedAt = item.optLong("last_connected_at", 0),
                                 auth =
                                     item.optJSONObject("auth")?.toAuthConfig() ?: SshAuthConfig(),
                             )
@@ -85,8 +83,6 @@ class HostRepository(context: Context) {
                     .put("protocol", host.protocol.name)
                     .put("jump_host_id", host.jumpHostId)
                     .put("tmux_session", host.tmuxSession)
-                    .put("favorite", host.favorite)
-                    .put("last_connected_at", host.lastConnectedAt)
                     .also { item ->
                         host.category?.takeIf(String::isNotBlank)?.let {
                             item.put("category", it)
