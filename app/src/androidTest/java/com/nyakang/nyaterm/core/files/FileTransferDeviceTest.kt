@@ -20,7 +20,7 @@ import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.auth.ResolvedSshAuth
 import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
 import com.nyakang.nyaterm.core.host.HostProfile
-import com.nyakang.nyaterm.ui.FilesViewModel
+import com.nyakang.nyaterm.ui.files.FilesViewModel
 import java.util.UUID
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay

@@ -11,6 +11,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nyakang.nyaterm.ui.components.NyaTermDialog
+import com.nyakang.nyaterm.ui.components.NyaTermText
+import com.nyakang.nyaterm.ui.files.FilesViewModel
+import com.nyakang.nyaterm.ui.navigation.NyaTermScaffold
+import com.nyakang.nyaterm.ui.terminal.TerminalSessionViewModel
+import com.nyakang.nyaterm.ui.terminal.rememberTerminalSettingsState
+import com.nyakang.nyaterm.ui.theme.NyaTermTheme
+import com.nyakang.nyaterm.ui.theme.rememberAppearanceSettingsState
+import com.nyakang.nyaterm.ui.workspace.NyaTermWorkspaceViewModel
 
 @Composable
 fun NyaTermApp(

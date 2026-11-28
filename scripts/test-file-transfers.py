@@ -146,7 +146,7 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
 
         result = subprocess.run([
             *adb, "shell", "am", "instrument", "-w", "-r",
-            "-e", "class", ("com.nyakang.nyaterm.ui.SettingsUiDeviceTest,com.nyakang.nyaterm.ui.SecurityUiDeviceTest" if ui else "com.nyakang.nyaterm.ui.QuickCommandsDeviceTest" if commands else "com.nyakang.nyaterm.ui.WorkspaceDeviceTest" if workspace else "com.nyakang.nyaterm.ui.RemoteEditorDeviceTest" if editor else "com.nyakang.nyaterm.core.files.FileTransferDeviceTest"),
+            "-e", "class", ("com.nyakang.nyaterm.ui.settings.SettingsUiDeviceTest,com.nyakang.nyaterm.ui.security.SecurityUiDeviceTest" if ui else "com.nyakang.nyaterm.ui.commands.QuickCommandsDeviceTest" if commands else "com.nyakang.nyaterm.ui.workspace.WorkspaceDeviceTest" if workspace else "com.nyakang.nyaterm.ui.files.editor.RemoteEditorDeviceTest" if editor else "com.nyakang.nyaterm.core.files.FileTransferDeviceTest"),
             "-e", "sftpPort", str(port),
             "-e", "sftpUser", getpass.getuser(),
             "-e", "sftpKey", base64.b64encode(client_key.read_bytes()).decode(),
@@ -178,7 +178,7 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
             run(*adb, "shell", "am", "force-stop", APP_ID)
             restarted = subprocess.run([
                 *adb, "shell", "am", "instrument", "-w", "-r", "-e", "class",
-                "com.nyakang.nyaterm.ui.QuickCommandsDeviceTest#realEncryptedSampleImportsWithoutHostsAndPersistsAcrossRepositoryReload",
+                "com.nyakang.nyaterm.ui.commands.QuickCommandsDeviceTest#realEncryptedSampleImportsWithoutHostsAndPersistsAcrossRepositoryReload",
                 "-e", "verifyRestart", "true", *sample_arguments,
                 APP_ID + ".test/androidx.test.runner.AndroidJUnitRunner",
             ], capture_output=True, text=True, timeout=90)
@@ -193,7 +193,7 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
                     run(*adb, "shell", "am", "force-stop", APP_ID)
                 process_result = subprocess.run([
                     *adb, "shell", "am", "instrument", "-w", "-r", "-e", "class",
-                    f"com.nyakang.nyaterm.ui.EditorProcessDeathTest#{method}",
+                    f"com.nyakang.nyaterm.ui.files.editor.EditorProcessDeathTest#{method}",
                     APP_ID + ".test/androidx.test.runner.AndroidJUnitRunner",
                 ], capture_output=True, text=True, timeout=60)
                 with report.open("a") as output:
