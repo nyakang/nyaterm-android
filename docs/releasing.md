@@ -2,7 +2,7 @@
 
 ## 日常验证
 
-[Android CI](../.github/workflows/ci.yml) 在 push 到 `master`、创建或更新 pull request，以及手动触发时运行。其他分支的普通 push 不触发 CI，需要测试包时可在 Actions 页面选择分支手动运行。push 和 pull request 如果仅修改根目录的 Markdown 文件或 `docs/` 下的文件，则跳过 CI；文档与代码一起修改时仍运行完整检查。手动触发和 Release 调用不受文档过滤影响。
+[Android CI](../.github/workflows/ci.yml) 在创建或更新 pull request，以及手动触发时运行。普通分支 push 不触发 CI，需要测试包时可在 Actions 页面选择任意分支手动运行。pull request 如果仅修改根目录的 Markdown 文件或 `docs/` 下的文件，则跳过 CI；文档与代码一起修改时仍运行完整检查。手动触发和 Release 调用不受文档过滤影响。
 
 同一个分支或 PR 的旧任务会被新提交取消。标签交由独立的 Release 工作流处理。
 
@@ -67,7 +67,7 @@ KEY_PASSWORD=your-key-password
 
 1. 在根目录 [gradle.properties](../gradle.properties) 更新 `nyaterm.versionName` 和 `nyaterm.versionCode`。两个模块共用版本；每次发布都必须增加 versionCode，且大于所有已分发版本。versionName 支持 `0.1.0`、`0.1.0-alpha.2`、`0.1.0-rc.1` 等格式。
 2. 在 [CHANGELOG.md](../CHANGELOG.md) 添加 `## [版本号] - YYYY-MM-DD` 段落并填写内容。该段正文直接用作 Release notes。同步中英文 README 中的当前版本说明。
-3. 提交并推送这些修改，等待 CI 通过。在同一提交上创建标签，标签必须是 `v` 加完整 versionName，例如：
+3. 提交并推送这些修改，在 Actions 页面为该提交所在分支手动运行 Android CI，等待通过。在同一提交上创建标签，标签必须是 `v` 加完整 versionName，例如：
 
    ```bash
    python3 scripts/release.py check --tag v0.1.0-alpha.2

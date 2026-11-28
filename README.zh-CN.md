@@ -211,8 +211,6 @@ KEY_PASSWORD=your-key-password
 
 `sign.properties`、`*.jks` 和 `*.keystore` 已加入 `.gitignore`。两个模块共用签名配置和 `gradle.properties` 中的版本号。
 
-CI 在推送到 `master`、创建或更新 PR，以及手动触发时运行，并保存 Debug APK 和测试报告。仅修改根目录 Markdown 文件或 `docs/` 时跳过自动运行；其他分支可在 Actions 页面手动构建。推送与版本号一致的 `v*` 标签可自动构建、签名并发布两个 APK。Secret 配置、版本递增、校验和与失败重试见 [CI 与发版指南](docs/releasing.md)。
-
 ## 技术与目录
 
 核心技术包括 Kotlin、Jetpack Compose、Miuix、Material 3、Coroutines / StateFlow、mwiede/JSch、Termux Terminal Emulator / View，以及 Sora Editor / TextMate。
