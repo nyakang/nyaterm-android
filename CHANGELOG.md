@@ -4,6 +4,30 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-29
+
+Local logs and diagnostics for troubleshooting SSH, terminals, file transfers and the Agent. Requires Android 12 / API 31 or later.
+
+### Added
+
+- Add a Logs and diagnostics settings page with recording controls, a 30-minute detailed mode, event search, level/module filters, and paginated event details.
+- Record structured local events, crash summaries and previous process exits, with manual ZIP export and log clearing.
+- Keep diagnostic records on the device without automatic uploads, exclude credentials and user content, and bound log storage with rotation and seven-day retention.
+
+### Changed
+
+- Organize presentation code into feature packages to simplify maintenance.
+
+### Testing
+
+- Add regression coverage for diagnostic privacy, storage limits, filtering, export, crash handling and integration points, plus device tests for diagnostic controls and export.
+
+### Known limitations
+
+- SSH Agent authentication is not implemented yet.
+- The optional HyperOS Bridge remains experimental and ROM-dependent; download it from its independent repository.
+- Device validation primarily covers Android 15; Android 12 / 12L device compatibility and upgrades from the published alpha have not been fully verified.
+
 ## [0.1.3] - 2026-11-28
 
 Reliability fixes for SSH terminals, remote editing and the Agent. Requires Android 12 / API 31 or later.
