@@ -1,25 +1,35 @@
 package com.nyakang.nyaterm.ui.components
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.AlertDialog as MaterialAlertDialog
 import androidx.compose.material3.RadioButton as MaterialRadioButton
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.material3.TextButton as MaterialTextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.ui.theme.LocalUiStyle
 import com.nyakang.nyaterm.ui.theme.UiStyle
-import top.yukonga.miuix.kmp.basic.RadioButton as MiuixRadioButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.window.WindowDialog as MiuixWindowDialog
 
@@ -96,22 +106,19 @@ internal fun ChoiceDialogContent(
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ChoiceDialogItems(
             items = items,
             selectedIndex = selectedIndex,
             onSelected = onSelected,
+            modifier = Modifier.weight(1f, fill = false),
         )
-        Row(
+        NyaTermSecondaryButton(
+            text = dismissLabel,
+            onClick = onDismiss,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            NyaTermTextButton(
-                text = dismissLabel,
-                onClick = onDismiss,
-            )
-        }
+        )
     }
 }
 
@@ -120,43 +127,64 @@ internal fun ChoiceDialogItems(
     items: List<String>,
     selectedIndex: Int,
     onSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+    val isMiuix = LocalUiStyle.current == UiStyle.MIUIX
+    val accentColor = nyaTermTextColor(NyaTermTextTone.ACCENT)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(max = 360.dp)
+            .verticalScroll(rememberScrollState())
+            .selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         items.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
             Row(
                 modifier =
                     Modifier.fillMaxWidth()
-                        .clickable { onSelected(index) }
-                        .padding(horizontal = 4.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (isMiuix && selected) accentColor.copy(alpha = 0.10f)
+                            else Color.Transparent,
+                        )
+                        .selectable(
+                            selected = selected,
+                            role = Role.RadioButton,
+                            onClick = { onSelected(index) },
+                        )
+                        .heightIn(min = 52.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                NyaTermRadioButton(
-                    selected = index == selectedIndex,
-                    onClick = { onSelected(index) },
-                )
+                if (!isMiuix) {
+                    MaterialRadioButton(
+                        selected = selected,
+                        onClick = null,
+                    )
+                }
                 NyaTermText(
                     text = label,
-                    modifier = Modifier.weight(1f).wrapContentWidth(),
+                    modifier = Modifier.weight(1f),
+                    tone = if (isMiuix && selected) NyaTermTextTone.ACCENT else NyaTermTextTone.PRIMARY,
+                    textAlign = TextAlign.Start,
                 )
+                if (isMiuix) {
+                    if (selected) {
+                        NyaTermIcon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tone = NyaTermTextTone.ACCENT,
+                        )
+                    } else {
+                        Spacer(Modifier.size(24.dp))
+                    }
+                }
             }
         }
-    }
-}
-
-@Composable
-internal fun NyaTermRadioButton(
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    if (LocalUiStyle.current == UiStyle.MIUIX) {
-        MiuixRadioButton(
-            selected = selected,
-            onClick = onClick,
-        )
-    } else {
-        MaterialRadioButton(
-            selected = selected,
-            onClick = onClick,
-        )
     }
 }
