@@ -4,6 +4,21 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-13
+
+This update improves menu readability and numeric editing in both themes. Requires Android 12 / API 31 or later.
+
+### Fixed
+
+- Prevent underlying text from showing through popup menus. Long menus now scroll to keep actions accessible on short screens.
+- Keep displayed and saved values in sync when typing or pasting into SSH port and OTP fields.
+- Show all five navigation icons in theme previews and reserve space for the floating add button below the last host.
+
+### Changed
+
+- Animate the Miuix host menus from their buttons and highlight the selected destination in the navigation rail.
+- Let search fields and headers grow with larger text. Theme previews now reflect side navigation and floating bottom bars.
+
 ## [0.1.5] - 2026-12-13
 
 A refreshed interface for phones and larger windows. Requires Android 12 / API 31 or later.
