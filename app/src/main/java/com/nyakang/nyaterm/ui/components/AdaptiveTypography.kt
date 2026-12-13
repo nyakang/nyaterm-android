@@ -1,6 +1,13 @@
 package com.nyakang.nyaterm.ui.components
 
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Card as MaterialCard
 import androidx.compose.material3.CardDefaults as MaterialCardDefaults
 import androidx.compose.material3.HorizontalDivider as MaterialHorizontalDivider
@@ -8,6 +15,7 @@ import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -22,6 +30,14 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider as MiuixHorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.glass.GlassCard as MiuixCard
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.AppSettings
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -154,8 +170,19 @@ fun NyaTermIcon(
 ) {
     val resolvedTint = tint ?: nyaTermTextColor(tone)
     if (LocalUiStyle.current == UiStyle.MIUIX) {
+        val symbol = remember(imageVector) {
+            when (imageVector) {
+                Icons.Outlined.Add -> MiuixIcons.Symbol.Add.toImageVector()
+                Icons.Outlined.Search -> MiuixIcons.Symbol.Search.toImageVector()
+                Icons.Outlined.Settings -> MiuixIcons.Symbol.AppSettings.toImageVector()
+                Icons.Outlined.DeleteOutline -> MiuixIcons.Symbol.Delete.toImageVector()
+                Icons.Outlined.MoreVert -> MiuixIcons.Symbol.More.toImageVector()
+                Icons.Outlined.Edit -> MiuixIcons.Symbol.Edit.toImageVector()
+                else -> imageVector
+            }
+        }
         MiuixIcon(
-            imageVector = imageVector,
+            imageVector = symbol,
             contentDescription = contentDescription,
             modifier = modifier,
             tint = resolvedTint,

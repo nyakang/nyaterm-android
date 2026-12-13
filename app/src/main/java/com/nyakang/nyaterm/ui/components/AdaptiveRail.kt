@@ -1,6 +1,7 @@
 package com.nyakang.nyaterm.ui.components
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -16,8 +17,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
@@ -62,7 +65,8 @@ internal fun NyaTermRail(
                 }
                 items.forEachIndexed { index, item ->
                     Row(
-                        Modifier.fillMaxWidth().height(56.dp).clip(CircleShape)
+                        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(CircleShape)
+                            .background(if (selected == index) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent)
                             .selectable(selected == index, role = Role.Tab) { select(index) },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center,
@@ -70,7 +74,7 @@ internal fun NyaTermRail(
                         val tone = if (selected == index) NyaTermTextTone.ACCENT else NyaTermTextTone.PRIMARY
                         NyaTermIcon(item.icon, if (expanded) null else item.label,
                             Modifier.padding(horizontal = 16.dp).size(24.dp), tone)
-                        if (expanded) NyaTermText(item.label, tone = tone, maxLines = 1)
+                        if (expanded) NyaTermText(item.label, Modifier.padding(end = 12.dp), tone = tone, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

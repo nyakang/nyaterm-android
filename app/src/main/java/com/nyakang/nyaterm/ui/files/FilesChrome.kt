@@ -16,7 +16,6 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,12 +30,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.files.RemoteFileEntry
-import com.nyakang.nyaterm.ui.components.NyaTermCard
 import com.nyakang.nyaterm.ui.components.NyaTermDialog
+import com.nyakang.nyaterm.ui.components.NyaTermDropdownMenu
 import com.nyakang.nyaterm.ui.components.NyaTermHorizontalDivider
 import com.nyakang.nyaterm.ui.components.NyaTermListItem
 import com.nyakang.nyaterm.ui.components.NyaTermTextField
@@ -145,40 +142,36 @@ internal fun FilesCreateFab(
                 },
             )
         }
-        if (expanded) {
-            Popup(
-                alignment = Alignment.BottomEnd,
-                onDismissRequest = { expanded = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                NyaTermCard(modifier = Modifier.width(220.dp)) {
-                    NyaTermListItem(
-                        title = stringResource(R.string.files_upload_files),
-                        icon = Icons.Outlined.UploadFile,
-                        onClick = {
-                            expanded = false
-                            onUploadFiles()
-                        },
-                    )
-                    NyaTermHorizontalDivider()
-                    NyaTermListItem(
-                        title = stringResource(R.string.files_new_file),
-                        icon = Icons.Outlined.Description,
-                        onClick = {
-                            expanded = false
-                            onNewFile()
-                        },
-                    )
-                    NyaTermListItem(
-                        title = stringResource(R.string.files_new_folder),
-                        icon = Icons.Outlined.CreateNewFolder,
-                        onClick = {
-                            expanded = false
-                            onNewFolder()
-                        },
-                    )
-                }
-            }
+        NyaTermDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.width(220.dp),
+        ) {
+            NyaTermListItem(
+                title = stringResource(R.string.files_upload_files),
+                icon = Icons.Outlined.UploadFile,
+                onClick = {
+                    expanded = false
+                    onUploadFiles()
+                },
+            )
+            NyaTermHorizontalDivider()
+            NyaTermListItem(
+                title = stringResource(R.string.files_new_file),
+                icon = Icons.Outlined.Description,
+                onClick = {
+                    expanded = false
+                    onNewFile()
+                },
+            )
+            NyaTermListItem(
+                title = stringResource(R.string.files_new_folder),
+                icon = Icons.Outlined.CreateNewFolder,
+                onClick = {
+                    expanded = false
+                    onNewFolder()
+                },
+            )
         }
     }
 }

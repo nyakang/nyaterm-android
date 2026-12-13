@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -28,7 +27,7 @@ import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun ThemePreviewCardMiuix(settings: AppearanceSettings) {
+internal fun ThemePreviewCardMiuix(settings: AppearanceSettings, rail: Boolean) {
     val colors = MiuixTheme.colorScheme
     val isDark =
         when (settings.themeMode) {
@@ -59,13 +58,13 @@ internal fun ThemePreviewCardMiuix(settings: AppearanceSettings) {
     ) {
         Box(
             modifier =
-                Modifier.width(100.dp)
-                    .height(180.dp)
+                Modifier.width(if (rail) 240.dp else 112.dp)
+                    .height(if (rail) 140.dp else 180.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(bgColor)
                     .border(1.dp, colors.outline, RoundedCornerShape(20.dp))
         ) {
-            Column {
+            Column(Modifier.padding(start = if (rail) 32.dp else 0.dp)) {
                 Row(
                     modifier =
                         Modifier.height(48.dp).fillMaxWidth().padding(start = 12.dp, top = 24.dp),
@@ -119,27 +118,7 @@ internal fun ThemePreviewCardMiuix(settings: AppearanceSettings) {
                 }
             }
 
-            Row(
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .padding(bottom = 8.dp)
-                    .height(30.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(navBarColor)
-                    .border(0.5.dp, textColor.copy(alpha = 0.1f), RoundedCornerShape(15.dp))
-                    .padding(horizontal = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                repeat(5) { index ->
-                    Box(
-                        Modifier.size(24.dp).clip(RoundedCornerShape(12.dp))
-                            .background(if (index == 0) colors.primaryContainer else Color.Transparent),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp))
-                            .background(if (index == 0) iconColor else unselectedColor))
-                    }
-                }
-            }
+            PreviewNavigation(settings, rail, navBarColor, iconColor, unselectedColor)
         }
     }
 }

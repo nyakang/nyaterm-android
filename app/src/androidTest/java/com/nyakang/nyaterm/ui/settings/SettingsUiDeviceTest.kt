@@ -4,10 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -28,6 +31,8 @@ import com.nyakang.nyaterm.core.commands.QuickCommand
 import com.nyakang.nyaterm.core.commands.QuickCommandLibrary
 import com.nyakang.nyaterm.ui.commands.QuickCommandsScreen
 import com.nyakang.nyaterm.ui.components.*
+import com.nyakang.nyaterm.ui.hosts.HostsHeader
+import com.nyakang.nyaterm.ui.hosts.HostsQuickActionsFab
 import com.nyakang.nyaterm.ui.terminal.DEFAULT_TERMINAL_TEXT_SIZE
 import com.nyakang.nyaterm.ui.terminal.TerminalPreferencesScreen
 import com.nyakang.nyaterm.ui.terminal.TerminalSettingsState
@@ -303,6 +308,77 @@ class SettingsUiDeviceTest {
             compose.onNodeWithText("Page 1").assertExists()
             compose.onNodeWithContentDescription(app.getString(R.string.nav_collapse)).assertExists()
             capture("shell-$family-wide")
+        }
+    }
+
+    @Test fun hostMenusCoverListAndDismissInDarkMode() {
+        var action = ""
+        instrumentation.runOnMainSync {
+            activity.setContent {
+                NyaTermTheme(AppearanceSettings(uiStyle = UiStyle.MIUIX, themeMode = NyaTermThemeMode.DARK)) {
+                    MenuHost {
+                        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).systemBarsPadding()) {
+                            HostsHeader("", {}, false, {}, {}, { action = "export" }, true, {})
+                            repeat(24) { NyaTermText("Sample host $it     example.com     test connection", Modifier.padding(12.dp)) }
+                        }
+                        Box(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomEnd) {
+                            HostsQuickActionsFab({ action = "connect" }, {}, {})
+                        }
+                    }
+                }
+            }
+        }
+        fun open(id: Int) = compose.onNodeWithContentDescription(app.getString(id)).performClick()
+        open(R.string.hosts_more_actions)
+        capture("hosts-overflow")
+        click(R.string.backup_export)
+        compose.runOnIdle { assertEquals("export", action) }
+        open(R.string.hosts_add)
+        capture("hosts-quick")
+        dismissMenuWithBack()
+        compose.onNodeWithText(app.getString(R.string.quick_connect)).assertDoesNotExist()
+        open(R.string.hosts_add)
+        click(R.string.quick_connect)
+        compose.runOnIdle { assertEquals("connect", action) }
+    }
+
+    @Test fun numericEditsAndScrollableMenusInBothStyles() {
+        var style by mutableStateOf(UiStyle.MIUIX)
+        var number by mutableStateOf("22")
+        var expanded by mutableStateOf(false)
+        var selected = -1
+        instrumentation.runOnMainSync {
+            activity.setContent {
+                NyaTermTheme(AppearanceSettings(uiStyle = style)) {
+                    Column(Modifier.fillMaxSize().systemBarsPadding()) {
+                        NyaTermTextField(number, { number = it }, "Port", numeric = true)
+                        Box {
+                            NyaTermTextButton("Open", { expanded = true })
+                            NyaTermDropdownMenu(expanded, { expanded = false }, Modifier.width(200.dp).heightIn(max = 160.dp)) {
+                                repeat(6) { index ->
+                                    NyaTermListItem("Action $index", onClick = {
+                                        selected = index
+                                        expanded = false
+                                    })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (family in UiStyle.entries) {
+            compose.runOnIdle { style = family; number = "22"; selected = -1 }
+            val field = compose.onNode(hasSetTextAction())
+            field.performTextReplacement("22abc")
+            field.assertTextContains("22")
+            compose.runOnIdle { assertEquals("22", number) }
+            field.performTextReplacement("9-0a")
+            field.assertTextContains("90")
+            compose.waitUntil(5000) { number == "90" }
+            compose.onNodeWithText("Open").performClick()
+            compose.onNodeWithText("Action 5").performScrollTo().performClick()
+            compose.runOnIdle { assertEquals(5, selected) }
         }
     }
 

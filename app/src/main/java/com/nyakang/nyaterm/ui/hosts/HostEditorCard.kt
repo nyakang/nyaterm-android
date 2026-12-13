@@ -290,7 +290,8 @@ internal fun HostEditorCard(
             )
             NyaTermTextField(
                 value = portText,
-                onValueChange = { portText = it.filter(Char::isDigit) },
+                onValueChange = { portText = it },
+                numeric = true,
                 label = stringResource(R.string.hosts_port),
                 modifier = Modifier.fillMaxWidth(),
             )

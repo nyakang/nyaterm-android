@@ -15,16 +15,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.host.HostProfile
 import com.nyakang.nyaterm.ui.components.NyaTermCard
+import com.nyakang.nyaterm.ui.components.NyaTermDropdownMenu
 import com.nyakang.nyaterm.ui.components.NyaTermHorizontalDivider
 import com.nyakang.nyaterm.ui.components.NyaTermIcon
 import com.nyakang.nyaterm.ui.components.NyaTermListItem
@@ -87,7 +84,6 @@ private fun HostItemOverflowButton(
     onCopyConnectionInfo: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val yOffset = with(LocalDensity.current) { 42.dp.roundToPx() }
 
     Box {
         Box(
@@ -103,59 +99,54 @@ private fun HostItemOverflowButton(
             )
         }
 
-        if (expanded) {
-            Popup(
-                alignment = Alignment.TopEnd,
-                offset = IntOffset(0, yOffset),
-                onDismissRequest = { onExpandedChange(false) },
-                properties = PopupProperties(focusable = true),
-            ) {
-                NyaTermCard(modifier = Modifier.width(224.dp)) {
-                    NyaTermListItem(
-                        title = stringResource(R.string.hosts_connect_action),
-                        onClick = {
-                            onExpandedChange(false)
-                            onConnect()
-                        },
-                    )
-                    NyaTermListItem(
-                        title = stringResource(R.string.hosts_edit),
-                        onClick = {
-                            onExpandedChange(false)
-                            onEdit()
-                        },
-                    )
-                    NyaTermListItem(
-                        title = stringResource(R.string.hosts_duplicate),
-                        onClick = {
-                            onExpandedChange(false)
-                            onDuplicate()
-                        },
-                    )
-                    NyaTermListItem(
-                        title = stringResource(R.string.hosts_move_category),
-                        onClick = {
-                            onExpandedChange(false)
-                            onMove()
-                        },
-                    )
-                    NyaTermListItem(
-                        title = stringResource(R.string.hosts_copy_connection),
-                        onClick = {
-                            onExpandedChange(false)
-                            onCopyConnectionInfo()
-                        },
-                    )
-                    NyaTermHorizontalDivider()
-                    NyaTermListItem(
-                        title = stringResource(R.string.hosts_delete),
-                        onClick = {
-                            onExpandedChange(false)
-                            onDelete()
-                        },
-                    )
-                }
-            }
+        NyaTermDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandedChange(false) },
+            modifier = Modifier.width(224.dp),
+        ) {
+            NyaTermListItem(
+                title = stringResource(R.string.hosts_connect_action),
+                onClick = {
+                    onExpandedChange(false)
+                    onConnect()
+                },
+            )
+            NyaTermListItem(
+                title = stringResource(R.string.hosts_edit),
+                onClick = {
+                    onExpandedChange(false)
+                    onEdit()
+                },
+            )
+            NyaTermListItem(
+                title = stringResource(R.string.hosts_duplicate),
+                onClick = {
+                    onExpandedChange(false)
+                    onDuplicate()
+                },
+            )
+            NyaTermListItem(
+                title = stringResource(R.string.hosts_move_category),
+                onClick = {
+                    onExpandedChange(false)
+                    onMove()
+                },
+            )
+            NyaTermListItem(
+                title = stringResource(R.string.hosts_copy_connection),
+                onClick = {
+                    onExpandedChange(false)
+                    onCopyConnectionInfo()
+                },
+            )
+            NyaTermHorizontalDivider()
+            NyaTermListItem(
+                title = stringResource(R.string.hosts_delete),
+                onClick = {
+                    onExpandedChange(false)
+                    onDelete()
+                },
+            )
         }
     }
 }

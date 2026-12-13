@@ -314,21 +314,24 @@ internal fun SecurityOtpEditorDialog(
         )
         NyaTermTextField(
             value = digits,
-            onValueChange = { digits = it.filter(Char::isDigit) },
+            onValueChange = { digits = it },
+            numeric = true,
             label = stringResource(R.string.security_otp_digits),
             modifier = Modifier.fillMaxWidth(),
         )
         if (type == OtpType.TOTP) {
             NyaTermTextField(
                 value = period,
-                onValueChange = { period = it.filter(Char::isDigit) },
+                onValueChange = { period = it },
+                numeric = true,
                 label = stringResource(R.string.security_otp_period),
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
             NyaTermTextField(
                 value = counter,
-                onValueChange = { counter = it.filter(Char::isDigit) },
+                onValueChange = { counter = it },
+                numeric = true,
                 label = stringResource(R.string.security_otp_counter),
                 modifier = Modifier.fillMaxWidth(),
             )

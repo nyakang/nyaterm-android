@@ -2,7 +2,6 @@ package com.nyakang.nyaterm.ui.terminal
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,12 +12,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Terminal
@@ -26,7 +24,6 @@ import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,16 +36,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
 import com.nyakang.nyaterm.core.terminal.TerminalSessionStatus
-import com.nyakang.nyaterm.ui.components.NyaTermCard
+import com.nyakang.nyaterm.ui.components.NyaTermDropdownMenu
 import com.nyakang.nyaterm.ui.components.NyaTermListItem
 import com.nyakang.nyaterm.ui.components.NyaTermText
 import com.nyakang.nyaterm.ui.components.NyaTermTextRole
@@ -134,7 +127,6 @@ private fun TerminalSessionSwitcher(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val canSwitch = sessions.size > 1
-    val yOffset = with(LocalDensity.current) { 48.dp.roundToPx() }
     val switchLabel = stringResource(R.string.terminal_switch_session)
 
     Box(modifier = modifier) {
@@ -175,37 +167,26 @@ private fun TerminalSessionSwitcher(
                 )
             }
         }
-        if (expanded) {
-            Popup(
-                alignment = Alignment.TopStart,
-                offset = IntOffset(0, yOffset),
-                onDismissRequest = { expanded = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                NyaTermCard(
-                    modifier = Modifier
-                        .width(280.dp)
-                        .heightIn(max = 360.dp),
-                ) {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        sessions.forEach { candidate ->
-                            val isCurrent = candidate.id == session.id
-                            NyaTermListItem(
-                                title = candidate.title,
-                                summary = buildString {
-                                    append(candidate.launchSpec.destination)
-                                    append(" · ")
-                                    append(sessionStatusText(candidate))
-                                },
-                                icon = if (isCurrent) Icons.Rounded.Check else Icons.Outlined.Terminal,
-                                onClick = {
-                                    expanded = false
-                                    if (!isCurrent) onSwitchSession(candidate.id)
-                                },
-                            )
-                        }
-                    }
-                }
+        NyaTermDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.width(280.dp).heightIn(max = 360.dp),
+        ) {
+            sessions.forEach { candidate ->
+                val isCurrent = candidate.id == session.id
+                NyaTermListItem(
+                    title = candidate.title,
+                    summary = buildString {
+                        append(candidate.launchSpec.destination)
+                        append(" · ")
+                        append(sessionStatusText(candidate))
+                    },
+                    icon = if (isCurrent) Icons.Rounded.Check else Icons.Outlined.Terminal,
+                    onClick = {
+                        expanded = false
+                        if (!isCurrent) onSwitchSession(candidate.id)
+                    },
+                )
             }
         }
     }
@@ -270,7 +251,6 @@ private fun TerminalOverflowMenu(
     onRemove: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val yOffset = with(LocalDensity.current) { 48.dp.roundToPx() }
 
     Box {
         TerminalIconButton(
@@ -279,50 +259,45 @@ private fun TerminalOverflowMenu(
             tint = palette.foreground,
             onClick = { expanded = true },
         )
-        if (expanded) {
-            Popup(
-                alignment = Alignment.TopEnd,
-                offset = IntOffset(0, yOffset),
-                onDismissRequest = { expanded = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                NyaTermCard(modifier = Modifier.width(190.dp)) {
-                    NyaTermListItem(title = stringResource(R.string.terminal_tools), onClick = { expanded = false; onOpenTools() })
-                    NyaTermListItem(
-                        title = stringResource(R.string.files_open_for_session),
-                        icon = Icons.Outlined.Folder,
-                        enabled = canOpenFiles,
-                        onClick = {
-                            expanded = false
-                            onOpenFiles()
-                        },
-                    )
-                    NyaTermListItem(
-                        title = stringResource(R.string.session_close),
-                        onClick = {
-                            expanded = false
-                            onClose()
-                        },
-                    )
-                    if (terminalActive) {
-                        NyaTermListItem(
-                            title = stringResource(R.string.session_disconnect),
-                            onClick = {
-                                expanded = false
-                                onDisconnect()
-                            },
-                        )
-                    } else {
-                        NyaTermListItem(
-                            title = stringResource(R.string.session_remove),
-                            icon = Icons.Outlined.DeleteOutline,
-                            onClick = {
-                                expanded = false
-                                onRemove()
-                            },
-                        )
-                    }
-                }
+        NyaTermDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.width(190.dp),
+        ) {
+            NyaTermListItem(title = stringResource(R.string.terminal_tools), onClick = { expanded = false; onOpenTools() })
+            NyaTermListItem(
+                title = stringResource(R.string.files_open_for_session),
+                icon = Icons.Outlined.Folder,
+                enabled = canOpenFiles,
+                onClick = {
+                    expanded = false
+                    onOpenFiles()
+                },
+            )
+            NyaTermListItem(
+                title = stringResource(R.string.session_close),
+                onClick = {
+                    expanded = false
+                    onClose()
+                },
+            )
+            if (terminalActive) {
+                NyaTermListItem(
+                    title = stringResource(R.string.session_disconnect),
+                    onClick = {
+                        expanded = false
+                        onDisconnect()
+                    },
+                )
+            } else {
+                NyaTermListItem(
+                    title = stringResource(R.string.session_remove),
+                    icon = Icons.Outlined.DeleteOutline,
+                    onClick = {
+                        expanded = false
+                        onRemove()
+                    },
+                )
             }
         }
     }

@@ -1,8 +1,10 @@
 package com.nyakang.nyaterm.ui.components
 
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -19,6 +21,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -27,9 +30,6 @@ import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.ui.theme.LocalUiStyle
 import com.nyakang.nyaterm.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.glass.GlassTextField
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.symbol.toImageVector
 
 // Keep IME composition and selection when the owner echoes an edit. Do not save passwords in a Bundle.
 @Composable
@@ -66,7 +66,7 @@ fun NyaTermSearchField(
     val miuix = LocalUiStyle.current == UiStyle.MIUIX
     val leading: @Composable () -> Unit = {
         NyaTermIcon(
-            if (miuix) remember { MiuixIcons.Symbol.Search.toImageVector() } else Icons.Outlined.Search,
+            Icons.Outlined.Search,
             null, Modifier.size(22.dp), NyaTermTextTone.SECONDARY,
         )
     }
@@ -80,7 +80,7 @@ fun NyaTermSearchField(
     if (miuix) {
         GlassTextField(
             state = state,
-            modifier = modifier.height(height),
+            modifier = modifier.heightIn(min = height),
             label = placeholder,
             useLabelAsPlaceholder = true,
             insideMargin = DpSize(14.dp, 0.dp),
@@ -92,7 +92,7 @@ fun NyaTermSearchField(
     } else {
         androidx.compose.material3.TextField(
             state = state,
-            modifier = modifier.height(height),
+            modifier = modifier.heightIn(min = height),
             lineLimits = TextFieldLineLimits.SingleLine,
             placeholder = { MaterialText(placeholder) },
             shape = RoundedCornerShape(height / 2),
@@ -107,6 +107,13 @@ fun NyaTermSearchField(
     }
 }
 
+// Filter inside the edit transaction so rejected characters never reach the displayed text.
+private val digitsOnly = InputTransformation {
+    for (index in length - 1 downTo 0) {
+        if (!asCharSequence()[index].isDigit()) replace(index, index + 1, "")
+    }
+}
+
 @Composable
 fun NyaTermTextField(
     value: String,
@@ -116,6 +123,7 @@ fun NyaTermTextField(
     enabled: Boolean = true,
     singleLine: Boolean = true,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    numeric: Boolean = false,
 ) {
     val miuix = LocalUiStyle.current == UiStyle.MIUIX
     val limits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine()
@@ -136,11 +144,17 @@ fun NyaTermTextField(
         return
     }
     val state = controlledField(value, onValueChange)
+    val filter = if (numeric) digitsOnly else null
+    val keyboard = if (numeric) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default
     if (miuix) {
-        GlassTextField(state = state, modifier = modifier, label = label, enabled = enabled, lineLimits = limits)
+        GlassTextField(
+            state = state, modifier = modifier, label = label, enabled = enabled, lineLimits = limits,
+            inputTransformation = filter, keyboardOptions = keyboard,
+        )
     } else {
         MaterialOutlinedTextField(
             state = state, modifier = modifier, enabled = enabled, lineLimits = limits,
+            inputTransformation = filter, keyboardOptions = keyboard,
             label = { MaterialText(label) },
         )
     }

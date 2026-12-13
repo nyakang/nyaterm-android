@@ -3,48 +3,45 @@ package com.nyakang.nyaterm.ui.commands
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Sort
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.commands.*
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 import com.nyakang.nyaterm.ui.components.NyaTermCard
 import com.nyakang.nyaterm.ui.components.NyaTermDialog
+import com.nyakang.nyaterm.ui.components.NyaTermDropdownMenu
 import com.nyakang.nyaterm.ui.components.NyaTermIcon
 import com.nyakang.nyaterm.ui.components.NyaTermListItem
 import com.nyakang.nyaterm.ui.components.NyaTermPageHeader
@@ -104,7 +101,6 @@ internal fun QuickCommandsScreen(padding: PaddingValues, library: QuickCommandLi
 @Composable
 private fun QuickCommandsOverflowMenu(onImport: () -> Unit, onManageCategories: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
-    val yOffset = with(LocalDensity.current) { 48.dp.roundToPx() }
     Box {
         Box(
             Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { expanded = true },
@@ -112,20 +108,15 @@ private fun QuickCommandsOverflowMenu(onImport: () -> Unit, onManageCategories: 
         ) {
             NyaTermIcon(Icons.Outlined.MoreVert, stringResource(R.string.qc_more_actions), Modifier.size(25.dp))
         }
-        if (expanded) {
-            Popup(
-                alignment = Alignment.TopEnd,
-                offset = IntOffset(0, yOffset),
-                onDismissRequest = { expanded = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                NyaTermCard(Modifier.padding(8.dp).width(220.dp).shadow(8.dp, RoundedCornerShape(16.dp))) {
-                    NyaTermListItem(stringResource(R.string.qc_import), icon = Icons.Outlined.FileOpen,
-                        onClick = { expanded = false; onImport() })
-                    NyaTermListItem(stringResource(R.string.qc_manage_categories), icon = Icons.Outlined.Category,
-                        onClick = { expanded = false; onManageCategories() })
-                }
-            }
+        NyaTermDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.width(220.dp),
+        ) {
+            NyaTermListItem(stringResource(R.string.qc_import), icon = Icons.Outlined.FileOpen,
+                onClick = { expanded = false; onImport() })
+            NyaTermListItem(stringResource(R.string.qc_manage_categories), icon = Icons.Outlined.Category,
+                onClick = { expanded = false; onManageCategories() })
         }
     }
 }

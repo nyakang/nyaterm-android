@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.ui.theme.LocalUiStyle
 import com.nyakang.nyaterm.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.basic.BasicComponent as MiuixBasicComponent
-import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -62,7 +61,7 @@ fun NyaTermListItem(
                     leadingContent()
                 } else {
                     icon?.let {
-                        MiuixIcon(
+                        NyaTermIcon(
                             imageVector = it,
                             contentDescription = null,
                             modifier = Modifier.padding(end = 6.dp),
@@ -172,7 +171,7 @@ fun NyaTermChoicePreference(
             onSelectedIndexChange = onSelectedIndexChange,
             startAction = {
                 icon?.let {
-                    MiuixIcon(
+                    NyaTermIcon(
                         imageVector = it,
                         contentDescription = null,
                         modifier = Modifier.padding(end = 6.dp),

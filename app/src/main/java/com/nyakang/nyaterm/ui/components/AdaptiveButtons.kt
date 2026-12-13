@@ -98,11 +98,12 @@ fun NyaTermTextButton(
 internal fun NyaTermIconButton(
     onClick: () -> Unit,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     if (LocalUiStyle.current == UiStyle.MIUIX && enabled) {
-        GlassIconButton(onClick = onClick, backdrop = LocalGlassBackdrop.current, content = content)
+        GlassIconButton(onClick = onClick, modifier = modifier, backdrop = LocalGlassBackdrop.current, content = content)
     } else {
-        IconButton(onClick = onClick, enabled = enabled, content = content)
+        IconButton(onClick = onClick, modifier = modifier, enabled = enabled, content = content)
     }
 }

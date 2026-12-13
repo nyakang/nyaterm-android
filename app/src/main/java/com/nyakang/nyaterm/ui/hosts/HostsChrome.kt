@@ -38,9 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,13 +51,10 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.host.HostProfile
-import com.nyakang.nyaterm.ui.components.NyaTermCard
+import com.nyakang.nyaterm.ui.components.AnchoredMenu
 import com.nyakang.nyaterm.ui.components.NyaTermHorizontalDivider
 import com.nyakang.nyaterm.ui.components.NyaTermIcon
 import com.nyakang.nyaterm.ui.components.NyaTermIconButton
@@ -70,6 +65,7 @@ import com.nyakang.nyaterm.ui.components.NyaTermText
 import com.nyakang.nyaterm.ui.components.NyaTermTextRole
 import com.nyakang.nyaterm.ui.components.NyaTermTextTone
 import kotlin.math.roundToInt
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 
 @Composable
 internal fun HostsQuickActionsFab(
@@ -77,58 +73,44 @@ internal fun HostsQuickActionsFab(
     onAddHost: () -> Unit,
     onOpenSecurity: () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val menuOffset = with(LocalDensity.current) { 68.dp.roundToPx() }
-
-    Box {
-        Box(
-            modifier = Modifier
-                .size(58.dp)
-                .shadow(8.dp, CircleShape)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .clickable { expanded = true },
-            contentAlignment = Alignment.Center,
-        ) {
+    AnchoredMenu(
+        radius = 29.dp,
+        icon = { modifier ->
             Icon(
-                imageVector = Icons.Outlined.Add,
-                contentDescription = stringResource(R.string.hosts_add),
-                modifier = Modifier.size(30.dp),
+                Icons.Outlined.Add,
+                stringResource(R.string.hosts_add),
+                modifier.size(30.dp),
                 tint = MaterialTheme.colorScheme.onPrimary,
             )
-        }
-
-        if (expanded) {
-            Popup(
-                alignment = Alignment.BottomEnd,
-                offset = IntOffset(0, -menuOffset),
-                onDismissRequest = { expanded = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                NyaTermCard(modifier = Modifier.width(220.dp)) {
-                    NyaTermListItem(title = stringResource(R.string.quick_connect), onClick = {
-                        expanded = false
-                        onQuickConnect()
-                    })
-                    NyaTermListItem(
-                        title = stringResource(R.string.hosts_add),
-                        icon = Icons.Outlined.Add,
-                        onClick = {
-                            expanded = false
-                            onAddHost()
-                        },
-                    )
-                    NyaTermListItem(
-                        title = stringResource(R.string.security_auth),
-                        icon = Icons.Outlined.Security,
-                        onClick = {
-                            expanded = false
-                            onOpenSecurity()
-                        },
-                    )
-                }
-            }
-        }
+        },
+        button = { modifier, open, icon ->
+            Box(
+                modifier.size(58.dp).shadow(8.dp, CircleShape).clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary).clickable(onClick = open),
+                contentAlignment = Alignment.Center,
+            ) { icon() }
+        },
+    ) { dismiss ->
+        NyaTermListItem(title = stringResource(R.string.quick_connect), onClick = {
+            dismiss()
+            onQuickConnect()
+        })
+        NyaTermListItem(
+            title = stringResource(R.string.hosts_add),
+            icon = Icons.Outlined.Add,
+            onClick = {
+                dismiss()
+                onAddHost()
+            },
+        )
+        NyaTermListItem(
+            title = stringResource(R.string.security_auth),
+            icon = Icons.Outlined.Security,
+            onClick = {
+                dismiss()
+                onOpenSecurity()
+            },
+        )
     }
 }
 
@@ -360,44 +342,33 @@ private fun HostsOverflowMenu(
     hasHosts: Boolean,
     onClearHosts: () -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val yOffset = with(LocalDensity.current) { 48.dp.roundToPx() }
-
-    Box {
-        HeaderIconButton(
-            icon = Icons.Outlined.MoreVert,
-            contentDescription = stringResource(R.string.hosts_more_actions),
-            onClick = { expanded = true },
+    AnchoredMenu(
+        radius = GlassTopAppBarDefaults.ButtonSize / 2,
+        icon = { modifier ->
+            NyaTermIcon(Icons.Outlined.MoreVert, stringResource(R.string.hosts_more_actions), modifier.size(25.dp))
+        },
+        button = { modifier, open, icon ->
+            NyaTermIconButton(onClick = open, modifier = modifier, content = icon)
+        },
+    ) { dismiss ->
+        NyaTermListItem(title = stringResource(R.string.backup_export), onClick = { dismiss(); onExport() })
+        NyaTermListItem(
+            title = stringResource(R.string.hosts_import_nya),
+            icon = Icons.Outlined.FileOpen,
+            onClick = {
+                dismiss()
+                onImportNya()
+            },
         )
-        if (expanded) {
-            Popup(
-                alignment = Alignment.TopEnd,
-                offset = IntOffset(0, yOffset),
-                onDismissRequest = { expanded = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                NyaTermCard(modifier = Modifier.width(220.dp)) {
-                    NyaTermListItem(title = stringResource(R.string.backup_export), onClick = { expanded = false; onExport() })
-                    NyaTermListItem(
-                        title = stringResource(R.string.hosts_import_nya),
-                        icon = Icons.Outlined.FileOpen,
-                        onClick = {
-                            expanded = false
-                            onImportNya()
-                        },
-                    )
-                    NyaTermHorizontalDivider()
-                    NyaTermListItem(
-                        title = stringResource(R.string.hosts_clear),
-                        icon = Icons.Outlined.DeleteOutline,
-                        enabled = hasHosts,
-                        onClick = {
-                            expanded = false
-                            onClearHosts()
-                        },
-                    )
-                }
-            }
-        }
+        NyaTermHorizontalDivider()
+        NyaTermListItem(
+            title = stringResource(R.string.hosts_clear),
+            icon = Icons.Outlined.DeleteOutline,
+            enabled = hasHosts,
+            onClick = {
+                dismiss()
+                onClearHosts()
+            },
+        )
     }
 }

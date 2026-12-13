@@ -10,16 +10,19 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.NyaTermApplication
 import com.nyakang.nyaterm.R
+import com.nyakang.nyaterm.ui.components.NavigationMode
 import com.nyakang.nyaterm.ui.components.NyaTermCard
 import com.nyakang.nyaterm.ui.components.NyaTermChoicePreference
 import com.nyakang.nyaterm.ui.components.NyaTermListItem
 import com.nyakang.nyaterm.ui.components.NyaTermSwitchPreference
 import com.nyakang.nyaterm.ui.components.SettingsPage
 import com.nyakang.nyaterm.ui.components.SettingsSectionLabel
+import com.nyakang.nyaterm.ui.components.navigationMode
 import com.nyakang.nyaterm.ui.theme.AppearanceSettings
 import com.nyakang.nyaterm.ui.theme.AppearanceSettingsState
 import com.nyakang.nyaterm.ui.theme.LocalUiStyle
@@ -41,7 +44,12 @@ fun NyaTermThemeSettingsScreen(appearanceState: AppearanceSettingsState, onBack:
     val close = stringResource(R.string.close)
     SettingsPage(WindowInsets.systemBars.asPaddingValues(), stringResource(R.string.settings_appearance), onBack) {
         NyaTermCard(Modifier.fillMaxWidth()) { InterfaceStylePreference(appearanceState) }
-        if (LocalUiStyle.current == UiStyle.MIUIX) ThemePreviewCardMiuix(settings) else ThemePreviewCardMaterial()
+        val rail = navigationMode(LocalWindowInfo.current.containerDpSize.width) != NavigationMode.Bottom
+        if (LocalUiStyle.current == UiStyle.MIUIX) {
+            ThemePreviewCardMiuix(settings, rail)
+        } else {
+            ThemePreviewCardMaterial(settings, rail)
+        }
         SettingsSectionLabel(stringResource(R.string.theme))
         NyaTermCard(Modifier.fillMaxWidth()) {
             NyaTermChoicePreference(stringResource(R.string.theme),
