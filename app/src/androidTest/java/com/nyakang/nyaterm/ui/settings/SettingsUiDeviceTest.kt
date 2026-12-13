@@ -5,17 +5,19 @@ import android.content.Intent
 import android.graphics.Bitmap
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -25,20 +27,22 @@ import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.commands.QuickCommand
 import com.nyakang.nyaterm.core.commands.QuickCommandLibrary
 import com.nyakang.nyaterm.ui.commands.QuickCommandsScreen
+import com.nyakang.nyaterm.ui.components.*
 import com.nyakang.nyaterm.ui.terminal.DEFAULT_TERMINAL_TEXT_SIZE
 import com.nyakang.nyaterm.ui.terminal.TerminalPreferencesScreen
 import com.nyakang.nyaterm.ui.terminal.TerminalSettingsState
 import com.nyakang.nyaterm.ui.theme.AppearanceSettings
+import com.nyakang.nyaterm.ui.theme.AppearanceSettingsState
 import com.nyakang.nyaterm.ui.theme.NyaTermTheme
 import com.nyakang.nyaterm.ui.theme.NyaTermThemeMode
 import com.nyakang.nyaterm.ui.theme.SyncSystemBars
 import com.nyakang.nyaterm.ui.theme.UiStyle
 import com.nyakang.nyaterm.ui.workspace.NyaTermWorkspaceViewModel
+import java.io.File
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.runner.RunWith
-import java.io.File
 
 /** Run only in the disposable .transferaudit package. */
 @RunWith(AndroidJUnit4::class)
@@ -237,6 +241,68 @@ class SettingsUiDeviceTest {
             compose.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("")
             compose.onNodeWithText("Directory tree").assertExists()
             capture("commands-${style.name.lowercase()}-${scenario.name}")
+        }
+    }
+
+    @Test fun appearanceRetainsExplicitBlurChoice() {
+        val prefs = app.getSharedPreferences("nyaterm_appearance", Context.MODE_PRIVATE)
+        val settings = AppearanceSettingsState(prefs)
+        assertTrue(settings.value.enableBlur)
+        settings.setEnableBlur(false)
+        assertFalse(AppearanceSettingsState(prefs).value.enableBlur)
+    }
+
+    @Test fun searchAndNavigationAdaptToWidthInBothStyles() {
+        var style by mutableStateOf(UiStyle.MIUIX)
+        var width by mutableIntStateOf(390)
+        var selected by mutableIntStateOf(0)
+        var query by mutableStateOf("")
+        instrumentation.runOnMainSync {
+            activity.setContent {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val density = constraints.maxWidth.toFloat() / width
+                    NyaTermTheme(AppearanceSettings(uiStyle = style)) {
+                        CompositionLocalProvider(LocalDensity provides Density(density)) {
+                            NyaTermAppShell(
+                                title = "NyaTerm",
+                                navigationItems = List(5) { NyaTermNavigationItem("Tab $it", Icons.Outlined.Folder) },
+                                selectedIndex = selected,
+                                onSelectedIndexChange = { selected = it },
+                                showTopBar = false,
+                                enableBlur = true,
+                            ) { padding ->
+                                Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+                                    NyaTermSearchField(query, { query = it }, "Search", Modifier.fillMaxWidth())
+                                    NyaTermText("Page $selected")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (family in UiStyle.entries) {
+            compose.runOnIdle { style = family; width = 390; selected = 0 }
+            compose.onNode(hasSetTextAction()).performTextInput("nyaterm")
+            compose.waitUntil(5000) { query == "nyaterm" }
+            compose.onNodeWithContentDescription(app.getString(R.string.search_clear_query)).performClick()
+            compose.waitUntil(5000) { query.isEmpty() }
+            compose.runOnIdle { query = "external" }
+            compose.onNodeWithText("external").assertExists()
+            compose.runOnIdle { query = "" }
+            compose.onNode(hasText("Tab 2") or hasContentDescription("Tab 2")).performClick()
+            compose.onNodeWithText("Page 2").assertExists()
+            capture("shell-$family-phone")
+            compose.runOnIdle { width = 700 }
+            compose.onNodeWithContentDescription(app.getString(R.string.nav_expand)).assertDoesNotExist()
+            compose.onNode(hasText("Tab 1") or hasContentDescription("Tab 1")).performClick()
+            compose.waitForIdle()
+            capture("shell-$family-compact")
+            compose.runOnIdle { width = 900 }
+            compose.onNodeWithContentDescription(app.getString(R.string.nav_expand)).performClick()
+            compose.onNodeWithText("Page 1").assertExists()
+            compose.onNodeWithContentDescription(app.getString(R.string.nav_collapse)).assertExists()
+            capture("shell-$family-wide")
         }
     }
 

@@ -14,9 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +23,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -62,6 +62,7 @@ import com.nyakang.nyaterm.core.host.HostProfile
 import com.nyakang.nyaterm.ui.components.NyaTermCard
 import com.nyakang.nyaterm.ui.components.NyaTermHorizontalDivider
 import com.nyakang.nyaterm.ui.components.NyaTermIcon
+import com.nyakang.nyaterm.ui.components.NyaTermIconButton
 import com.nyakang.nyaterm.ui.components.NyaTermListItem
 import com.nyakang.nyaterm.ui.components.NyaTermPageHeader
 import com.nyakang.nyaterm.ui.components.NyaTermSearchField
@@ -343,12 +344,7 @@ private fun HeaderIconButton(
     contentDescription: String?,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
+    NyaTermIconButton(onClick = onClick) {
         NyaTermIcon(
             imageVector = icon,
             contentDescription = contentDescription,

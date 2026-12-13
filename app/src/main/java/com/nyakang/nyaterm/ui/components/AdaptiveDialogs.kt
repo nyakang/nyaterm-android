@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.ui.theme.LocalUiStyle
 import com.nyakang.nyaterm.ui.theme.UiStyle
-import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.window.WindowDialog as MiuixWindowDialog
 
 @Composable
@@ -65,7 +65,8 @@ fun NyaTermDialog(
                 content = dialogContent,
             )
         } else {
-            OverlayDialog(
+            GlassDialog(
+                backdrop = LocalGlassBackdrop.current,
                 show = show,
                 title = title,
                 onDismissRequest = onDismiss,

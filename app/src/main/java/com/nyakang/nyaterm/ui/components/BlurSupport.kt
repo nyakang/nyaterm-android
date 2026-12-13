@@ -14,16 +14,13 @@ import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 val LocalNyaTermBlurEnabled = staticCompositionLocalOf { false }
+internal val LocalGlassBackdrop = staticCompositionLocalOf<LayerBackdrop?> { null }
 
 @Composable
 fun rememberNyaTermBlurBackdrop(enableBlur: Boolean): LayerBackdrop? {
     // Miuix's blur pipeline uses RuntimeShader (Android 13+), including textureBlur.
     if (!enableBlur || !isRuntimeShaderSupported()) return null
-    val surfaceColor = MiuixTheme.colorScheme.surface
-    return rememberLayerBackdrop {
-        drawRect(surfaceColor)
-        drawContent()
-    }
+    return rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
 }
 
 @Composable

@@ -10,10 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -48,10 +48,9 @@ internal fun ThemePreviewCardMiuix(settings: AppearanceSettings) {
             isDark -> Color(0xFF1A3825)
             else -> Color(0xFFDFFAE4)
         }
-    val cardColor = colors.surfaceVariant
-    val navBarColor = colors.surface
+    val cardColor = colors.surfaceContainer
+    val navBarColor = colors.surfaceContainer.copy(alpha = if (settings.enableBlur) 0.86f else 1f)
     val iconColor = colors.primary
-    val selectedColor = colors.onSurfaceContainer
     val unselectedColor = colors.onSurfaceContainer.copy(alpha = 0.5f)
 
     Box(
@@ -120,57 +119,24 @@ internal fun ThemePreviewCardMiuix(settings: AppearanceSettings) {
                 }
             }
 
-            if (settings.enableFloatingBottomBar) {
-                Row(
-                    modifier =
-                        Modifier.align(Alignment.BottomCenter)
-                            .padding(bottom = 8.dp)
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(navBarColor)
-                            .border(
-                                0.5.dp,
-                                textColor.copy(alpha = 0.1f),
-                                RoundedCornerShape(14.dp),
-                            )
-                            .padding(horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    repeat(4) {
-                        Box(
-                            modifier =
-                                Modifier.size(13.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(if (it == 0) iconColor else textColor)
-                        )
-                    }
-                }
-            } else {
-                Column(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            Row(
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp)
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(navBarColor)
+                    .border(0.5.dp, textColor.copy(alpha = 0.1f), RoundedCornerShape(15.dp))
+                    .padding(horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(5) { index ->
                     Box(
-                        modifier =
-                            Modifier.fillMaxWidth()
-                                .height(0.5.dp)
-                                .background(textColor.copy(alpha = 0.1f))
-                    )
-                    Row(
-                        modifier =
-                            Modifier.height(36.dp)
-                                .fillMaxWidth()
-                                .background(navBarColor)
-                                .padding(top = 2.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically,
+                        Modifier.size(24.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if (index == 0) colors.primaryContainer else Color.Transparent),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        repeat(4) {
-                            Box(
-                                modifier =
-                                    Modifier.size(15.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                        .background(if (it == 0) selectedColor else unselectedColor)
-                            )
-                        }
+                        Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp))
+                            .background(if (index == 0) iconColor else unselectedColor))
                     }
                 }
             }

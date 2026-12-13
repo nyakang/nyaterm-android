@@ -14,11 +14,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -94,7 +94,7 @@ data class AppearanceSettings(
     val keyColor: Int = 0,
     val paletteStyle: PaletteStyle = PaletteStyle.TonalSpot,
     val colorSpec: ColorSpec.SpecVersion = ColorSpec.SpecVersion.SPEC_2025,
-    val enableBlur: Boolean = false,
+    val enableBlur: Boolean = true,
     val enablePredictiveBack: Boolean = false,
     val enableFloatingBottomBar: Boolean = false,
     val enableFloatingBottomBarBlur: Boolean = false,
@@ -123,7 +123,7 @@ class AppearanceSettingsState internal constructor(
             colorSpec = preferences.getString(KEY_COLOR_SPEC, ColorSpec.SpecVersion.SPEC_2025.name)
                 ?.let { runCatching { ColorSpec.SpecVersion.valueOf(it) }.getOrNull() }
                 ?: ColorSpec.SpecVersion.SPEC_2025,
-            enableBlur = preferences.getBoolean(KEY_ENABLE_BLUR, false),
+            enableBlur = preferences.getBoolean(KEY_ENABLE_BLUR, true),
             enablePredictiveBack = preferences.getBoolean(KEY_ENABLE_PREDICTIVE_BACK, false),
             enableFloatingBottomBar = preferences.getBoolean(KEY_FLOATING_BOTTOM_BAR, false),
             enableFloatingBottomBarBlur = preferences.getBoolean(KEY_FLOATING_BOTTOM_BAR_BLUR, false),
@@ -408,6 +408,7 @@ fun NyaTermTheme(
                 )
                 MaterialTheme(colorScheme = materialScheme) {
                     CompositionLocalProvider(
+                        com.nyakang.nyaterm.ui.components.LocalNyaTermBlurEnabled provides settings.enableBlur,
                         androidx.compose.material3.LocalContentColor provides materialScheme.onSurface,
                     ) { themedContent() }
                 }

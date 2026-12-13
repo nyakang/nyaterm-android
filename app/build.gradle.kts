@@ -94,6 +94,8 @@ dependencies {
     implementation(libs.androidx.navigationevent.compose)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.miuix.ui)
+    implementation(libs.miuix.glass)
+    implementation(libs.miuix.icons.symbol)
     implementation(libs.miuix.nav)
     implementation(libs.miuix.preference)
     implementation(libs.miuix.blur)

@@ -80,11 +80,17 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.AppSettings
+import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
+import top.yukonga.miuix.kmp.symbol.toImageVector
 
 // Keep the original names so saved navigation state survives package moves.
 @Serializable
@@ -134,12 +140,13 @@ private sealed interface NyaTermRoute : NavKey {
 private enum class MainSection(
     val labelRes: Int,
     val icon: ImageVector,
+    val symbol: ImageVector = icon,
 ) {
-    HOSTS(R.string.nav_hosts, Icons.Outlined.Computer),
+    HOSTS(R.string.nav_hosts, Icons.Outlined.Computer, MiuixIcons.Symbol.Computer.toImageVector()),
     SESSIONS(R.string.nav_sessions, Icons.Outlined.Terminal),
-    FILES(R.string.nav_files, Icons.Outlined.Folder),
-    AGENT(R.string.nav_agent, Icons.Outlined.AutoAwesome),
-    SETTINGS(R.string.nav_settings, Icons.Outlined.Settings),
+    FILES(R.string.nav_files, Icons.Outlined.Folder, MiuixIcons.Symbol.Folder.toImageVector()),
+    AGENT(R.string.nav_agent, Icons.Outlined.AutoAwesome, MiuixIcons.Symbol.Ai.toImageVector()),
+    SETTINGS(R.string.nav_settings, Icons.Outlined.Settings, MiuixIcons.Symbol.AppSettings.toImageVector()),
 }
 
 @Composable
@@ -330,7 +337,7 @@ internal fun NyaTermScaffold(
         MainSection.entries.map { section ->
             NyaTermNavigationItem(
                 label = stringResource(section.labelRes),
-                icon = section.icon,
+                icon = if (LocalUiStyle.current == UiStyle.MIUIX) section.symbol else section.icon,
             )
         }
 

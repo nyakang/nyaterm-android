@@ -20,7 +20,7 @@ import com.nyakang.nyaterm.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.basic.BasicComponent as MiuixBasicComponent
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -161,7 +161,8 @@ fun NyaTermChoicePreference(
     dismissLabel: String = "Close",
 ) {
     if (LocalUiStyle.current == UiStyle.MIUIX) {
-        OverlayDropdownPreference(
+        GlassDropdownPreference(
+            backdrop = LocalGlassBackdrop.current,
             modifier = modifier,
             title = title,
             summary = summary,

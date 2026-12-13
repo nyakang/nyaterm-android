@@ -68,7 +68,7 @@ internal fun ThemePreviewCardMaterial() {
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                repeat(4) {
+                repeat(5) {
                     Box(
                         modifier = Modifier
                             .size(15.dp)

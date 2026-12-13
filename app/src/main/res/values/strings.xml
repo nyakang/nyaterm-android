@@ -369,4 +369,7 @@
     <string name="agent_error_command_closed">The connection closed without a command exit status. Check the remote result before retrying.</string>
     <string name="agent_error_command_failed">Command failed (exit status %1$d).\n%2$s</string>
     <string name="agent_context_steps">%1$d steps</string>
+    <string name="nav_expand">Expand navigation</string>
+    <string name="nav_collapse">Collapse navigation</string>
+    <string name="search_clear_query">Clear search</string>
 </resources>

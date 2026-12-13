@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.agent.AgentProviderSettings
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
+import com.nyakang.nyaterm.ui.components.controlledField
 
 @Composable
 internal fun AgentThinkingRow() {
@@ -116,8 +118,7 @@ internal fun AgentComposer(
     ) {
         Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
             OutlinedTextField(
-                value = input,
-                onValueChange = onInputChange,
+                state = controlledField(input, onInputChange),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp, max = 150.dp),
                 enabled = activity == null && hasSelectedConversation,
                 placeholder = {
@@ -129,8 +130,7 @@ internal fun AgentComposer(
                         }
                     )
                 },
-                minLines = 1,
-                maxLines = 5,
+                lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
                 colors =
                     OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,

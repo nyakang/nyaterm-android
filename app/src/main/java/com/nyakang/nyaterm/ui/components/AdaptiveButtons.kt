@@ -1,6 +1,7 @@
 package com.nyakang.nyaterm.ui.components
 
 import androidx.compose.material3.Button as MaterialButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton as MaterialOutlinedButton
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.material3.TextButton as MaterialTextButton
@@ -12,6 +13,7 @@ import top.yukonga.miuix.kmp.basic.Button as MiuixButton
 import top.yukonga.miuix.kmp.basic.ButtonDefaults as MiuixButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.basic.TextButton as MiuixTextButton
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 
 @Composable
 fun NyaTermPrimaryButton(
@@ -89,5 +91,18 @@ fun NyaTermTextButton(
         ) {
             MaterialText(text)
         }
+    }
+}
+
+@Composable
+internal fun NyaTermIconButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    if (LocalUiStyle.current == UiStyle.MIUIX && enabled) {
+        GlassIconButton(onClick = onClick, backdrop = LocalGlassBackdrop.current, content = content)
+    } else {
+        IconButton(onClick = onClick, enabled = enabled, content = content)
     }
 }

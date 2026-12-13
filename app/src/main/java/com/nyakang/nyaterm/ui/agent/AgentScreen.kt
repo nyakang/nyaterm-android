@@ -12,14 +12,13 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddComment
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.rememberTooltipState
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
 import com.nyakang.nyaterm.core.terminal.TerminalSessionStatus
 import com.nyakang.nyaterm.ui.components.NyaTermDialog
 import com.nyakang.nyaterm.ui.components.NyaTermIcon
+import com.nyakang.nyaterm.ui.components.NyaTermIconButton
 import com.nyakang.nyaterm.ui.components.NyaTermPageFrame
 import com.nyakang.nyaterm.ui.components.NyaTermPageHeader
 import com.nyakang.nyaterm.ui.components.NyaTermText
@@ -241,7 +241,7 @@ internal fun AgentScreen(
             NyaTermPageHeader(
                 title = stringResource(R.string.agent_title),
                 actions = {
-                    IconButton(
+                    NyaTermIconButton(
                         onClick = { confirmClear = true },
                         enabled = state.messages.isNotEmpty() && !state.isBusy,
                     ) {
@@ -255,11 +255,11 @@ internal fun AgentScreen(
                         tooltip = { PlainTooltip { NyaTermText(stringResource(R.string.agent_history_storage)) } },
                         state = rememberTooltipState(),
                     ) {
-                        IconButton(onClick = { historyOptions = true }) {
+                        NyaTermIconButton(onClick = { historyOptions = true }) {
                             NyaTermIcon(Icons.Outlined.History, stringResource(R.string.agent_history_storage))
                         }
                     }
-                    IconButton(onClick = onOpenSettings) {
+                    NyaTermIconButton(onClick = onOpenSettings) {
                         NyaTermIcon(
                             imageVector = Icons.Outlined.Settings,
                             contentDescription = stringResource(R.string.agent_settings_title),

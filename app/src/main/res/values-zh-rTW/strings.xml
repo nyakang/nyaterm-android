@@ -363,4 +363,7 @@
     <string name="agent_error_command_closed">連線已關閉，未收到命令結束狀態，請檢查遠端執行結果後再重試。</string>
     <string name="agent_error_command_failed">命令執行失敗（結束代碼 %1$d）。\n%2$s</string>
     <string name="agent_context_steps">%1$d 步</string>
+    <string name="nav_expand">展開導覽列</string>
+    <string name="nav_collapse">收合導覽列</string>
+    <string name="search_clear_query">清除搜尋</string>
 </resources>

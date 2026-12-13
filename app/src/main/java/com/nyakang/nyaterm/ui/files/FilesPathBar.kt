@@ -11,8 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material3.MaterialTheme
@@ -34,7 +35,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.ui.components.NyaTermText
@@ -50,12 +50,12 @@ internal fun FilesPathBar(
     onNavigatePath: (String) -> Unit,
 ) {
     var isEditing by rememberSaveable { mutableStateOf(false) }
-    var input by remember(path) { mutableStateOf(TextFieldValue(path)) }
+    val input = remember(path) { TextFieldState(path) }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
 
     fun finishEditing(navigate: Boolean) {
-        val target = input.text.trim()
+        val target = input.text.toString().trim()
         if (navigate && target.isNotEmpty()) {
             onNavigatePath(target)
         }
@@ -65,11 +65,10 @@ internal fun FilesPathBar(
 
     LaunchedEffect(isEditing) {
         if (isEditing) {
-            input =
-                TextFieldValue(
-                    text = path,
-                    selection = TextRange(0, path.length),
-                )
+            input.edit {
+                replace(0, length, path)
+                selection = TextRange(0, path.length)
+            }
             focusRequester.requestFocus()
             keyboardController?.show()
         }
@@ -99,10 +98,9 @@ internal fun FilesPathBar(
         )
         if (isEditing) {
             BasicTextField(
-                value = input,
-                onValueChange = { input = it },
+                state = input,
                 modifier = Modifier.weight(1f).focusRequester(focusRequester),
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle =
                     MaterialTheme.typography.bodySmall.copy(
                         color = nyaTermTextColor(NyaTermTextTone.PRIMARY)
@@ -115,11 +113,7 @@ internal fun FilesPathBar(
                         keyboardType = KeyboardType.Uri,
                         imeAction = ImeAction.Go,
                     ),
-                keyboardActions =
-                    KeyboardActions(
-                        onGo = { finishEditing(navigate = true) },
-                        onDone = { finishEditing(navigate = true) },
-                    ),
+                onKeyboardAction = { finishEditing(navigate = true) },
             )
         } else {
             NyaTermText(

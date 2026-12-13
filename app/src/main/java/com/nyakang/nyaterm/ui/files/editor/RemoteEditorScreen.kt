@@ -11,7 +11,6 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +28,7 @@ import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.files.RemoteEditorController
 import com.nyakang.nyaterm.ui.components.NyaTermDialog
 import com.nyakang.nyaterm.ui.components.NyaTermIcon
+import com.nyakang.nyaterm.ui.components.NyaTermIconButton
 import com.nyakang.nyaterm.ui.components.NyaTermSecondaryButton
 import com.nyakang.nyaterm.ui.components.NyaTermText
 import com.nyakang.nyaterm.ui.components.NyaTermTextButton
@@ -110,7 +110,7 @@ internal fun RemoteEditorScreen(
             Modifier.fillMaxWidth(),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
-            IconButton(
+            NyaTermIconButton(
                 onClick = controller::requestClose,
                 enabled = !state.saving && !state.loading,
             ) {
@@ -179,13 +179,13 @@ internal fun RemoteEditorScreen(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { view?.undo() }, enabled = editable) {
+            NyaTermIconButton(onClick = { view?.undo() }, enabled = editable) {
                 NyaTermIcon(Icons.AutoMirrored.Outlined.Undo, stringResource(R.string.editor_undo))
             }
-            IconButton(onClick = { view?.redo() }, enabled = editable) {
+            NyaTermIconButton(onClick = { view?.redo() }, enabled = editable) {
                 NyaTermIcon(Icons.AutoMirrored.Outlined.Redo, stringResource(R.string.editor_redo))
             }
-            IconButton(onClick = { searchVisible = !searchVisible }, enabled = doc != null) {
+            NyaTermIconButton(onClick = { searchVisible = !searchVisible }, enabled = doc != null) {
                 NyaTermIcon(Icons.Outlined.Search, stringResource(R.string.editor_find))
             }
             NyaTermTextButton(

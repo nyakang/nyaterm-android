@@ -2,9 +2,9 @@ package com.nyakang.nyaterm.ui.components
 
 import android.os.Build
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -34,10 +35,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -50,13 +51,13 @@ import com.nyakang.nyaterm.ui.theme.LocalUiStyle
 import com.nyakang.nyaterm.ui.theme.UiStyle
 import top.yukonga.miuix.kmp.basic.Icon as MiuixIcon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.NavigationBar as MiuixNavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem as MiuixNavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold as MiuixScaffold
 import top.yukonga.miuix.kmp.basic.Text as MiuixText
-import top.yukonga.miuix.kmp.basic.TopAppBar as MiuixTopAppBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -96,7 +97,38 @@ fun NyaTermAppShell(
     showBottomBar: Boolean = true,
     floatingBottomBar: Boolean = false,
     enableFloatingBottomBarBlur: Boolean = false,
-    enableBlur: Boolean = false,
+    enableBlur: Boolean = true,
+    content: @Composable (PaddingValues) -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = with(LocalDensity.current) { constraints.maxWidth.toDp() }
+        val mode = if (showBottomBar) navigationMode(width) else NavigationMode.Bottom
+        Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+            if (mode != NavigationMode.Bottom) {
+                NyaTermRail(mode, navigationItems, selectedIndex, onSelectedIndexChange)
+            }
+            ShellContent(
+                title, navigationItems, selectedIndex, onSelectedIndexChange, showTopBar,
+                showBottomBar && mode == NavigationMode.Bottom,
+                floatingBottomBar && mode == NavigationMode.Bottom,
+                enableFloatingBottomBarBlur, enableBlur, content,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ShellContent(
+    title: String,
+    navigationItems: List<NyaTermNavigationItem>,
+    selectedIndex: Int,
+    onSelectedIndexChange: (Int) -> Unit,
+    showTopBar: Boolean,
+    showBottomBar: Boolean,
+    floatingBottomBar: Boolean,
+    enableFloatingBottomBarBlur: Boolean,
+    enableBlur: Boolean,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     if (LocalUiStyle.current == UiStyle.MIUIX) {
@@ -107,13 +139,11 @@ fun NyaTermAppShell(
                 enableFloatingBottomBarBlur &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 isRuntimeShaderSupported()
-        val glassSurfaceColor = MiuixTheme.colorScheme.surface
-        val glassBackdrop = rememberLayerBackdrop {
-            drawRect(glassSurfaceColor)
-            drawContent()
+        val activeBackdrop = if (enableLiquidGlass && blurBackdrop == null) {
+            rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+        } else {
+            blurBackdrop
         }
-        val barColor =
-            if (blurBackdrop != null) Color.Transparent else MiuixTheme.colorScheme.surface
         val scaffoldModifier =
             if (showTopBar) {
                 Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
@@ -124,14 +154,12 @@ fun NyaTermAppShell(
             modifier = scaffoldModifier,
             topBar = {
                 if (showTopBar) {
-                    NyaTermBlurredBar(blurBackdrop) {
-                        MiuixTopAppBar(
-                            title = title,
-                            largeTitle = title,
-                            color = barColor,
-                            scrollBehavior = scrollBehavior,
-                        )
-                    }
+                    GlassTopAppBar(
+                        title = title,
+                        backdrop = blurBackdrop,
+                        progressiveBlur = blurBackdrop != null,
+                        scrollBehavior = scrollBehavior,
+                    )
                 }
             },
             bottomBar = {
@@ -154,7 +182,7 @@ fun NyaTermAppShell(
                                     ),
                             selectedIndex = selectedIndex,
                             onSelected = onSelectedIndexChange,
-                            backdrop = glassBackdrop,
+                            backdrop = activeBackdrop ?: rememberLayerBackdrop(),
                             tabsCount = navigationItems.size,
                             isBlurEnabled = enableLiquidGlass,
                         ) { activateTab ->
@@ -179,41 +207,27 @@ fun NyaTermAppShell(
                             }
                         }
                     } else {
-                        NyaTermBlurredBar(blurBackdrop) {
-                            MiuixNavigationBar(color = barColor) {
-                                navigationItems.forEachIndexed { index, item ->
-                                    MiuixNavigationBarItem(
-                                        selected = selectedIndex == index,
-                                        onClick = { onSelectedIndexChange(index) },
-                                        icon = item.icon,
-                                        label = item.label,
-                                    )
-                                }
-                            }
-                        }
+                        GlassNavigationBar(
+                            modifier = Modifier.padding(horizontal = 24.dp).widthIn(max = 400.dp),
+                            items = navigationItems.map { GlassNavigationItem(icon = it.icon, label = it.label) },
+                            selectedIndex = selectedIndex,
+                            onSelect = onSelectedIndexChange,
+                            backdrop = blurBackdrop,
+                        )
                     }
                 }
             },
             content = { padding ->
-                CompositionLocalProvider(LocalNyaTermBlurEnabled provides enableBlur) {
+                CompositionLocalProvider(
+                    LocalNyaTermBlurEnabled provides (blurBackdrop != null),
+                    LocalGlassBackdrop provides blurBackdrop,
+                ) {
                     Box(
-                        modifier =
-                            Modifier.fillMaxSize()
-                                .then(
-                                    if (blurBackdrop != null) Modifier.layerBackdrop(blurBackdrop)
-                                    else Modifier
-                                )
+                        Modifier.fillMaxSize().then(
+                            if (activeBackdrop != null) Modifier.layerBackdrop(activeBackdrop) else Modifier
+                        )
                     ) {
-                        Box(
-                            modifier =
-                                Modifier.fillMaxSize()
-                                    .then(
-                                        if (enableLiquidGlass) Modifier.layerBackdrop(glassBackdrop)
-                                        else Modifier
-                                    )
-                        ) {
-                            content(padding)
-                        }
+                        content(padding)
                     }
                 }
             },
@@ -288,11 +302,7 @@ fun NyaTermPageHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         onBack?.let {
-            Box(
-                modifier =
-                    Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).clickable(onClick = it),
-                contentAlignment = Alignment.Center,
-            ) {
+            NyaTermIconButton(onClick = it) {
                 NyaTermIcon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = stringResource(R.string.back),

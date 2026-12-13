@@ -3,13 +3,13 @@ kotlinx-serialization = "1.9.0"
 sora = "0.23.6"
 agp = "9.4.1"
 kotlin = "2.4.20"
-compose-bom = "2026.11.01"
+compose-bom = "2026.12.00"
 lifecycle = "2.11.1"
 activity-compose = "1.13.0"
 core-splashscreen = "1.2.0"
 kotlinx-coroutines = "1.11.0"
 navigationevent = "1.2.0"
-miuix = "0.9.5-rc01"
+miuix = "0.9.5-rc06"
 hiddenapibypass = "6.1"
 termux = "0.118.0"
 material-color-utilities = "6.0.0"
@@ -47,6 +47,8 @@ androidx-navigationevent-compose = { module = "androidx.navigationevent:navigati
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 
 miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui-android", version.ref = "miuix" }
+miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass-android", version.ref = "miuix" }
+miuix-icons-symbol = { module = "top.yukonga.miuix.kmp:miuix-icons-symbol-android", version.ref = "miuix" }
 miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference-android", version.ref = "miuix" }
 miuix-nav = { module = "top.yukonga.miuix.kmp:miuix-nav-android", version.ref = "miuix" }
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur-android", version.ref = "miuix" }
