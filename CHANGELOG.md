@@ -4,6 +4,28 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-13
+
+A refreshed interface for phones and larger windows. Requires Android 12 / API 31 or later.
+
+### Added
+
+- Both themes switch to a navigation rail at 600dp. At 840dp and above, expand the rail to see destination labels. Terminals and editors retain their full screen.
+
+### Changed
+
+- Refresh Miuix navigation, cards, dialogs and search with Glass components and Symbols.
+- Enable background blur by default on supported devices while respecting saved preferences.
+- Update Material 3 text fields, search controls and theme previews.
+
+### Fixed
+
+- Improve single-choice dialog layout for long lists and smaller windows.
+
+### Testing
+
+- Verified search, theme switching, preference retention and navigation on Android 15 with simulated window widths. Android 12 and physical tablet layouts remain unverified.
+
 ## [0.1.4] - 2026-11-29
 
 Local logs and diagnostics for troubleshooting SSH, terminals, file transfers and the Agent. Requires Android 12 / API 31 or later.
