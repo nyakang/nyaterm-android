@@ -1,0 +1,8 @@
+<resources>
+    <string name="files_missing_sftp">SFTP 不可用，OpenWrt 可安裝 openssh-sftp-server。%1$s</string>
+    <string name="files_bad_link">無法解析鏈接，請檢查目標是否存在、是否循環或權限不足。%1$s</string>
+    <string name="files_auth_error">SSH 認證失敗</string>
+    <string name="files_timeout_error">連接超時</string>
+    <string name="files_network_error">網絡連接失敗</string>
+    <string name="files_access_error">權限不足</string>
+</resources>

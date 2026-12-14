@@ -34,6 +34,7 @@ enum class FilesConnectionStatus {
 }
 
 data class FilesUiState(
+    val protocol: String = "SFTP",
     val status: FilesConnectionStatus = FilesConnectionStatus.DISCONNECTED,
     val host: HostProfile? = null,
     val connectedUsername: String? = null,
@@ -210,6 +211,9 @@ internal class RemoteFilesWorkspace(
                 _state.value =
                     FilesUiState(
                         status = FilesConnectionStatus.CONNECTED,
+                        protocol = if (connectedFileSystem is ScpRemoteFileSystem) "SCP" else "SFTP",
+                        errorMessage = if (connectedFileSystem is ScpRemoteFileSystem)
+                            appContext.getString(R.string.files_missing_sftp, "SCP") else null,
                         host = host,
                         connectedUsername = identity.username,
                         linkedSessionId = linkedSessionId,
@@ -233,7 +237,7 @@ internal class RemoteFilesWorkspace(
                         it.copy(
                             status = FilesConnectionStatus.FAILED,
                             isLoadingDirectory = false,
-                            errorMessage = error.message ?: error.javaClass.simpleName,
+                            errorMessage = connectionError(error),
                             hostKeyVerification = null,
                         )
                     }
@@ -254,6 +258,40 @@ internal class RemoteFilesWorkspace(
         pendingHostKeyResponse.getAndSet(null)?.complete(false)
         closeFileSystem()
         _state.value = FilesUiState()
+    }
+
+    private fun connectionError(error: Throwable): String {
+        val detail = error.message ?: error.javaClass.simpleName
+        val label = when {
+            detail.contains("auth fail", true) -> R.string.files_auth_error
+            detail.contains("timeout", true) || error is java.net.SocketTimeoutException -> R.string.files_timeout_error
+            error is java.net.SocketException || error is java.net.UnknownHostException -> R.string.files_network_error
+            error is com.jcraft.jsch.SftpException && error.id == 3 -> R.string.files_access_error
+            else -> return detail
+        }
+        return appContext.getString(label) + " · " + detail
+    }
+
+    fun followLink(entry: RemoteFileEntry, onEditor: (String) -> Unit) {
+        val fs = fileSystem ?: return
+        val version = connectionAttempt
+        val directory = state.value.currentPath
+        workspaceScope.launch {
+            try {
+                val path = fs.resolve(entry.path)
+                val target = fs.stat(path)
+                require(!target.isSymbolicLink)
+                if (!validateAction(version, directory, entry)) return@launch
+                if (target.isDirectory) navigateTo(path, pushCurrent = true)
+                else onEditor(editor.open(editorTarget(path)))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (fileSystem === fs) _state.update {
+                    it.copy(errorMessage = appContext.getString(R.string.files_bad_link, error.message.orEmpty()))
+                }
+            }
+        }
     }
 
     fun open(entry: RemoteFileEntry) {

@@ -247,7 +247,8 @@ internal fun RemoteFilesScreen(
         },
         onEdit = { entry ->
             actionEntry = null
-            filesWorkspace.openEditor(entry, actionVersion, actionDirectory)?.let(onOpenEditor)
+            if (entry.isSymbolicLink && validAction(entry)) filesWorkspace.followLink(entry, onOpenEditor)
+            else filesWorkspace.openEditor(entry, actionVersion, actionDirectory)?.let(onOpenEditor)
         },
         onDownload = { entry ->
             actionEntry = null
@@ -372,7 +373,7 @@ internal fun RemoteFilesScreen(
         headerHeight = headerHeight,
         header = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                NyaTermPageHeader(title = stringResource(R.string.files_title)) {
+                NyaTermPageHeader(title = stringResource(R.string.files_title) + if (connected) " · ${state.protocol}" else "") {
                     FilesHeaderButton(
                         icon = Icons.Outlined.Description,
                         contentDescription = stringResource(R.string.editor_drafts),
@@ -492,6 +493,8 @@ internal fun RemoteFilesScreen(
                                 selection =
                                     if (entry.path.value in selection) selection - entry.path.value
                                     else selection + entry.path.value
+                            } else if (entry.isSymbolicLink) {
+                                filesWorkspace.followLink(entry, onOpenEditor)
                             } else if (entry.isDirectory) {
                                 filesWorkspace.open(entry)
                             } else {

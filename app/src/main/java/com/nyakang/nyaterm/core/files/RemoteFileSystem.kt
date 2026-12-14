@@ -53,6 +53,8 @@ interface RemoteFileSystem : AutoCloseable {
     suspend fun home(): RemotePath
     suspend fun list(path: RemotePath): List<RemoteFileEntry>
     suspend fun stat(path: RemotePath): RemoteFileAttributes
+    suspend fun resolve(path: RemotePath): RemotePath = path
+    suspend fun chmod(path: RemotePath, mode: Int): Unit = throw UnsupportedOperationException()
     suspend fun createFile(path: RemotePath)
     suspend fun createDirectory(path: RemotePath)
     suspend fun rename(from: RemotePath, to: RemotePath)

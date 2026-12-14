@@ -1,0 +1,8 @@
+<resources>
+    <string name="files_missing_sftp">SFTP unavailable. On OpenWrt, install openssh-sftp-server. %1$s</string>
+    <string name="files_bad_link">Cannot resolve link. Check for a missing target, loop or insufficient permissions. %1$s</string>
+    <string name="files_auth_error">SSH authentication failed</string>
+    <string name="files_timeout_error">Connection timed out</string>
+    <string name="files_network_error">Network connection failed</string>
+    <string name="files_access_error">Permission denied</string>
+</resources>

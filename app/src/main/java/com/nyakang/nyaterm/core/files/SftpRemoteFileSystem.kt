@@ -64,6 +64,13 @@ internal class SftpRemoteFileSystem internal constructor(
         channel.lstat(path.sftpLiteral()).toRemoteAttributes(path)
     }
 
+    override suspend fun resolve(path: RemotePath) = ioOperation { RemotePath(channel.realpath(path.value)) }
+
+    override suspend fun chmod(path: RemotePath, mode: Int): Unit = ioOperation {
+        require(mode in 0..0xfff && !channel.lstat(path.sftpLiteral()).isLink)
+        channel.chmod(mode, path.sftpLiteral())
+    }
+
     override suspend fun createFile(path: RemotePath): Unit = ioOperation {
         channel.requireMissing(path)
         channel.put(path.sftpLiteral()).use { }
@@ -296,9 +303,9 @@ internal class SftpRemoteFileSystem internal constructor(
             host: HostProfile,
             identity: ResolvedSshIdentity,
             onHostKeyVerification: (KnownHostRecord) -> Boolean,
-        ): SftpRemoteFileSystem {
+        ): RemoteFileSystem {
             val operation = UUID.randomUUID().toString()
-            var result: SftpRemoteFileSystem? = null
+            var result: RemoteFileSystem? = null
             try {
                 return withContext(Dispatchers.IO) {
                     val session = SshConnectionFactory(context).connect(
@@ -311,7 +318,24 @@ internal class SftpRemoteFileSystem internal constructor(
                     )
                     try {
                         val channel = session.openChannel("sftp") as ChannelSftp
-                        channel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
+                        try {
+                            channel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
+                        } catch (error: Exception) {
+                            channel.disconnect()
+                            currentCoroutineContext().ensureActive()
+                            if (!session.isConnected || !subsystemUnavailable(error)) throw error
+                            val fallback = ScpRemoteFileSystem(session)
+                            try {
+                                fallback.probe()
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (failure: Exception) {
+                                throw java.io.IOException(context.getString(com.nyakang.nyaterm.R.string.files_missing_sftp,
+                                    failure.message.orEmpty()), failure)
+                            }
+                            result = fallback
+                            return@withContext fallback
+                        }
                         Diagnostics.record(DiagnosticEvent.SFTP_READY, operation)
                         SftpRemoteFileSystem(session, channel).also { result = it }
                     } catch (error: Throwable) {
@@ -329,3 +353,11 @@ internal class SftpRemoteFileSystem internal constructor(
         }
     }
 }
+
+internal fun subsystemUnavailable(error: Exception): Boolean =
+    generateSequence<Throwable>(error) { it.cause }.any {
+        val message = it.message.orEmpty()
+        it is java.io.EOFException || message.contains("channel request failed", true) ||
+            message.contains("subsystem", true) || message.contains("inputstream is closed", true) ||
+            message.contains("pipe closed", true) || message.contains("stream is closed", true)
+    }
