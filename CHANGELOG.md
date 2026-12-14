@@ -4,6 +4,22 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-15
+
+This release adds more control over SSH sessions, terminal input and remote files. Requires Android 12 / API 31 or later.
+
+### Added
+
+- Run commands after login with an optional delay, a separate Exec channel and an opt-in reconnect setting. Choose IPv4, IPv6 or dual-stack port forwarding (#3).
+- Customize the extra keyboard with function keys and adjustable arrow-key repeat. Terminal text now scales from 5 to 32 sp in single steps (#4).
+- Enable one-tap sending per quick command and adjust the command panel opacity in Input settings (#5).
+- Edit remote permissions using checkboxes or octal values. Recursive changes support separate file and directory modes and skip symbolic links (#6).
+
+### Fixed
+
+- When SFTP is unavailable, show OpenWrt setup guidance and try SSH shell commands and SCP. Open symbolic links to browse directories or edit target files (#2).
+- Request local network access on Android 17 when connecting to local SSH and SFTP hosts.
+
 ## [0.1.6] - 2026-12-13
 
 This update improves menu readability and numeric editing in both themes. Requires Android 12 / API 31 or later.
