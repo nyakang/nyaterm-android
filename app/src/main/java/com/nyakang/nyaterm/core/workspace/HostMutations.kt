@@ -23,6 +23,7 @@ internal fun mergeHostEdit(
             else latest.iconAutoDetect,
         jumpHostId =
             if (edited.jumpHostId != base.jumpHostId) edited.jumpHostId else latest.jumpHostId,
+        startup = if (edited.startup != base.startup) edited.startup else latest.startup,
         tmuxSession =
             if (edited.tmuxSession != base.tmuxSession) edited.tmuxSession else latest.tmuxSession,
         auth = if (edited.auth != base.auth) edited.auth else latest.auth,

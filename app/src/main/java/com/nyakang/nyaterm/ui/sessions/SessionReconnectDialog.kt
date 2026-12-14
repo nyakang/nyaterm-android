@@ -88,7 +88,7 @@ internal fun SessionReconnectDialog(
                 } else copied
                 var transferred = false
                 try {
-                    onConnect(host, attempt)
+                    onConnect(if (host.startup.onReconnect) host else host.copy(startup = host.startup.copy(enabled = false)), attempt)
                     transferred = true
                     password = ""
                     onDismiss()

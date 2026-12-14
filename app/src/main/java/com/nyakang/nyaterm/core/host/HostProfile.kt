@@ -20,6 +20,7 @@ data class HostProfile(
     val iconAutoDetect: Boolean = icon.isNullOrBlank(),
     val jumpHostId: String? = null,
     val tmuxSession: String? = null,
+    val startup: StartupScript = StartupScript(),
     val auth: SshAuthConfig = SshAuthConfig(),
 ) {
     init {
@@ -36,6 +37,6 @@ data class HostProfile(
             host = hostname,
             port = port,
             username = username,
-        ).copy(jumpHostId = jumpHostId, tmuxSession = tmuxSession)
+        ).copy(startup = startup, jumpHostId = jumpHostId, tmuxSession = tmuxSession)
     }
 }

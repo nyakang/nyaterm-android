@@ -1,0 +1,9 @@
+<resources>
+    <string name="startup_enable">登录后自动执行</string>
+    <string name="startup_script">命令（每行一条）</string>
+    <string name="startup_delay">延迟秒数（0–60）</string>
+    <string name="startup_retry">重连时也执行</string>
+    <string name="startup_exec">使用独立 Exec 通道</string>
+    <string name="startup_result">启动脚本退出码 %1$d</string>
+    <string name="startup_failed">启动脚本执行失败</string>
+</resources>

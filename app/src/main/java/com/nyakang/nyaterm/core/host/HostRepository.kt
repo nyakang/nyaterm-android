@@ -42,6 +42,9 @@ class HostRepository(context: Context) {
                                 icon = icon,
                                 iconAutoDetect = item.optBoolean("icon_auto_detect", icon == null),
                                 jumpHostId = item.optNullableString("jump_host_id"),
+                                startup = item.optNullableString("startup")?.let {
+                                    kotlinx.serialization.json.Json.decodeFromString(StartupScript.serializer(), it)
+                                } ?: StartupScript(),
                                 tmuxSession = item.optNullableString("tmux_session"),
                                 auth =
                                     item.optJSONObject("auth")?.toAuthConfig() ?: SshAuthConfig(),
@@ -85,6 +88,7 @@ class HostRepository(context: Context) {
                     .put("username", host.username)
                     .put("protocol", host.protocol.name)
                     .put("jump_host_id", host.jumpHostId)
+                    .put("startup", kotlinx.serialization.json.Json.encodeToString(StartupScript.serializer(), host.startup))
                     .put("tmux_session", host.tmuxSession)
                     .also { item ->
                         host.category?.takeIf(String::isNotBlank)?.let {

@@ -94,6 +94,7 @@ internal class TerminalSession(
     private val outbound = TerminalOutboundQueue()
     private val transportLock = Any()
     private var ended = false
+    private var startupJob: Job? = null
     private var writerJob: Job? = null
     private val inbound = Channel<ByteArray>(8)
     private val agentCommandMutex = Mutex()
@@ -544,6 +545,7 @@ internal class TerminalSession(
                     require(name.matches(Regex("[A-Za-z0-9_-]{1,64}")))
                     write("exec tmux new-session -A -s '$name'\n")
                 }
+                scheduleStartup(session)
                 readRemote(channel, input)
             } catch (error: Throwable) {
                 finishTransport(TerminalSessionStatus.FAILED,
@@ -551,6 +553,7 @@ internal class TerminalSession(
                 if (error !is CancellationException && sshSession != null)
                     Diagnostics.record(DiagnosticEvent.SHELL_FAILED, snapshot.id, error)
             } finally {
+                startupJob?.cancel()
                 runCatching { shellChannel?.disconnect() }
                 runCatching { sshSession?.disconnect() }
                 shellChannel = null
@@ -576,6 +579,39 @@ internal class TerminalSession(
                 Diagnostics.record(DiagnosticEvent.WRITE_FAILED, snapshot.id, error)
                 finishTransport(TerminalSessionStatus.FAILED,
                     errorMessage = error.message ?: error.javaClass.simpleName)
+            }
+        }
+    }
+
+    private fun scheduleStartup(session: Session) {
+        val config = snapshot.launchSpec.startup
+        if (!config.enabled) return
+        startupJob = scope.launch {
+            kotlinx.coroutines.delay(config.delaySeconds * 1000L)
+            if (transportEnded() || sshSession !== session) return@launch
+            val result = try {
+                if (config.separate) {
+                    val exec = session.openChannel("exec") as ChannelExec
+                    try {
+                        exec.setCommand(config.text.replace("\r\n", "\n"))
+                        exec.setInputStream(null)
+                        exec.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
+                        while (!exec.isClosed) kotlinx.coroutines.delay(100)
+                        appContext.getString(com.nyakang.nyaterm.R.string.startup_result, exec.exitStatus)
+                    } finally {
+                        exec.disconnect()
+                    }
+                } else {
+                    check(sendQuickCommand(snapshot.id, config.terminalBytes()))
+                    return@launch
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                appContext.getString(com.nyakang.nyaterm.R.string.startup_failed)
+            }
+            withContext(Dispatchers.Main) {
+                android.widget.Toast.makeText(appContext, result, android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }

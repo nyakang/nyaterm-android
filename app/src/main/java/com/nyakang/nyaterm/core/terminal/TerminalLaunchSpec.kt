@@ -10,6 +10,7 @@ data class TerminalLaunchSpec(
     val port: Int,
     val username: String? = null,
     val jumpHostId: String? = null,
+    val startup: com.nyakang.nyaterm.core.host.StartupScript = com.nyakang.nyaterm.core.host.StartupScript(),
     val tmuxSession: String? = null,
 ) {
     val destination: String

@@ -52,6 +52,11 @@ internal fun HostEditorCard(
     var showKeyImport by remember { mutableStateOf(false) }
     SecurityKeyEditorDialog(showKeyImport, { showKeyImport = false }, onAddKey)
     var jumpHostId by remember(initialHost?.id) { mutableStateOf(initialHost?.jumpHostId) }
+    var auto by rememberSaveable(initialHost?.id) { mutableStateOf(initialHost?.startup?.enabled ?: false) }
+    var script by rememberSaveable(initialHost?.id) { mutableStateOf(initialHost?.startup?.text.orEmpty()) }
+    var seconds by rememberSaveable(initialHost?.id) { mutableStateOf((initialHost?.startup?.delaySeconds ?: 0).toString()) }
+    var repeatScript by rememberSaveable(initialHost?.id) { mutableStateOf(initialHost?.startup?.onReconnect ?: false) }
+    var separate by rememberSaveable(initialHost?.id) { mutableStateOf(initialHost?.startup?.separate ?: false) }
     var tmuxSession by rememberSaveable(initialHost?.id) { mutableStateOf(initialHost?.tmuxSession.orEmpty()) }
     var showJumpHosts by remember { mutableStateOf(false) }
     val jumpHosts = availableHosts.filter { it.id != initialHost?.id }
@@ -378,6 +383,13 @@ internal fun HostEditorCard(
             NyaTermText(stringResource(R.string.ssh_advanced), role = NyaTermTextRole.SECTION)
             NyaTermListItem(title = stringResource(R.string.ssh_jump_host), summary = stringResource(R.string.ssh_jump_hint),
                 trailingText = jumpHosts.firstOrNull { it.id == jumpHostId }?.name ?: stringResource(R.string.ssh_direct), onClick = { showJumpHosts = true })
+            StartupToggle(R.string.startup_enable, auto) { auto = it }
+            if (auto) {
+                NyaTermTextField(script, { script = it }, stringResource(R.string.startup_script), Modifier.fillMaxWidth(), singleLine = false)
+                NyaTermTextField(seconds, { seconds = it }, stringResource(R.string.startup_delay), Modifier.fillMaxWidth())
+                StartupToggle(R.string.startup_retry, repeatScript) { repeatScript = it }
+                StartupToggle(R.string.startup_exec, separate) { separate = it }
+            }
             NyaTermTextField(tmuxSession, { tmuxSession = it }, stringResource(R.string.ssh_tmux), Modifier.fillMaxWidth())
             NyaTermText(stringResource(R.string.ssh_tmux_hint), role = NyaTermTextRole.BODY_SMALL)
             if (tmuxSession.isNotEmpty() && !tmuxSession.matches(Regex("[A-Za-z0-9_-]{1,64}"))) NyaTermText(stringResource(R.string.ssh_tmux_invalid), tone = NyaTermTextTone.ERROR)
@@ -388,7 +400,8 @@ internal fun HostEditorCard(
                 NyaTermPrimaryButton(
                     text = stringResource(R.string.hosts_save),
                     modifier = Modifier.weight(1f),
-                    enabled = (tmuxSession.isEmpty() || tmuxSession.matches(Regex("[A-Za-z0-9_-]{1,64}"))) && hostName.isNotBlank() &&
+                    enabled = (!auto || (script.isNotBlank() && seconds.toIntOrNull() in 0..60)) &&
+                        (tmuxSession.isEmpty() || tmuxSession.matches(Regex("[A-Za-z0-9_-]{1,64}"))) && hostName.isNotBlank() &&
                         hostname.isNotBlank() && hostname.none { it.isWhitespace() } &&
                         (portText.toIntOrNull() in 1..65535) &&
                         (authMode != SshAuthMode.PUBLIC_KEY || selectedKeyId != null) &&
@@ -411,6 +424,8 @@ internal fun HostEditorCard(
                                 icon = selectedIconKey,
                                 iconAutoDetect = iconAutoDetect,
                                 jumpHostId = jumpHostId,
+                                startup = com.nyakang.nyaterm.core.host.StartupScript(auto, script,
+                                    seconds.toIntOrNull()?.takeIf { it in 0..60 } ?: 0, repeatScript, separate),
                                 tmuxSession = tmuxSession.takeIf { it.isNotEmpty() },
                                 auth = when (authMode) {
                                     SshAuthMode.PASSWORD -> SshAuthConfig(
@@ -476,5 +491,13 @@ internal fun HostEditorCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun StartupToggle(label: Int, checked: Boolean, change: (Boolean) -> Unit) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        NyaTermText(stringResource(label), Modifier.weight(1f))
+        androidx.compose.material3.Switch(checked, change)
     }
 }

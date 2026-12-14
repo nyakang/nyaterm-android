@@ -1,0 +1,9 @@
+<resources>
+    <string name="startup_enable">Run after login</string>
+    <string name="startup_script">Commands (one per line)</string>
+    <string name="startup_delay">Delay in seconds (0–60)</string>
+    <string name="startup_retry">Also run on reconnect</string>
+    <string name="startup_exec">Use separate Exec channel</string>
+    <string name="startup_result">Startup script exit code %1$d</string>
+    <string name="startup_failed">Could not run startup script</string>
+</resources>
