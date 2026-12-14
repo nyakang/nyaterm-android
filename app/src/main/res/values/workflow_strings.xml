@@ -60,7 +60,7 @@
     <string name="forward_target">Destination host</string>
     <string name="forward_port">Destination port</string>
     <string name="forward_add">Start forwarding</string>
-    <string name="forward_hint">Binds to loopback only. Forwarding ends when this SSH connection closes. Local: destination is reached from the server. Remote: destination is reached from this device. Server policy may reject forwarding or override remote bind behavior.</string>
+    <string name="forward_hint">Forwarding ends when this SSH connection closes. Local: destination is reached from the server. Remote: destination is reached from this device. Server policy may reject forwarding or override remote bind behavior.</string>
     <string name="agent_history_storage">History</string>
     <string name="agent_history_search">Find conversation by host</string>
     <string name="agent_history_hint">Optional encrypted local history. Keeps up to 50 conversations for 30 days, 100 messages per conversation, with bounded text. Disabling deletes the saved archive. Restored command proposals cannot execute. Excluded from backups.</string>

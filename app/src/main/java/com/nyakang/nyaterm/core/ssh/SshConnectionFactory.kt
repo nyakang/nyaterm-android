@@ -121,6 +121,7 @@ internal class SshConnectionFactory(context: Context) {
                 } else {
                     // Only this hop opens a socket on the device.
                     requireLocalNetworkAccess(appContext, host)
+                    session.setSocketFactory(AddressSocketFactory)
                 }
                 session.connect(CONNECT_TIMEOUT_MS)
                 if (interactiveAuth.otpUsed) {

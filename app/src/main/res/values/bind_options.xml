@@ -1,0 +1,4 @@
+<resources>
+    <string name="forward_public">Listen on all interfaces</string>
+    <string name="forward_warning">Other devices may access this port.</string>
+</resources>

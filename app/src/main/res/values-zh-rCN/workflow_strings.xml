@@ -60,7 +60,7 @@
     <string name="forward_target">目标主机</string>
     <string name="forward_port">目标端口</string>
     <string name="forward_add">启动转发</string>
-    <string name="forward_hint">仅请求监听回环地址，SSH 断开后转发结束。本地转发从服务器访问目标，远端转发从本设备访问目标。服务器策略可能拒绝转发或覆盖远端监听行为。</string>
+    <string name="forward_hint">SSH 断开后转发结束。本地转发从服务器访问目标，远端转发从本设备访问目标。服务器策略可能拒绝转发或覆盖远端监听行为。</string>
     <string name="agent_history_storage">历史</string>
     <string name="agent_history_search">按主机搜索对话</string>
     <string name="agent_history_hint">可选的本地加密历史。保留最近 30 天内最多 50 个对话，每个对话最多 100 条消息，长文本会截断。关闭后删除存档，恢复的命令提议不可执行，不参与备份。</string>

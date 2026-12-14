@@ -1,0 +1,4 @@
+<resources>
+    <string name="forward_public">监听所有网络接口</string>
+    <string name="forward_warning">其他设备可能访问此端口。</string>
+</resources>

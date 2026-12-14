@@ -60,7 +60,7 @@
     <string name="forward_target">目標主機</string>
     <string name="forward_port">目標連接埠</string>
     <string name="forward_add">啟動轉送</string>
-    <string name="forward_hint">僅要求監聽回環位址，SSH 中斷後轉送結束。本機轉送從伺服器存取目標，遠端轉送從本裝置存取目標。伺服器原則可能拒絕轉送或覆寫遠端監聽行為。</string>
+    <string name="forward_hint">SSH 中斷後轉送結束。本機轉送從伺服器存取目標，遠端轉送從本裝置存取目標。伺服器原則可能拒絕轉送或覆寫遠端監聽行為。</string>
     <string name="agent_history_storage">歷史</string>
     <string name="agent_history_search">依主機搜尋對話</string>
     <string name="agent_history_hint">可選的本機加密歷史。保留最近 30 天內最多 50 個對話，每個對話最多 100 則訊息，長文字會截斷。關閉後刪除存檔，復原的命令提議無法執行，不參與備份。</string>

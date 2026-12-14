@@ -288,25 +288,12 @@ internal class TerminalSession(
                     checkNotNull(sshSession?.takeIf { it.isConnected }) { "Session disconnected" }
                 require(
                     _portForwards.value.none {
-                        it.remote == rule.remote && it.listenPort == rule.listenPort
+                        rule.conflicts(it)
                     }
                 ) {
                     "Port already forwarded"
                 }
-                if (rule.remote)
-                    session.setPortForwardingR(
-                        "127.0.0.1",
-                        rule.listenPort,
-                        rule.targetHost,
-                        rule.targetPort,
-                    )
-                else
-                    session.setPortForwardingL(
-                        "127.0.0.1",
-                        rule.listenPort,
-                        rule.targetHost,
-                        rule.targetPort,
-                    )
+                rule.bind(session)
                 check(session.isConnected && sshSession === session) { "Session disconnected" }
                 _portForwards.value = _portForwards.value + rule
             }
@@ -316,8 +303,7 @@ internal class TerminalSession(
         withContext(Dispatchers.IO) {
             forwardingMutex.withLock {
                 val session = sshSession ?: return@withLock
-                if (rule.remote) session.delPortForwardingR("127.0.0.1", rule.listenPort)
-                else session.delPortForwardingL("127.0.0.1", rule.listenPort)
+                rule.addresses.forEach { rule.remove(session, it) }
                 _portForwards.value = _portForwards.value - rule
             }
         }
