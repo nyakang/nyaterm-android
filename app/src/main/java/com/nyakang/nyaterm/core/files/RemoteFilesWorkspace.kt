@@ -67,6 +67,8 @@ internal class RemoteFilesWorkspace(
         return valid
     }
 
+    internal fun permissionConnection(): RemoteFileSystem? = fileSystem
+
     internal fun openEditor(entry: RemoteFileEntry, version: Long, directory: RemotePath?): String? {
         if (!validateAction(version, directory, entry)) return null
         return try {

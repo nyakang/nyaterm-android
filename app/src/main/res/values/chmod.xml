@@ -1,0 +1,13 @@
+<resources>
+    <string name="mode_title">Change permissions</string>
+    <string name="mode_link">Change target permissions</string>
+    <string name="mode_owner">Owner</string>
+    <string name="mode_group">Group</string>
+    <string name="mode_other">Others</string>
+    <string name="mode_octal">Octal permissions</string>
+    <string name="mode_recursive">Apply to descendants, skipping links</string>
+    <string name="mode_files">File permissions</string>
+    <string name="mode_confirm">Apply recursively</string>
+    <string name="mode_status">Changed %1$d · Failed %2$d · Skipped %3$d</string>
+    <string name="mode_cancel">Stop</string>
+</resources>

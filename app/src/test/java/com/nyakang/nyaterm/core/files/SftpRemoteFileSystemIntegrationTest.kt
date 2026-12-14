@@ -41,6 +41,24 @@ class SftpRemoteFileSystemIntegrationTest {
         directory = Files.createTempDirectory("nyaterm-sftp-test-").toFile()
     }
 
+    @Test
+    fun recursiveModes_skipLinksAndPreserveTargets() = runBlocking {
+        val remote = fs!!
+        val root = directory!!
+        val nested = java.io.File(root, "nested").apply { mkdir() }
+        val file = java.io.File(nested, "test").apply { writeText("hello") }
+        val link = java.io.File(nested, "link")
+        Files.createSymbolicLink(link.toPath(), file.toPath())
+        val target = RemotePath(file.absolutePath)
+        assertEquals(target, remote.resolve(RemotePath(link.absolutePath)))
+        val path = RemotePath(nested.absolutePath)
+        var progress = ModeProgress()
+        remote.changeModes(remote.stat(path), 493, 384) { progress = it }
+        assertEquals(ModeProgress(changed = 2, skipped = 1), progress)
+        assertEquals(384, remote.stat(target).permissions and 511)
+        assertEquals(493, remote.stat(path).permissions and 511)
+    }
+
     @After
     fun close() {
         fs?.close()

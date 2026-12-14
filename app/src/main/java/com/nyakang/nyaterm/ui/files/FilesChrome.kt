@@ -49,6 +49,7 @@ internal fun FilesEntryActionDialog(
     onDelete: (RemoteFileEntry) -> Unit,
     onDownload: (RemoteFileEntry) -> Unit,
     onEdit: (RemoteFileEntry) -> Unit,
+    onPermissions: (RemoteFileEntry) -> Unit,
 ) {
     var isRenaming by remember(entry) { mutableStateOf(false) }
     val renameFocusRequester = remember { FocusRequester() }
@@ -86,6 +87,8 @@ internal fun FilesEntryActionDialog(
                     }
                 }
             } else {
+                NyaTermListItem(title = stringResource(if (target.isSymbolicLink) R.string.mode_link else R.string.mode_title),
+                    icon = Icons.Outlined.Description, onClick = { onPermissions(target) })
                 if (!target.isDirectory) {
                     NyaTermListItem(title = stringResource(R.string.editor_edit), icon = Icons.Outlined.Edit, onClick = { onEdit(target) })
                     NyaTermListItem(title = stringResource(R.string.files_download), icon = Icons.Outlined.Download, onClick = { onDownload(target) })

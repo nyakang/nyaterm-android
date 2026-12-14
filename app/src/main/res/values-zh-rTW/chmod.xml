@@ -1,0 +1,13 @@
+<resources>
+    <string name="mode_title">修改權限</string>
+    <string name="mode_link">修改鏈接目標權限</string>
+    <string name="mode_owner">所有者</string>
+    <string name="mode_group">用戶組</string>
+    <string name="mode_other">其他用戶</string>
+    <string name="mode_octal">八進制權限</string>
+    <string name="mode_recursive">遞歸應用到子項，跳過符號鏈接</string>
+    <string name="mode_files">文件權限</string>
+    <string name="mode_confirm">確認遞歸修改</string>
+    <string name="mode_status">已修改 %1$d · 失敗 %2$d · 已跳過 %3$d</string>
+    <string name="mode_cancel">停止</string>
+</resources>

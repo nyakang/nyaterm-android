@@ -131,6 +131,7 @@ internal fun RemoteFilesScreen(
     var deleteEntry by remember { mutableStateOf<RemoteFileEntry?>(null) }
     var createKind by rememberSaveable { mutableStateOf<FilesCreateKind?>(null) }
     var createName by rememberSaveable { mutableStateOf("") }
+    var permissions by remember { mutableStateOf<RemoteFileEntry?>(null) }
     var renameName by rememberSaveable { mutableStateOf("") }
 
     var actionVersion by remember { mutableStateOf(-1L) }
@@ -147,6 +148,7 @@ internal fun RemoteFilesScreen(
         renameName = entry.name
     }
     LaunchedEffect(state.status, filesWorkspace.connectionVersion, state.currentPath) {
+        permissions = null
         actionEntry = null
         deleteEntry = null
         createKind = null
@@ -230,7 +232,12 @@ internal fun RemoteFilesScreen(
         }
     }
 
+    permissions?.let { PermissionDialog(filesWorkspace, it) { permissions = null } }
     FilesEntryActionDialog(
+        onPermissions = { entry ->
+            if (validAction(entry)) permissions = entry
+            actionEntry = null
+        },
         entry = actionEntry,
         onDismiss = { actionEntry = null },
         renameName = renameName,
