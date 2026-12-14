@@ -48,6 +48,7 @@ internal fun TerminalExtraKeysBar(
     controller: TerminalSession,
     palette: NyaTerminalPalette,
     keyHeight: TerminalExtraKeyHeight,
+    settings: TerminalSettings = TerminalSettings(),
     ctrlLocked: Boolean,
     altLocked: Boolean,
     ctrlActive: Boolean,
@@ -68,149 +69,59 @@ internal fun TerminalExtraKeysBar(
     val sendLiteral: (String) -> Unit = { text ->
         sendRaw(TerminalKeySequences.applyModifiers(text, ctrlActive, altActive))
     }
-    val sendCursorKey: (String) -> Unit = { suffix ->
-        sendRaw(
-            TerminalKeySequences.cursor(
-                suffix = suffix.single(),
-                applicationMode = controller.emulator.isCursorKeysApplicationMode,
-                ctrl = ctrlActive,
-                alt = altActive,
-            )
-        )
-    }
-    val sendHomeEnd: (String) -> Unit = { suffix ->
-        sendRaw(
-            TerminalKeySequences.homeEnd(
-                suffix = suffix.single(),
-                ctrl = ctrlActive,
-                alt = altActive,
-            )
-        )
-    }
-    val sendPage: (Int) -> Unit = { pageCode ->
-        sendRaw(TerminalKeySequences.page(pageCode, ctrlActive, altActive))
-    }
-
-    // Match Termux's default extra-keys matrix:
-    // [['ESC','/',{key:'-',popup:'|'},'HOME','UP','END','PGUP'],
-    //  ['TAB','CTRL','ALT','LEFT','DOWN','RIGHT','PGDN']]
-    // Swipe-up secondaries are deliberately left off the arrow keys so fast
-    // history navigation never inserts stray characters.
-    val separatorColor = palette.foreground.copy(alpha = 0.06f)
-        .compositeOver(palette.background)
+    var shift by remember(controller) { mutableStateOf(false) }
+    val swipe = mapOf("ESC" to "~", "/" to "\\", "-" to "_", "HOME" to "^", "END" to "$",
+        "PGUP" to "*", "PGDN" to "&", "TAB" to ":")
+    val arrows = "↑↓→←"
     CompositionLocalProvider(LocalKeyHeight provides keyHeight) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(separatorColor),
-        verticalArrangement = Arrangement.spacedBy(1.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            TerminalExtraKey(
-                label = "ESC",
-                modifier = Modifier.weight(1f),
-                palette = palette,
-                hapticFeedback = hapticFeedback,
-                swipeUpLabel = "~",
-                onSwipeUp = { sendLiteral("~") },
-                onClick = { sendRaw("\u001b") },
-            )
-            TerminalExtraKey(
-                label = "/",
-                modifier = Modifier.weight(1f),
-                palette = palette,
-                hapticFeedback = hapticFeedback,
-                swipeUpLabel = "\\",
-                onSwipeUp = { sendLiteral("\\") },
-                onClick = { sendLiteral("/") },
-            )
-            TerminalExtraKey(
-                label = "―",
-                modifier = Modifier.weight(1f),
-                palette = palette,
-                hapticFeedback = hapticFeedback,
-                swipeUpLabel = "_",
-                onSwipeUp = { sendLiteral("_") },
-                onClick = { sendLiteral("-") },
-                onLongClick = { sendLiteral("|") },
-            )
-            TerminalExtraKey(
-                label = "HOME",
-                modifier = Modifier.weight(1f),
-                palette = palette,
-                hapticFeedback = hapticFeedback,
-                swipeUpLabel = "^",
-                onSwipeUp = { sendLiteral("^") },
-                onClick = { sendHomeEnd("H") },
-            )
-            TerminalExtraKey("↑", Modifier.weight(1f), palette, hapticFeedback) { sendCursorKey("A") }
-            TerminalExtraKey(
-                label = "END",
-                modifier = Modifier.weight(1f),
-                palette = palette,
-                hapticFeedback = hapticFeedback,
-                swipeUpLabel = "$",
-                onSwipeUp = { sendLiteral("$") },
-                onClick = { sendHomeEnd("F") },
-            )
-            TerminalExtraKey(
-                label = "PGUP",
-                modifier = Modifier.weight(1f),
-                palette = palette,
-                hapticFeedback = hapticFeedback,
-                swipeUpLabel = "*",
-                onSwipeUp = { sendLiteral("*") },
-                onClick = { sendPage(5) },
-            )
+        Column(Modifier.fillMaxWidth().background(palette.foreground.copy(alpha = 0.06f)
+            .compositeOver(palette.background)), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            decodeLayout(settings.layout).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                    row.forEach { key ->
+                        val secondary = swipe[key]
+                        val arrow = arrows.indexOf(key)
+                        val label = when (key) {
+                            "CTRL" -> if (ctrlLocked) "CTRL •" else key
+                            "ALT" -> if (altLocked) "ALT •" else key
+                            "TAB" -> "↹"
+                            "-" -> "―"
+                            else -> key
+                        }
+                        TerminalExtraKey(label, Modifier.weight(1f), palette, hapticFeedback,
+                            selected = when (key) {
+                                "CTRL" -> ctrlActive
+                                "ALT" -> altActive
+                                "SHIFT" -> shift
+                                else -> false
+                            },
+                            repeatDelay = if (arrow >= 0) settings.repeatDelay else 0,
+                            repeatRate = settings.repeatRate,
+                            swipeUpLabel = secondary,
+                            onSwipeUp = secondary?.let { { sendLiteral(it) } },
+                            onLongClick = when (key) {
+                                "CTRL" -> onCtrlLongClick
+                                "ALT" -> onAltLongClick
+                                "-" -> ({ sendLiteral("|") })
+                                else -> null
+                            },
+                        ) {
+                            when (key) {
+                                "CTRL" -> onCtrlClick()
+                                "ALT" -> onAltClick()
+                                "SHIFT" -> shift = !shift
+                                else -> {
+                                    val sequence = TerminalKeySequences.extra(key,
+                                        controller.emulator.isCursorKeysApplicationMode, ctrlActive, altActive, shift)
+                                    sendRaw(sequence)
+                                    shift = false
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            TerminalExtraKey(
-                label = "↹",
-                modifier = Modifier.weight(1f),
-                palette = palette,
-                hapticFeedback = hapticFeedback,
-                swipeUpLabel = ":",
-                onSwipeUp = { sendLiteral(":") },
-                onClick = { sendLiteral("\t") },
-            )
-            TerminalExtraKey(
-                label = if (ctrlLocked) "CTRL •" else "CTRL",
-                modifier = Modifier.weight(1f),
-                palette = palette,
-                hapticFeedback = hapticFeedback,
-                selected = ctrlActive,
-                onClick = onCtrlClick,
-                onLongClick = onCtrlLongClick,
-            )
-            TerminalExtraKey(
-                label = if (altLocked) "ALT •" else "ALT",
-                modifier = Modifier.weight(1f),
-                palette = palette,
-                hapticFeedback = hapticFeedback,
-                selected = altActive,
-                onClick = onAltClick,
-                onLongClick = onAltLongClick,
-            )
-            TerminalExtraKey("←", Modifier.weight(1f), palette, hapticFeedback) { sendCursorKey("D") }
-            TerminalExtraKey("↓", Modifier.weight(1f), palette, hapticFeedback) { sendCursorKey("B") }
-            TerminalExtraKey("→", Modifier.weight(1f), palette, hapticFeedback) { sendCursorKey("C") }
-            TerminalExtraKey(
-                label = "PGDN",
-                modifier = Modifier.weight(1f),
-                palette = palette,
-                hapticFeedback = hapticFeedback,
-                swipeUpLabel = "&",
-                onSwipeUp = { sendLiteral("&") },
-                onClick = { sendPage(6) },
-            )
-        }
-    }
     }
 }
 
@@ -221,6 +132,8 @@ private fun TerminalExtraKey(
     palette: NyaTerminalPalette,
     hapticFeedback: Boolean,
     selected: Boolean = false,
+    repeatDelay: Int = 0,
+    repeatRate: Int = 60,
     swipeUpLabel: String? = null,
     onSwipeUp: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
@@ -265,12 +178,28 @@ private fun TerminalExtraKey(
                 if (onSwipeUp != null) customActions = listOf(CustomAccessibilityAction(swipeUpLabel.orEmpty()) { currentOnSwipeUp?.invoke(); true })
             }
             .background(background)
-            .pointerInput(swipeThresholdPx) {
+            .pointerInput(swipeThresholdPx, repeatDelay, repeatRate) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
                     pressed = true
                     swipeArmed = false
+                    if (repeatDelay > 0) {
+                        try {
+                            haptic(HapticFeedbackConstants.KEYBOARD_TAP)
+                            var timeout = repeatDelay.toLong()
+                            do {
+                                currentOnClick()
+                                val released = withTimeoutOrNull(timeout) {
+                                    trackKeyPointer(down.id, down.position, false, swipeThresholdPx) {}
+                                }
+                                timeout = repeatRate.toLong()
+                            } while (released == null)
+                        } finally {
+                            pressed = false
+                        }
+                        return@awaitEachGesture
+                    }
                     val canSwipe = currentOnSwipeUp != null
                     val onArmed: (Boolean) -> Unit = { armed ->
                         if (armed != swipeArmed) {

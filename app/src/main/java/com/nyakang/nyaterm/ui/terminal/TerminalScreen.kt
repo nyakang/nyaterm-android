@@ -205,6 +205,7 @@ internal fun TerminalScreen(
                 ctrlActive = ctrlActive,
                 altActive = altActive,
                 hapticFeedback = terminalSettings.hapticFeedback,
+                settings = terminalSettings,
                 keyHeight = terminalSettings.extraKeyHeight,
                 ctrlLocked = ctrlLocked,
                 altLocked = altLocked,

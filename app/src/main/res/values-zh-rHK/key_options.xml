@@ -1,0 +1,7 @@
+<resources>
+    <string name="key_layout">按鍵佈局</string>
+    <string name="key_repeat_delay">連發延遲</string>
+    <string name="key_repeat_rate">連發間隔</string>
+    <string name="key_hint">拖動排序，輕觸移除按鍵。選擇行後可添加按鍵。</string>
+    <string name="key_reset">恢復默認佈局</string>
+</resources>

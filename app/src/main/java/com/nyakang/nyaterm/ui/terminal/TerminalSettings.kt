@@ -11,6 +11,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
 data class TerminalSettings(
+    val layout: String = DEFAULT_LAYOUT,
+    val repeatDelay: Int = 400,
+    val repeatRate: Int = 60,
     val commandOpacity: Int = 100,
     val textSize: Int = DEFAULT_TERMINAL_TEXT_SIZE,
     val showExtraKeys: Boolean = true,
@@ -39,6 +42,9 @@ class TerminalSettingsState internal constructor(
 ) {
     var value by mutableStateOf(
         TerminalSettings(
+            layout = preferences.getString("key_layout", null) ?: DEFAULT_LAYOUT,
+            repeatDelay = preferences.getInt("key_delay", 400).coerceIn(200, 800),
+            repeatRate = preferences.getInt("key_rate", 60).coerceIn(30, 200),
             commandOpacity = preferences.getInt("command_opacity", 100).coerceIn(0, 100),
             textSize = preferences.getInt(KEY_TEXT_SIZE, DEFAULT_TERMINAL_TEXT_SIZE)
                 .coerceIn(MIN_TERMINAL_TEXT_SIZE, MAX_TERMINAL_TEXT_SIZE),
@@ -57,6 +63,12 @@ class TerminalSettingsState internal constructor(
         ),
     )
         private set
+
+    internal fun updateKeys(settings: TerminalSettings) {
+        preferences.edit().putString("key_layout", settings.layout)
+            .putInt("key_delay", settings.repeatDelay).putInt("key_rate", settings.repeatRate).apply()
+        value = settings
+    }
 
     fun setCommandOpacity(percent: Int) {
         require(percent in 0..100)
@@ -120,6 +132,7 @@ fun rememberTerminalSettingsState(): TerminalSettingsState {
 }
 
 internal const val DEFAULT_TERMINAL_TEXT_SIZE = 14
-internal const val MIN_TERMINAL_TEXT_SIZE = 8
+internal const val TERMINAL_TEXT_SIZE_STEP = 1
+internal const val MIN_TERMINAL_TEXT_SIZE = 5
 internal const val MAX_TERMINAL_TEXT_SIZE = 32
-internal val TERMINAL_TEXT_SIZE_STEPS = (MIN_TERMINAL_TEXT_SIZE..MAX_TERMINAL_TEXT_SIZE step 2).toList()
+internal val TERMINAL_TEXT_SIZE_STEPS = (MIN_TERMINAL_TEXT_SIZE..MAX_TERMINAL_TEXT_SIZE step TERMINAL_TEXT_SIZE_STEP).toList()

@@ -1,0 +1,7 @@
+<resources>
+    <string name="key_layout">Key layout</string>
+    <string name="key_repeat_delay">Repeat delay</string>
+    <string name="key_repeat_rate">Repeat interval</string>
+    <string name="key_hint">Drag to reorder. Tap a key to remove it. Select a row to add keys.</string>
+    <string name="key_reset">Restore default layout</string>
+</resources>

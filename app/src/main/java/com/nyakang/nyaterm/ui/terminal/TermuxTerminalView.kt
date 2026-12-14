@@ -531,7 +531,7 @@ internal class NyaRemoteTerminalView(context: Context) : View(context) {
         const val MIN_TERMINAL_DIMENSION = 4
         const val TERMUX_FLING_SCALE = 0.25f
         const val MOUSE_WHEEL_ROWS = 3
-        const val TERMINAL_TEXT_SIZE_STEP = 2
+
     }
 }
 

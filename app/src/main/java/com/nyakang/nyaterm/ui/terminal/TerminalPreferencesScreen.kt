@@ -71,6 +71,7 @@ internal fun InputPreferencesScreen(padding: PaddingValues, state: TerminalSetti
                 items = listOf(stringResource(R.string.terminal_key_height_compact), stringResource(R.string.terminal_key_height_standard), stringResource(R.string.terminal_key_height_comfortable)),
                 selectedIndex = settings.extraKeyHeight.ordinal, onSelectedIndexChange = { state.setExtraKeyHeight(TerminalExtraKeyHeight.entries[it]) },
                 enabled = settings.showExtraKeys, icon = Icons.Rounded.Height, dismissLabel = stringResource(R.string.close))
+            KeyLayoutEditor(state)
             NyaTermSwitchPreference(stringResource(R.string.terminal_haptic_feedback), checked = settings.hapticFeedback,
                 onCheckedChange = state::setHapticFeedback, icon = Icons.Rounded.Vibration)
         }

@@ -39,6 +39,40 @@ internal object TerminalKeySequences {
         }
     }
 
+    fun extra(key: String, application: Boolean, ctrl: Boolean, alt: Boolean, shift: Boolean): String {
+        val arrows = "↑↓→←"
+        val fn = key.removePrefix("F").toIntOrNull()
+        val code = when (key) {
+            "INS" -> 2
+            "DEL" -> 3
+            "PGUP" -> 5
+            "PGDN" -> 6
+            else -> if (fn != null && fn in 5..12) listOf(15, 17, 18, 19, 20, 21, 23, 24)[fn - 5] else null
+        }
+        val mod = (modifierParameter(ctrl, alt) ?: 1) + if (shift) 1 else 0
+        if (code != null) return if (mod == 1) page(code) else "\u001b[$code;${mod}~"
+        val suffix = when {
+            key in arrows -> "ABCD"[arrows.indexOf(key)]
+            key == "HOME" -> 'H'
+            key == "END" -> 'F'
+            fn != null && fn in 1..4 -> "PQRS"[fn - 1]
+            else -> null
+        }
+        if (suffix != null) {
+            if (mod != 1) return "\u001b[1;$mod$suffix"
+            return cursor(suffix, fn != null || (key in arrows && application))
+        }
+        if (key == "TAB" && shift) return "\u001b[Z"
+        val literal = when (key) {
+            "ESC" -> "\u001b"
+            "TAB" -> "\t"
+            "ENTER" -> "\r"
+            "BS" -> "\u007f"
+            else -> if (shift) key.uppercase() else key
+        }
+        return applyModifiers(literal, ctrl, alt)
+    }
+
     fun cursor(
         suffix: Char,
         applicationMode: Boolean,
