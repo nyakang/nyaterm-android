@@ -366,4 +366,7 @@
     <string name="nav_expand">展开导航栏</string>
     <string name="nav_collapse">收起导航栏</string>
     <string name="search_clear_query">清空搜索</string>
+    <string name="local_network_required">需要局域网权限</string>
+    <string name="local_network_settings">前往设置</string>
+    <string name="local_network_explanation">要通过 SSH 或 SFTP 连接此主机，请在应用设置中允许访问局域网，然后重新连接。</string>
 </resources>

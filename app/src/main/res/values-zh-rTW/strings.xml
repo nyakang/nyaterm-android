@@ -366,4 +366,7 @@
     <string name="nav_expand">展開導覽列</string>
     <string name="nav_collapse">收合導覽列</string>
     <string name="search_clear_query">清除搜尋</string>
+    <string name="local_network_required">需要區域網路權限</string>
+    <string name="local_network_settings">前往設定</string>
+    <string name="local_network_explanation">若要透過 SSH 或 SFTP 連線至此主機，請在應用程式設定中允許存取區域網路，然後重新連線。</string>
 </resources>

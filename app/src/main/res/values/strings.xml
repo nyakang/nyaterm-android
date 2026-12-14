@@ -372,4 +372,7 @@
     <string name="nav_expand">Expand navigation</string>
     <string name="nav_collapse">Collapse navigation</string>
     <string name="search_clear_query">Clear search</string>
+    <string name="local_network_required">Local network permission required</string>
+    <string name="local_network_settings">Open settings</string>
+    <string name="local_network_explanation">To connect to this host over SSH or SFTP, allow local network access in app settings, then reconnect.</string>
 </resources>

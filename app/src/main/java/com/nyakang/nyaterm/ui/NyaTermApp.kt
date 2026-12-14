@@ -52,6 +52,7 @@ fun NyaTermApp(
             }
         CompositionLocalProvider(LocalDensity provides scaledDensity) {
             SideEffect(onFirstCompositionReady)
+            LocalNetworkPermissionDialog()
             NyaTermDialog(
                 show = workspaceState.errorMessage != null,
                 title =

@@ -22,7 +22,7 @@ import com.nyakang.nyaterm.core.terminal.TofuHostKeyRepository
 internal class SshConnectionFactory(context: Context) {
     private val appContext = context.applicationContext
 
-    fun connect(
+    suspend fun connect(
         host: String,
         port: Int,
         identity: ResolvedSshIdentity,
@@ -118,6 +118,9 @@ internal class SshConnectionFactory(context: Context) {
                         proxy = JumpHostProxy(jump)
                         session.setProxy(proxy)
                     } finally { jumpIdentity.clearSensitiveData() }
+                } else {
+                    // Only this hop opens a socket on the device.
+                    requireLocalNetworkAccess(appContext, host)
                 }
                 session.connect(CONNECT_TIMEOUT_MS)
                 if (interactiveAuth.otpUsed) {
