@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
 data class TerminalSettings(
+    val commandOpacity: Int = 100,
     val textSize: Int = DEFAULT_TERMINAL_TEXT_SIZE,
     val showExtraKeys: Boolean = true,
     val colorMode: TerminalColorMode = TerminalColorMode.FOLLOW_APP,
@@ -38,6 +39,7 @@ class TerminalSettingsState internal constructor(
 ) {
     var value by mutableStateOf(
         TerminalSettings(
+            commandOpacity = preferences.getInt("command_opacity", 100).coerceIn(0, 100),
             textSize = preferences.getInt(KEY_TEXT_SIZE, DEFAULT_TERMINAL_TEXT_SIZE)
                 .coerceIn(MIN_TERMINAL_TEXT_SIZE, MAX_TERMINAL_TEXT_SIZE),
             showExtraKeys = preferences.getBoolean(KEY_SHOW_EXTRA_KEYS, true),
@@ -55,6 +57,12 @@ class TerminalSettingsState internal constructor(
         ),
     )
         private set
+
+    fun setCommandOpacity(percent: Int) {
+        require(percent in 0..100)
+        preferences.edit().putInt("command_opacity", percent).apply()
+        value = value.copy(commandOpacity = percent)
+    }
 
     fun setTextSize(textSize: Int) {
         val normalized = textSize.coerceIn(MIN_TERMINAL_TEXT_SIZE, MAX_TERMINAL_TEXT_SIZE)

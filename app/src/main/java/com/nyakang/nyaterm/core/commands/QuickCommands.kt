@@ -17,6 +17,7 @@ data class QuickCommand(
     val categoryId get() = fields.text("category_id").ifEmpty { null }
     val description get() = fields.text("description")
     val pinned get() = (fields["pinned"] as? JsonPrimitive)?.booleanOrNull == true
+    val directSend get() = (fields["direct_send"] as? JsonPrimitive)?.booleanOrNull == true
     val rawSend get() = (fields["raw_send"] as? JsonPrimitive)?.booleanOrNull == true
     val executionMode get() = fields.text("execution_mode").ifEmpty { "execute" }
     val sortOrder get() = (fields["sort_order"] as? JsonPrimitive)?.intOrNull ?: 0

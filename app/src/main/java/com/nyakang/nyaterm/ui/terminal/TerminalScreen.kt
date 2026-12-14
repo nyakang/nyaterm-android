@@ -73,7 +73,7 @@ internal fun TerminalScreen(
     var showCommands by remember(controller) { mutableStateOf(false) }
     if (showCommands && workspace != null) QuickCommandsSheet(commandLibrary, workspace, controller, session.id,
         listOfNotNull(hostName, "${session.launchSpec.destination}:${session.launchSpec.port}").joinToString(" · "),
-        session.status == TerminalSessionStatus.RUNNING, onManageCommands, { showCommands = false })
+        session.status == TerminalSessionStatus.RUNNING, onManageCommands, { showCommands = false }, terminalSettings.commandOpacity / 100f)
     var showTools by remember { mutableStateOf(false) }
     TerminalToolsDialog(showTools, controller, session.status == TerminalSessionStatus.RUNNING, { showTools = false })
     TerminalPasteDialog(controller, session.status == TerminalSessionStatus.RUNNING)

@@ -95,6 +95,8 @@ internal fun QuickCommandEditor(initial: QuickCommand, library: QuickCommandLibr
             NyaTermTextField(draft.command, { draft = draft.edit("command" to JsonPrimitive(it)) }, stringResource(R.string.qc_script), Modifier.fillMaxWidth().heightIn(min = 240.dp, max = 480.dp), enabled = !busy, singleLine = false)
             NyaTermTextButton(stringResource(R.string.qc_mode) + ": " + stringResource(if (draft.executionMode == "append") R.string.qc_append else if (draft.executionMode == "execute") R.string.qc_execute else R.string.qc_unavailable), { chooseMode = true }, enabled = !busy)
             NyaTermSwitchPreference(stringResource(R.string.qc_pin), "", draft.pinned, { if (!busy) draft = draft.edit("pinned" to JsonPrimitive(it)) }, Icons.Outlined.PushPin)
+            NyaTermSwitchPreference(stringResource(R.string.qc_direct), stringResource(R.string.qc_direct_hint), draft.directSend,
+                { if (!busy) draft = draft.edit("direct_send" to JsonPrimitive(it)) }, Icons.Outlined.Terminal)
             NyaTermSwitchPreference(stringResource(R.string.qc_raw), stringResource(R.string.qc_raw_hint), draft.rawSend,
                 { if (!busy) draft = draft.edit("raw_send" to JsonPrimitive(it)) }, Icons.Outlined.Terminal)
             if (draft.legacyShellParameters) NyaTermText(stringResource(R.string.qc_legacy), role = NyaTermTextRole.CAPTION)

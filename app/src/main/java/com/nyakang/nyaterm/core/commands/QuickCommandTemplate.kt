@@ -10,6 +10,12 @@ enum class QuickCommandIssue { EMPTY, MODE, SEGMENTED, PAUSE, TEMPLATE }
 object QuickCommandTemplate {
     private val token = Regex("\\{\\{(.*?)\\}\\}", RegexOption.DOT_MATCHES_ALL)
 
+    fun directPayload(command: QuickCommand): ByteArray? {
+        if (!command.directSend || issue(command) != null || variables(command).isNotEmpty()) return null
+        val text = expand(command, emptyMap())
+        return if (text.isEmpty()) null else payload(text, command.executionMode == "execute")
+    }
+
     fun variables(command: QuickCommand): List<QuickCommandVariable> {
         if (command.rawSend) return emptyList()
         if (command.legacyShellParameters) return CommandSnippet.parameters(command.command).map {

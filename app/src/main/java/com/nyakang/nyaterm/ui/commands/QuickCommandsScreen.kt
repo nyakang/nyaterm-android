@@ -126,6 +126,7 @@ internal fun QuickCommandList(
     library: QuickCommandLibrary,
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 16.dp,
+    opacity: Float = 1f,
     onSelect: (QuickCommand) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
@@ -154,7 +155,7 @@ internal fun QuickCommandList(
         LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomContentPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (commands.isEmpty()) item { NyaTermText(stringResource(R.string.qc_empty), Modifier.padding(16.dp)) }
             items(commands, key = { it.id }) { command ->
-                QuickCommandRow(command, library.categoryPath(command.categoryId)) { onSelect(command) }
+                QuickCommandRow(command, library.categoryPath(command.categoryId), opacity) { onSelect(command) }
             }
         }
     }
@@ -170,15 +171,18 @@ internal fun QuickCommandList(
 internal fun QuickCommandsSheet(
     library: QuickCommandLibrary, workspace: NyaTermWorkspaceViewModel,
     controller: TerminalSession, sessionId: String, target: String, connected: Boolean,
-    onManage: () -> Unit, onClose: () -> Unit,
+    onManage: () -> Unit, onClose: () -> Unit, opacity: Float = 1f,
 ) {
     var selected by remember(controller) { mutableStateOf<QuickCommand?>(null) }
+    var sent by remember(controller) { mutableStateOf(false) }
+    var failed by remember(controller) { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(controller) { keyboard?.hide() }
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = opacity),
+        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f * opacity),
         dragHandle = {
             Box(Modifier.padding(top = 8.dp, bottom = 4.dp).size(width = 32.dp, height = 4.dp)
                 .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)))
@@ -191,7 +195,20 @@ internal fun QuickCommandsSheet(
             }
             NyaTermText(target, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                 role = NyaTermTextRole.CAPTION, tone = NyaTermTextTone.SECONDARY, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            QuickCommandList(library, Modifier.weight(1f)) { selected = it }
+            if (failed) NyaTermText(stringResource(R.string.qc_disconnected), tone = NyaTermTextTone.ERROR)
+            QuickCommandList(library, Modifier.weight(1f), opacity = opacity) { command ->
+                val bytes = QuickCommandTemplate.directPayload(command)
+                if (bytes == null) {
+                    selected = command
+                } else if (!sent) {
+                    sent = connected && controller.sendQuickCommand(sessionId, bytes)
+                    failed = !sent
+                    if (sent) {
+                        workspace.recordQuickCommandUse(command.id)
+                        onClose()
+                    }
+                }
+            }
         }
     }
     selected?.let { command ->
@@ -216,10 +233,17 @@ private fun QuickCommandFilter(label: String, modifier: Modifier, onClick: () ->
 }
 
 @Composable
-private fun QuickCommandRow(command: QuickCommand, category: String, onClick: () -> Unit) {
+private fun CommandCard(opacity: Float, content: @Composable ColumnScope.() -> Unit) {
+    if (opacity == 1f) NyaTermCard(Modifier.fillMaxWidth(), content = content)
+    else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity)), content = content)
+}
+
+@Composable
+private fun QuickCommandRow(command: QuickCommand, category: String, opacity: Float, onClick: () -> Unit) {
     val tag = (command.fields["icon_tag"] as? JsonPrimitive)?.contentOrNull
     val unavailable = QuickCommandTemplate.issue(command) != null
-    NyaTermCard(Modifier.fillMaxWidth()) {
+    CommandCard(opacity) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {

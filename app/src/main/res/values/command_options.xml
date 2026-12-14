@@ -1,0 +1,5 @@
+<resources>
+    <string name="qc_direct">Send on tap</string>
+    <string name="qc_direct_hint">Skip preview for commands without parameters. Execute mode also sends Enter.</string>
+    <string name="qc_opacity">Command panel opacity</string>
+</resources>

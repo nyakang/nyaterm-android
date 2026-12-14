@@ -1,0 +1,5 @@
+<resources>
+    <string name="qc_direct">点击直接发送</string>
+    <string name="qc_direct_hint">无参数命令跳过预览。执行模式会同时发送回车。</string>
+    <string name="qc_opacity">命令面板不透明度</string>
+</resources>

@@ -61,6 +61,10 @@ internal fun InputPreferencesScreen(padding: PaddingValues, state: TerminalSetti
     val settings = state.value
     SettingsPage(padding, stringResource(R.string.settings_input), onBack) {
         NyaTermCard(Modifier.fillMaxWidth()) {
+            NyaTermChoicePreference(stringResource(R.string.qc_opacity),
+                items = (0..100 step 5).map { "$it%" }, selectedIndex = settings.commandOpacity / 5,
+                onSelectedIndexChange = { state.setCommandOpacity(it * 5) },
+                icon = Icons.Rounded.Palette, dismissLabel = stringResource(R.string.close))
             NyaTermSwitchPreference(stringResource(R.string.terminal_extra_keys), checked = settings.showExtraKeys,
                 onCheckedChange = state::setShowExtraKeys, icon = Icons.Rounded.Keyboard)
             NyaTermChoicePreference(stringResource(R.string.terminal_key_height),
