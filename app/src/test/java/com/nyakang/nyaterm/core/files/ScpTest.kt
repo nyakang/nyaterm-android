@@ -16,15 +16,19 @@ class ScpTest {
     @Test fun roundTripDropbear() = runBlocking {
         val fixture = System.getenv("NYATERM_DROPBEAR_FIXTURE")
         assumeNotNull(fixture)
-        val session = JSch().apply {
+        fun login() = JSch().apply {
             addIdentity("$fixture/id")
             setKnownHosts("$fixture/hosts")
         }.getSession("root", "127.0.0.1", 42392)
-        session.setConfig("StrictHostKeyChecking", "yes")
-        session.connect(5000)
-        ScpRemoteFileSystem(session).use { fs ->
-            val failure = runCatching { session.openChannel("sftp").connect(5000) }.exceptionOrNull()
-            assertTrue(failure.toString(), failure is Exception && subsystemUnavailable(failure))
+            .apply {
+                setConfig("StrictHostKeyChecking", "yes")
+                connect(5000)
+            }
+        val session = login()
+        val failure = runCatching { session.openChannel("sftp").connect(5000) }.exceptionOrNull()
+        session.disconnect()
+        assertTrue(failure.toString(), failure is Exception && subsystemUnavailable(failure))
+        ScpRemoteFileSystem(login()).use { fs ->
             fs.probe()
             val dir = fs.home().child(UUID.randomUUID().toString())
             fs.createDirectory(dir)

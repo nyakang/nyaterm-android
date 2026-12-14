@@ -308,7 +308,7 @@ internal class SftpRemoteFileSystem internal constructor(
             var result: RemoteFileSystem? = null
             try {
                 return withContext(Dispatchers.IO) {
-                    val session = SshConnectionFactory(context).connect(
+                    suspend fun login() = SshConnectionFactory(context).connect(
                         host = host.hostname,
                         port = host.port,
                         identity = identity,
@@ -316,6 +316,7 @@ internal class SftpRemoteFileSystem internal constructor(
                         connectionId = operation,
                         onHostKeyVerification = onHostKeyVerification,
                     )
+                    var session = login()
                     try {
                         val channel = session.openChannel("sftp") as ChannelSftp
                         try {
@@ -323,7 +324,10 @@ internal class SftpRemoteFileSystem internal constructor(
                         } catch (error: Exception) {
                             channel.disconnect()
                             currentCoroutineContext().ensureActive()
-                            if (!session.isConnected || !subsystemUnavailable(error)) throw error
+                            if (!subsystemUnavailable(error)) throw error
+                            // Dropbear can close the transport asynchronously after rejecting SFTP.
+                            session.disconnect()
+                            session = login()
                             val fallback = ScpRemoteFileSystem(session)
                             try {
                                 fallback.probe()
