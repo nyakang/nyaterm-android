@@ -119,7 +119,8 @@ internal fun RemoteEditorView(
                         view.invalidate()
                     }
                 }
-                view.isEditable = !state.saving && !state.loading && !doc.baseline.symbolicLink
+                view.isEditable = !state.saving && !state.loading &&
+                    !doc.baseline.symbolicLink && !doc.sanitizedReadOnly
                 view.isWordwrap = wordWrap
             } finally { view.applying = false }
         },

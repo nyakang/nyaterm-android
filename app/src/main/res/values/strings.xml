@@ -288,6 +288,24 @@
     <string name="agent_test_latency">%1$d ms</string>
     <string name="agent_test_model_required">Configure a model before testing the connection.</string>
     <string name="agent_api_key_remove_pending">Removed on save</string>
+    <string name="forward_restore_failed">Port forward on %1$d could not be restored. %2$s</string>
+    <string name="host_forward_saved_title">Saved port forwards</string>
+    <string name="host_forward_saved_summary">%1$d saved rules</string>
+    <string name="host_forward_add_hint">Saved rules are restored after the SSH shell connects. Session-only rules are not stored here.</string>
+    <string name="host_forward_enabled">Enabled</string>
+    <string name="host_forward_disabled">Disabled</string>
+    <string name="host_forward_family">Address family</string>
+    <string name="host_forward_ipv4">IPv4</string>
+    <string name="host_forward_ipv6">IPv6</string>
+    <string name="host_forward_dual">Dual stack</string>
+    <string name="host_forward_remote">Remote forwarding</string>
+    <string name="host_forward_public">Public bind</string>
+    <string name="host_forward_listen_port">Listen port</string>
+    <string name="host_forward_target_host">Target host</string>
+    <string name="host_forward_target_port">Target port</string>
+    <string name="host_forward_add">Add rule</string>
+    <string name="agent_allow_insecure_http">Allow local HTTP endpoints</string>
+    <string name="agent_allow_insecure_http_summary">Only loopback, private, ULA, link-local and locally resolved .local addresses are allowed. HTTP can expose API keys and prompts.</string>
 
     <string name="appearance">Appearance</string>
     <string name="interface_style">Interface style</string>

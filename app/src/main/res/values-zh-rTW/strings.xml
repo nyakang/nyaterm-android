@@ -369,4 +369,22 @@
     <string name="local_network_required">需要區域網路權限</string>
     <string name="local_network_settings">前往設定</string>
     <string name="local_network_explanation">若要透過 SSH 或 SFTP 連線至此主機，請在應用程式設定中允許存取區域網路，然後重新連線。</string>
+    <string name="agent_allow_insecure_http">允許區域網路 HTTP 節點</string>
+    <string name="agent_allow_insecure_http_summary">僅允許回環、私有網段、ULA、鏈路本地和解析到區域網路地址的 .local 主機。HTTP 可能暴露 API Key 和提示詞。</string>
+    <string name="forward_restore_failed">連接埠 %1$d 的轉發未能恢復。%2$s</string>
+    <string name="host_forward_saved_title">已儲存的連接埠轉發</string>
+    <string name="host_forward_saved_summary">%1$d 條已儲存規則</string>
+    <string name="host_forward_add_hint">SSH Shell 連線成功後會恢復這些規則，工作階段內的臨時規則不會儲存到這裡。</string>
+    <string name="host_forward_enabled">已啟用</string>
+    <string name="host_forward_disabled">已停用</string>
+    <string name="host_forward_family">地址族</string>
+    <string name="host_forward_ipv4">IPv4</string>
+    <string name="host_forward_ipv6">IPv6</string>
+    <string name="host_forward_dual">雙棧</string>
+    <string name="host_forward_remote">遠端轉發</string>
+    <string name="host_forward_public">公開監聽</string>
+    <string name="host_forward_listen_port">監聽連接埠</string>
+    <string name="host_forward_target_host">目標主機</string>
+    <string name="host_forward_target_port">目標連接埠</string>
+    <string name="host_forward_add">新增規則</string>
 </resources>

@@ -70,6 +70,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
         model: String,
         apiKey: String?,
         clearApiKey: Boolean = false,
+        allowInsecureHttp: Boolean = _state.value.provider.allowInsecureHttp,
     ) {
         runCatching {
             require(baseUrl.isNotBlank()) { "Base URL must not be blank" }
@@ -79,6 +80,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                     model = model,
                     newApiKey = apiKey,
                     clearApiKey = clearApiKey,
+                    allowInsecureHttp = allowInsecureHttp,
                 )
             _state.update {
                 it.copy(
@@ -144,6 +146,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
         model: String,
         apiKey: String?,
         clearApiKey: Boolean = false,
+        allowInsecureHttp: Boolean = _state.value.provider.allowInsecureHttp,
     ) {
         val current = _state.value
         if (current.isBusy || current.connectionTest.isTesting) return
@@ -174,6 +177,7 @@ class AgentViewModel(application: Application) : AndroidViewModel(application) {
                     latestProvider.copy(
                         baseUrl = normalizedBaseUrl,
                         model = normalizedModel,
+                        allowInsecureHttp = allowInsecureHttp,
                     )
                 val testApiKey =
                     apiKey?.trim()?.takeIf(String::isNotEmpty)

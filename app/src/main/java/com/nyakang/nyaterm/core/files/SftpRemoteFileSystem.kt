@@ -43,14 +43,21 @@ internal class SftpRemoteFileSystem internal constructor(
         entries.asSequence()
             .filterNot { it.filename == "." || it.filename == ".." }
             .map { entry ->
+                val entryPath = path.child(entry.filename)
+                val linkTargetIsDirectory = if (entry.attrs.isLink) {
+                    runCatching { channel.stat(entryPath.sftpLiteral()).isDir }.getOrNull()
+                } else {
+                    null
+                }
                 RemoteFileEntry(
                     name = entry.filename,
-                    path = path.child(entry.filename),
-                    isDirectory = entry.attrs.isDir,
+                    path = entryPath,
+                    isDirectory = entry.attrs.isDir || linkTargetIsDirectory == true,
                     isSymbolicLink = entry.attrs.isLink,
                     sizeBytes = entry.attrs.size,
                     modifiedTimeSeconds = entry.attrs.mTime.toLong(),
                     permissions = entry.attrs.permissions,
+                    linkTargetIsDirectory = linkTargetIsDirectory,
                 )
             }
             .sortedWith(
@@ -334,9 +341,11 @@ internal class SftpRemoteFileSystem internal constructor(
                             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                 throw cancelled
                             } catch (failure: Exception) {
-                                throw java.io.IOException(context.getString(com.nyakang.nyaterm.R.string.files_missing_sftp,
+                                Diagnostics.record(DiagnosticEvent.EXEC_FILE_FAILED, operation, failure)
+                                throw java.io.IOException(context.getString(com.nyakang.nyaterm.R.string.files_exec_probe_failed,
                                     failure.message.orEmpty()), failure)
                             }
+                            Diagnostics.record(DiagnosticEvent.EXEC_FILE_READY, operation)
                             result = fallback
                             return@withContext fallback
                         }

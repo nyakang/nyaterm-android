@@ -55,7 +55,9 @@ internal fun HostEditorCard(
     var auto by rememberSaveable(initialHost?.id) { mutableStateOf(initialHost?.startup?.enabled ?: false) }
     var script by rememberSaveable(initialHost?.id) { mutableStateOf(initialHost?.startup?.text.orEmpty()) }
     var seconds by rememberSaveable(initialHost?.id) { mutableStateOf((initialHost?.startup?.delaySeconds ?: 0).toString()) }
-    var repeatScript by rememberSaveable(initialHost?.id) { mutableStateOf(initialHost?.startup?.onReconnect ?: false) }
+    var repeatScript by rememberSaveable(initialHost?.id) {
+        mutableStateOf(initialHost?.startup?.onReconnect ?: com.nyakang.nyaterm.core.host.StartupScript().onReconnect)
+    }
     var separate by rememberSaveable(initialHost?.id) { mutableStateOf(initialHost?.startup?.separate ?: false) }
     var tmuxSession by rememberSaveable(initialHost?.id) { mutableStateOf(initialHost?.tmuxSession.orEmpty()) }
     var showJumpHosts by remember { mutableStateOf(false) }
@@ -101,6 +103,8 @@ internal fun HostEditorCard(
     var showAuthModeDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
     var showAuthSourceDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
     var showOtpDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
+    var showPortForwardDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
+    var portForwards by remember(editorKey) { mutableStateOf(initialHost?.portForwards.orEmpty()) }
 
     val authModes = buildList {
         add(SshAuthMode.PASSWORD)
@@ -259,6 +263,13 @@ internal fun HostEditorCard(
         onDismiss = { showIconDialog = false },
     )
 
+    PortForwardEditorDialog(
+        show = showPortForwardDialog,
+        rules = portForwards,
+        onRulesChanged = { portForwards = it },
+        onDismiss = { showPortForwardDialog = false },
+    )
+
     NyaTermCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -383,12 +394,16 @@ internal fun HostEditorCard(
             NyaTermText(stringResource(R.string.ssh_advanced), role = NyaTermTextRole.SECTION)
             NyaTermListItem(title = stringResource(R.string.ssh_jump_host), summary = stringResource(R.string.ssh_jump_hint),
                 trailingText = jumpHosts.firstOrNull { it.id == jumpHostId }?.name ?: stringResource(R.string.ssh_direct), onClick = { showJumpHosts = true })
+            NyaTermListItem(
+                title = stringResource(R.string.host_forward_saved_title),
+                summary = stringResource(R.string.host_forward_saved_summary, portForwards.size),
+                onClick = { showPortForwardDialog = true },
+            )
             StartupToggle(R.string.startup_enable, auto) { auto = it }
             if (auto) {
                 NyaTermTextField(script, { script = it }, stringResource(R.string.startup_script), Modifier.fillMaxWidth(), singleLine = false)
                 NyaTermTextField(seconds, { seconds = it }, stringResource(R.string.startup_delay), Modifier.fillMaxWidth())
                 StartupToggle(R.string.startup_retry, repeatScript) { repeatScript = it }
-                StartupToggle(R.string.startup_exec, separate) { separate = it }
             }
             NyaTermTextField(tmuxSession, { tmuxSession = it }, stringResource(R.string.ssh_tmux), Modifier.fillMaxWidth())
             NyaTermText(stringResource(R.string.ssh_tmux_hint), role = NyaTermTextRole.BODY_SMALL)
@@ -426,6 +441,7 @@ internal fun HostEditorCard(
                                 jumpHostId = jumpHostId,
                                 startup = com.nyakang.nyaterm.core.host.StartupScript(auto, script,
                                     seconds.toIntOrNull()?.takeIf { it in 0..60 } ?: 0, repeatScript, separate),
+                                portForwards = portForwards,
                                 tmuxSession = tmuxSession.takeIf { it.isNotEmpty() },
                                 auth = when (authMode) {
                                     SshAuthMode.PASSWORD -> SshAuthConfig(

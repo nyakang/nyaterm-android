@@ -21,6 +21,7 @@ data class HostProfile(
     val jumpHostId: String? = null,
     val tmuxSession: String? = null,
     val startup: StartupScript = StartupScript(),
+    val portForwards: List<PortForwardProfile> = emptyList(),
     val auth: SshAuthConfig = SshAuthConfig(),
 ) {
     init {
@@ -37,6 +38,11 @@ data class HostProfile(
             host = hostname,
             port = port,
             username = username,
-        ).copy(startup = startup, jumpHostId = jumpHostId, tmuxSession = tmuxSession)
+        ).copy(
+            startup = startup,
+            jumpHostId = jumpHostId,
+            tmuxSession = tmuxSession,
+            portForwards = portForwards,
+        )
     }
 }

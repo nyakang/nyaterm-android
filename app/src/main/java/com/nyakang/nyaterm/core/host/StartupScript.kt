@@ -7,7 +7,7 @@ data class StartupScript(
     val enabled: Boolean = false,
     val text: String = "",
     val delaySeconds: Int = 0,
-    val onReconnect: Boolean = false,
+    val onReconnect: Boolean = true,
     val separate: Boolean = false,
 ) {
     init {

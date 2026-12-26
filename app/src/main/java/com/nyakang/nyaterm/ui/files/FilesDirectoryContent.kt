@@ -1,6 +1,7 @@
 package com.nyakang.nyaterm.ui.files
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
@@ -152,12 +154,22 @@ internal fun FilesDirectoryContent(
                 title = (if (entry.path.value in selectedPaths) "✓ " else "") + entry.name,
                 summary = summary,
                 leadingContent = {
-                    NyaTermIcon(
-                        imageVector = remoteFileIcon(entry),
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = remoteFileIconTint(entry),
-                    )
+                    Box(Modifier.size(24.dp)) {
+                        NyaTermIcon(
+                            imageVector = remoteFileIcon(entry),
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = remoteFileIconTint(entry),
+                        )
+                        if (entry.isSymbolicLink && entry.linkTargetIsDirectory == true) {
+                            NyaTermIcon(
+                                imageVector = Icons.Outlined.Link,
+                                contentDescription = null,
+                                modifier = Modifier.size(11.dp).align(Alignment.BottomEnd),
+                                tint = remoteFileIconTint(entry).copy(alpha = 0.85f),
+                            )
+                        }
+                    }
                 },
                 onClick = { onEntryClick(entry) },
                 onLongClick = { onEntryLongClick(entry) },

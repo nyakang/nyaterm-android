@@ -213,9 +213,9 @@ internal class RemoteFilesWorkspace(
                 _state.value =
                     FilesUiState(
                         status = FilesConnectionStatus.CONNECTED,
-                        protocol = if (connectedFileSystem is ScpRemoteFileSystem) "SCP" else "SFTP",
+                        protocol = if (connectedFileSystem is ScpRemoteFileSystem) "SSH Exec" else "SFTP",
                         errorMessage = if (connectedFileSystem is ScpRemoteFileSystem)
-                            appContext.getString(R.string.files_missing_sftp, "SCP") else null,
+                            appContext.getString(R.string.files_missing_sftp, "SSH Exec") else null,
                         host = host,
                         connectedUsername = identity.username,
                         linkedSessionId = linkedSessionId,

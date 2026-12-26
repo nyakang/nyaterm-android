@@ -438,12 +438,6 @@ internal fun RemoteFilesScreen(
                             maxLines = 1,
                         )
                     }
-                    FilesPathBar(
-                        path = state.currentPath?.value.orEmpty(),
-                        canNavigateUp = state.currentPath?.parentOrNull() != null,
-                        onNavigateUp = filesWorkspace::navigateUp,
-                        onNavigatePath = filesWorkspace::navigateToInput,
-                    )
                     FilesBrowseTools(
                         hostKey =
                             "${state.host?.id}:${state.connectedUsername}@${state.host?.hostname}:${state.host?.port}",
@@ -462,6 +456,12 @@ internal fun RemoteFilesScreen(
                             confirmBatchDelete = true
                         },
                         enabled = !state.isOperationInProgress && !state.isLoadingDirectory,
+                    )
+                    FilesPathBar(
+                        path = state.currentPath?.value.orEmpty(),
+                        canNavigateUp = state.currentPath?.parentOrNull() != null,
+                        onNavigateUp = filesWorkspace::navigateUp,
+                        onNavigatePath = filesWorkspace::navigateToInput,
                     )
                 }
             }

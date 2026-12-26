@@ -35,4 +35,5 @@
     <string name="editor_error">編輯操作失敗</string>
     <string name="editor_drafts">編輯器草稿</string>
     <string name="editor_no_drafts">沒有未儲存的草稿</string>
+    <string name="editor_sanitized_readonly">已移除終端控制序列，原檔案未修改。請使用「另存為」建立清理後的副本。</string>
 </resources>

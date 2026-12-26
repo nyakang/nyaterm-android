@@ -169,6 +169,34 @@ class RemoteEditorControllerTest {
         }
     }
 
+    @Test fun sanitizedDocumentsAreReadOnlyUntilSaveAs() = runTest {
+        val directory = Files.createTempDirectory("sanitized-editor").toFile()
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val fs = FakeFs().also {
+            it.bytes = "before \u001b[31mred\u001b[0m".toByteArray()
+        }
+        val controller = RemoteEditorController(Connection(target, fs), directory, dispatcher, dispatcher)
+        try {
+            controller.open(target); advanceUntilIdle()
+            assertTrue(controller.state.value.document!!.sanitizedReadOnly)
+            assertEquals("before red", controller.state.value.document!!.text)
+            controller.edit("must stay unchanged", 0, 0, 0)
+            assertEquals("before red", controller.state.value.document!!.text)
+            controller.save(); advanceUntilIdle()
+            assertEquals(0, fs.writes)
+            assertTrue(controller.state.value.document!!.sanitizedReadOnly)
+
+            controller.save(newName = "cleaned.log"); advanceUntilIdle()
+            assertEquals("/cleaned.log", controller.state.value.target!!.path)
+            assertFalse(controller.state.value.document!!.sanitizedReadOnly)
+            assertFalse(controller.state.value.dirty)
+            assertEquals("before red", fs.bytes.toString(Charsets.UTF_8))
+        } finally {
+            controller.dispose()
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun rapidEditsTakeOneSnapshotAndSaveCapturesLastKeystroke() = runTest {
         val directory = Files.createTempDirectory("snapshots").toFile()
         val dispatcher = StandardTestDispatcher(testScheduler)

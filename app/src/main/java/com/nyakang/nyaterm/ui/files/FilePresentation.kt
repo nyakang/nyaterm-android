@@ -65,8 +65,9 @@ internal fun permissionString(permissions: Int): String =
     (permissions and 0x1FF).toString(8).padStart(3, '0')
 
 internal fun remoteFileIcon(entry: RemoteFileEntry): ImageVector {
-    if (entry.isSymbolicLink) return Icons.Outlined.Link
+    if (entry.isSymbolicLink && entry.linkTargetIsDirectory != true) return Icons.Outlined.Link
     if (entry.isDirectory) return Icons.Outlined.Folder
+    if (entry.isSymbolicLink && entry.linkTargetIsDirectory == true) return Icons.Outlined.Folder
 
     val baseName = entry.name.lowercase()
     val extension = baseName.takeIf { it.lastIndexOf('.') > 0 }?.substringAfterLast('.').orEmpty()
@@ -196,13 +197,15 @@ internal fun remoteFileIconTint(entry: RemoteFileEntry): Color {
 
     fun semantic(light: Long, dark: Long): Color = Color(if (darkTheme) dark else light)
 
-    if (entry.isSymbolicLink) {
+    if (entry.isSymbolicLink && entry.linkTargetIsDirectory != true) {
         return semantic(
             light = 0xFF0087A8,
             dark = 0xFF67E8F9,
         )
     }
-    if (entry.isDirectory) return nyaTermTextColor(NyaTermTextTone.ACCENT)
+    if (entry.isDirectory || entry.linkTargetIsDirectory == true) {
+        return semantic(0xFFF0A000, 0xFFFFC857)
+    }
 
     val baseName = entry.name.lowercase()
     val extension = baseName.takeIf { it.lastIndexOf('.') > 0 }?.substringAfterLast('.').orEmpty()

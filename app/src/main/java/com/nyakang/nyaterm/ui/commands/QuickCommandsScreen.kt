@@ -30,12 +30,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.text.TextStyle
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.commands.*
 import com.nyakang.nyaterm.core.terminal.TerminalSession
@@ -243,6 +247,11 @@ private fun CommandCard(opacity: Float, content: @Composable ColumnScope.() -> U
 private fun QuickCommandRow(command: QuickCommand, category: String, opacity: Float, onClick: () -> Unit) {
     val tag = (command.fields["icon_tag"] as? JsonPrimitive)?.contentOrNull
     val unavailable = QuickCommandTemplate.issue(command) != null
+    val primaryText = com.nyakang.nyaterm.ui.components.nyaTermTextColor(NyaTermTextTone.PRIMARY)
+    val outline = if (primaryText.luminance() > 0.5f) Color.Black else Color.White
+    val readableStyle = if (opacity <= 0f) {
+        TextStyle(shadow = Shadow(outline.copy(alpha = 0.95f), Offset.Zero, 3f))
+    } else null
     CommandCard(opacity) {
         Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -260,15 +269,18 @@ private fun QuickCommandRow(command: QuickCommand, category: String, opacity: Fl
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    NyaTermText(command.label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    NyaTermText(command.label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        textStyle = readableStyle)
                     if (command.pinned) NyaTermIcon(Icons.Outlined.PushPin, stringResource(R.string.qc_pin), Modifier.size(16.dp), tone = NyaTermTextTone.SECONDARY)
                 }
                 if (command.description.isNotBlank()) NyaTermText(command.description.replace('\n', ' '),
-                    role = NyaTermTextRole.BODY_SMALL, tone = NyaTermTextTone.SECONDARY, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    role = NyaTermTextRole.BODY_SMALL, tone = NyaTermTextTone.SECONDARY, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, textStyle = readableStyle)
                 val metadata = listOfNotNull(category.takeIf { it.isNotBlank() },
                     if (unavailable) stringResource(R.string.qc_unavailable) else null).joinToString(" · ")
                 if (metadata.isNotEmpty()) NyaTermText(metadata, role = NyaTermTextRole.CAPTION,
-                    tone = if (unavailable) NyaTermTextTone.ERROR else NyaTermTextTone.SECONDARY, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    tone = if (unavailable) NyaTermTextTone.ERROR else NyaTermTextTone.SECONDARY, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, textStyle = readableStyle)
             }
         }
     }

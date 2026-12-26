@@ -45,6 +45,12 @@ class HostRepository(context: Context) {
                                 startup = item.optNullableString("startup")?.let {
                                     kotlinx.serialization.json.Json.decodeFromString(StartupScript.serializer(), it)
                                 } ?: StartupScript(),
+                                portForwards = item.optNullableString("port_forwards")?.let {
+                                    kotlinx.serialization.json.Json.decodeFromString(
+                                        kotlinx.serialization.builtins.ListSerializer(PortForwardProfile.serializer()),
+                                        it,
+                                    )
+                                } ?: emptyList(),
                                 tmuxSession = item.optNullableString("tmux_session"),
                                 auth =
                                     item.optJSONObject("auth")?.toAuthConfig() ?: SshAuthConfig(),
@@ -89,6 +95,13 @@ class HostRepository(context: Context) {
                     .put("protocol", host.protocol.name)
                     .put("jump_host_id", host.jumpHostId)
                     .put("startup", kotlinx.serialization.json.Json.encodeToString(StartupScript.serializer(), host.startup))
+                    .put(
+                        "port_forwards",
+                        kotlinx.serialization.json.Json.encodeToString(
+                            kotlinx.serialization.builtins.ListSerializer(PortForwardProfile.serializer()),
+                            host.portForwards,
+                        ),
+                    )
                     .put("tmux_session", host.tmuxSession)
                     .also { item ->
                         host.category?.takeIf(String::isNotBlank)?.let {

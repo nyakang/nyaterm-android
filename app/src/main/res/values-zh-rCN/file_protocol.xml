@@ -1,5 +1,6 @@
 <resources>
-    <string name="files_missing_sftp">SFTP 不可用，OpenWrt 可安装 openssh-sftp-server。%1$s</string>
+    <string name="files_missing_sftp">SFTP 不可用，已使用 SSH Exec 文件后端。%1$s</string>
+    <string name="files_exec_probe_failed">SFTP 不可用，SSH Exec 文件后端初始化失败。%1$s</string>
     <string name="files_bad_link">无法解析链接，请检查目标是否存在、是否循环或权限不足。%1$s</string>
     <string name="files_auth_error">SSH 认证失败</string>
     <string name="files_timeout_error">连接超时</string>

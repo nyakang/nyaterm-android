@@ -21,15 +21,22 @@ class EditorByteSink : ByteArrayOutputStream() {
 }
 
 object EditorTextCodec {
-    data class Decoded(val text: String, val bom: Boolean)
+    data class Decoded(
+        val text: String,
+        val bom: Boolean,
+        val sanitized: Boolean = false,
+        val removedControlCount: Int = 0,
+    )
+
     fun decode(bytes: ByteArray): Decoded {
         require(bytes.size <= EDITOR_MAX_BYTES) { "File exceeds 2 MiB" }
         val bom = bytes.size >= 3 && bytes[0] == 0xef.toByte() && bytes[1] == 0xbb.toByte() && bytes[2] == 0xbf.toByte()
         val text = Charsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
             .decode(ByteBuffer.wrap(bytes, if (bom) 3 else 0, bytes.size - if (bom) 3 else 0)).toString()
-        require(text.none { it == '\u0000' || (it.code < 32 && it !in "\t\r\n\u000c") }) { "Not a UTF-8 text file" }
-        return Decoded(text, bom)
+        require('\u0000' !in text) { "File contains binary data" }
+        val cleaned = stripTerminalControls(text)
+        return Decoded(cleaned.text, bom, cleaned.changed, cleaned.removed)
     }
     fun encode(text: String, bom: Boolean): ByteArray {
         val encoded = Charsets.UTF_8.newEncoder().onMalformedInput(CodingErrorAction.REPORT)
@@ -39,6 +46,69 @@ object EditorTextCodec {
         require(result.size <= EDITOR_MAX_BYTES) { "File exceeds 2 MiB" }
         return result
     }
+
+    private data class CleanedText(val text: String, val changed: Boolean, val removed: Int)
+
+    private fun stripTerminalControls(text: String): CleanedText {
+        val output = StringBuilder(text.length)
+        var state = State.NORMAL
+        var changed = false
+        var removed = 0
+        var index = 0
+        while (index < text.length) {
+            val char = text[index]
+            when (state) {
+                State.NORMAL -> when {
+                    char == '\u001b' -> {
+                        state = State.ESC
+                        changed = true
+                        removed++
+                    }
+                    char == '\u009b' -> {
+                        state = State.CSI
+                        changed = true
+                        removed++
+                    }
+                    char == '\u0090' || char == '\u009d' ||
+                        char == '\u009e' || char == '\u009f' -> {
+                        state = State.STRING
+                        changed = true
+                        removed++
+                    }
+                    char == '\u009c' -> {
+                        changed = true
+                        removed++
+                    }
+                    (char.code < 32 && char !in "\t\r\n\u000c") || char.code == 0x7f -> {
+                        changed = true
+                        removed++
+                    }
+                    char.code in 0x80..0x9f -> {
+                        changed = true
+                        removed++
+                    }
+                    else -> output.append(char)
+                }
+                State.ESC -> when (char) {
+                    '[' -> state = State.CSI
+                    ']', 'P', '^', '_' -> state = State.STRING
+                    else -> state = State.NORMAL
+                }
+                State.CSI -> if (char.code in 0x40..0x7e) state = State.NORMAL
+                State.STRING -> when {
+                    char == '\u0007' -> state = State.NORMAL
+                    char == '\u009c' -> state = State.NORMAL
+                    char == '\u001b' -> state = State.STRING_ESC
+                    else -> Unit
+                }
+                State.STRING_ESC -> state = if (char == '\\') State.NORMAL else State.STRING
+            }
+            index++
+        }
+        return CleanedText(output.toString(), changed, removed)
+    }
+
+    private enum class State { NORMAL, ESC, CSI, STRING, STRING_ESC }
 }
 
 fun editorDigest(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
@@ -88,4 +158,5 @@ data class EditorDraft(
     val scrollX: Int = 0,
     val scrollY: Int = 0,
     val uncertain: Boolean = false,
+    val sanitizedReadOnly: Boolean = false,
 )

@@ -26,6 +26,20 @@ class EditorDocumentTest {
         assertTrue(runCatching { sink.write(1) }.isFailure)
         assertEquals(EDITOR_MAX_BYTES, sink.size())
     }
+    @Test fun stripsTerminalSequencesButPreservesTextLayout() {
+        val decoded = EditorTextCodec.decode(
+            "hello \u001b[31mred\u001b[0m\u001b]8;;https://example.test\u0007link\u001b]8;;\u0007\u000f\r\n".toByteArray()
+        )
+        assertEquals("hello redlink\r\n", decoded.text)
+        assertTrue(decoded.sanitized)
+        assertTrue(decoded.removedControlCount >= 3)
+    }
+
+    @Test fun stripsC1AnsiControlSequences() {
+        val decoded = EditorTextCodec.decode("before\u009b31mred\u009b0mafter".toByteArray())
+        assertEquals("beforeredafter", decoded.text)
+        assertTrue(decoded.sanitized)
+    }
     @Test fun draftSurvivesRestartPreservesIdentityAndDeletesAtomically() {
         val root = Files.createTempDirectory("editor-drafts").toFile()
         try {

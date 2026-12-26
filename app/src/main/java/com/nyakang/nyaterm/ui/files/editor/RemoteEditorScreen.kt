@@ -65,7 +65,9 @@ internal fun RemoteEditorScreen(
     var confirmReload by rememberSaveable(id) { mutableStateOf(false) }
     var exitAfterSave by rememberSaveable(id) { mutableStateOf(false) }
     val doc = state.document
-    val editable = doc != null && !doc.baseline.symbolicLink && !state.saving && !state.loading
+    val editable = doc != null && !doc.baseline.symbolicLink && !doc.sanitizedReadOnly &&
+        !state.saving && !state.loading
+    val canSaveAs = doc != null && !doc.baseline.symbolicLink && !state.saving && !state.loading
     val background =
         if (LocalUiStyle.current == UiStyle.MIUIX) MiuixTheme.colorScheme.surface
         else MaterialTheme.colorScheme.surface
@@ -165,6 +167,12 @@ internal fun RemoteEditorScreen(
                 stringResource(R.string.editor_link_readonly),
                 modifier = Modifier.padding(8.dp),
             )
+        if (doc?.sanitizedReadOnly == true)
+            NyaTermText(
+                stringResource(R.string.editor_sanitized_readonly),
+                modifier = Modifier.padding(8.dp),
+                tone = NyaTermTextTone.ERROR,
+            )
         state.failedSaveAsPath?.let { path ->
             NyaTermText(stringResource(R.string.editor_save_as_failed, path),
                 modifier = Modifier.padding(8.dp), tone = NyaTermTextTone.ERROR)
@@ -203,7 +211,7 @@ internal fun RemoteEditorScreen(
                     newName = ""
                     saveAs = true
                 },
-                enabled = editable,
+                enabled = canSaveAs,
             )
             NyaTermTextButton(
                 stringResource(R.string.editor_reload),

@@ -1,6 +1,7 @@
 package com.nyakang.nyaterm.core.agent
 
 import com.sun.net.httpserver.HttpServer
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -9,6 +10,42 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentHttpTransportTest {
+    @Test fun localHttpAddressClassificationAcceptsUlaAndLocalNames() {
+        val client = OpenAiCompatibleAgentClient()
+        val ula = InetAddress.getByName("fd12:3456:789a::1")
+        assertTrue(client.isLocalNetworkAddress(InetAddress.getByName("127.0.0.1")))
+        assertTrue(client.isLocalNetworkAddress(ula))
+        assertEquals(listOf(ula), client.resolveLocalNetworkHost("[Router.Local].") { host ->
+            assertEquals("router.local", host)
+            listOf(ula)
+        })
+    }
+
+    @Test fun localHttpRejectsMixedPublicAndPrivateDnsResults() {
+        val client = OpenAiCompatibleAgentClient()
+        val privateAddress = InetAddress.getByName("192.168.1.20")
+        val publicAddress = InetAddress.getByName("198.51.100.20")
+        assertTrue(client.isLocalNetworkAddress(privateAddress))
+        assertFalse(client.isLocalNetworkAddress(publicAddress))
+        assertThrows(IllegalArgumentException::class.java) {
+            client.resolveLocalNetworkHost("router.local") { listOf(privateAddress, publicAddress) }
+        }
+    }
+
+    @Test fun localHttpRequiresExplicitOptIn() {
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                OpenAiCompatibleAgentClient().complete(
+                    AgentProviderSettings(baseUrl = "http://127.0.0.1:1", model = "test"),
+                    null,
+                    listOf(AgentMessage(role = AgentMessageRole.USER, text = "test")),
+                    AgentTerminalContext("test", "test", "localhost", null, ""),
+                    {},
+                )
+            }
+        }
+    }
+
     @Test
     fun cancellationClosesAResponseThatNeverFinishes() = runBlocking {
         for (sendHeaders in listOf(false, true)) {
@@ -138,7 +175,7 @@ class AgentHttpTransportTest {
             withTimeout(5000) {
                 try {
                     OpenAiCompatibleAgentClient().complete(
-                        AgentProviderSettings(baseUrl = "http://127.0.0.1:${server.address.port}", model = "test"),
+                        AgentProviderSettings(baseUrl = "http://127.0.0.1:${server.address.port}", model = "test", allowInsecureHttp = true),
                         null, listOf(AgentMessage(role = AgentMessageRole.USER, text = "pwd")),
                         AgentTerminalContext("test", "test", "localhost", null, ""), {})
                     fail("Oversized tool arguments must not produce a proposal")

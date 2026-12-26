@@ -46,6 +46,7 @@ import com.nyakang.nyaterm.ui.components.NyaTermPageHeader
 import com.nyakang.nyaterm.ui.components.NyaTermPrimaryButton
 import com.nyakang.nyaterm.ui.components.NyaTermSecondaryButton
 import com.nyakang.nyaterm.ui.components.NyaTermSettingsPageFrame
+import com.nyakang.nyaterm.ui.components.NyaTermSwitchPreference
 import com.nyakang.nyaterm.ui.components.NyaTermText
 import com.nyakang.nyaterm.ui.components.NyaTermTextButton
 import com.nyakang.nyaterm.ui.components.NyaTermTextField
@@ -65,13 +66,15 @@ internal fun AgentSettingsScreen(
     var apiKey by remember { mutableStateOf("") }
     var clearApiKey by remember { mutableStateOf(false) }
     var editingApiKey by remember { mutableStateOf(!provider.hasApiKey) }
+    var allowInsecureHttp by remember { mutableStateOf(provider.allowInsecureHttp) }
 
-    LaunchedEffect(provider.baseUrl, provider.model, provider.apiKeySecretId) {
+    LaunchedEffect(provider.baseUrl, provider.model, provider.apiKeySecretId, provider.allowInsecureHttp) {
         baseUrl = provider.baseUrl
         model = provider.model
         apiKey = ""
         clearApiKey = false
         editingApiKey = !provider.hasApiKey
+        allowInsecureHttp = provider.allowInsecureHttp
     }
 
     val normalizedBaseUrl = baseUrl.trim().trimEnd('/')
@@ -79,7 +82,8 @@ internal fun AgentSettingsScreen(
         normalizedBaseUrl != provider.baseUrl ||
             model.trim() != provider.model ||
             apiKey.isNotBlank() ||
-            clearApiKey
+            clearApiKey ||
+            allowInsecureHttp != provider.allowInsecureHttp
     val providerValid = normalizedBaseUrl.isNotBlank() && model.trim().isNotBlank()
     val providerInteractionEnabled = !state.isBusy && !state.connectionTest.isTesting
 
@@ -306,6 +310,7 @@ internal fun AgentSettingsScreen(
                                         model = model,
                                         apiKey = apiKey.takeIf(String::isNotBlank),
                                         clearApiKey = clearApiKey,
+                                        allowInsecureHttp = allowInsecureHttp,
                                     )
                                 },
                                 modifier = Modifier.weight(1f),
@@ -319,6 +324,7 @@ internal fun AgentSettingsScreen(
                                         model = model,
                                         apiKey = apiKey.takeIf(String::isNotBlank),
                                         clearApiKey = clearApiKey,
+                                        allowInsecureHttp = allowInsecureHttp,
                                     )
                                 },
                                 modifier = Modifier.weight(1f),
@@ -330,6 +336,20 @@ internal fun AgentSettingsScreen(
 
                         AgentConnectionTestStatus(state.connectionTest)
                     }
+
+                    NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                    NyaTermSwitchPreference(
+                        title = stringResource(R.string.agent_allow_insecure_http),
+                        summary = stringResource(R.string.agent_allow_insecure_http_summary),
+                        checked = allowInsecureHttp,
+                        onCheckedChange = {
+                            if (providerInteractionEnabled) {
+                                allowInsecureHttp = it
+                                agentViewModel.clearConnectionTest()
+                            }
+                        },
+                        icon = Icons.Rounded.Security,
+                    )
                 }
             }
 

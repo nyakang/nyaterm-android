@@ -11,6 +11,7 @@ data class TerminalLaunchSpec(
     val username: String? = null,
     val jumpHostId: String? = null,
     val startup: com.nyakang.nyaterm.core.host.StartupScript = com.nyakang.nyaterm.core.host.StartupScript(),
+    val portForwards: List<com.nyakang.nyaterm.core.host.PortForwardProfile> = emptyList(),
     val tmuxSession: String? = null,
 ) {
     val destination: String

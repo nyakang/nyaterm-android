@@ -30,6 +30,7 @@
     <string name="editor_conflict_message">远端内容或属性与打开时不同。可重新加载、另存为新文件，或确认覆盖该版本。</string>
     <string name="editor_reload_message">重新加载会用当前远端文件替换本地修改，并删除此草稿。是否继续？</string>
     <string name="editor_link_readonly">符号链接：只读</string>
+    <string name="editor_sanitized_readonly">已移除终端控制序列，原文件未修改。请使用“另存为”创建清理后的副本。</string>
     <string name="editor_uncertain">上次保存结果尚未确认，草稿已保留。请重新连接并核对远端文件后再保存。</string>
     <string name="editor_init_failed">编辑器初始化失败</string>
     <string name="editor_error">编辑操作失败</string>

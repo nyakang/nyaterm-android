@@ -84,11 +84,12 @@ fun NyaTermText(
     fontFamily: FontFamily? = null,
     fontSize: TextUnit = TextUnit.Unspecified,
     lineHeight: TextUnit = TextUnit.Unspecified,
+    textStyle: TextStyle? = null,
     textAlign: TextAlign? = null,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
 ) {
-    val style = nyaTermTextStyle(role)
+    val style = nyaTermTextStyle(role).merge(textStyle ?: TextStyle.Default)
     val resolvedColor = color ?: nyaTermTextColor(tone)
 
     if (LocalUiStyle.current == UiStyle.MIUIX) {

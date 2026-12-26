@@ -35,6 +35,7 @@ data class RemoteFileEntry(
     val sizeBytes: Long,
     val modifiedTimeSeconds: Long,
     val permissions: Int,
+    val linkTargetIsDirectory: Boolean? = null,
 )
 
 data class RemoteFileAttributes(

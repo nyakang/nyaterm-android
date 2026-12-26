@@ -1,5 +1,6 @@
 <resources>
-    <string name="files_missing_sftp">SFTP unavailable. On OpenWrt, install openssh-sftp-server. %1$s</string>
+    <string name="files_missing_sftp">SFTP unavailable. Using the SSH Exec file backend. %1$s</string>
+    <string name="files_exec_probe_failed">SFTP is unavailable and the SSH Exec file backend could not initialize. %1$s</string>
     <string name="files_bad_link">Cannot resolve link. Check for a missing target, loop or insufficient permissions. %1$s</string>
     <string name="files_auth_error">SSH authentication failed</string>
     <string name="files_timeout_error">Connection timed out</string>

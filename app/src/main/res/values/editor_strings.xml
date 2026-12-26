@@ -30,6 +30,7 @@
     <string name="editor_conflict_message">The remote contents or attributes changed since this document was loaded. Reload, save as a new file, or explicitly overwrite that version.</string>
     <string name="editor_reload_message">Reloading replaces local changes with the current remote file and removes this draft. Continue?</string>
     <string name="editor_link_readonly">Symbolic link — read only</string>
+    <string name="editor_sanitized_readonly">Terminal control sequences were removed. The original file is unchanged. Use Save As to create a cleaned copy.</string>
     <string name="editor_uncertain">The last save could not be verified. Your draft is retained. Reconnect and check the remote file before saving again.</string>
     <string name="editor_init_failed">Editor initialization failed</string>
     <string name="editor_error">Editor operation failed</string>

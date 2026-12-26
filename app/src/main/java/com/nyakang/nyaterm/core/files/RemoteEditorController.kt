@@ -82,7 +82,16 @@ internal class RemoteEditorController(
                     val snapshot = fs.readEditorSnapshot(RemotePath(target.path))
                     check(workspace.isEditorConnectionCurrent(target, fs)) { "Connection changed while opening file" }
                     val decoded = EditorTextCodec.decode(snapshot.bytes)
-                    _state.value = _state.value.copy(document = EditorDraft(id, target, decoded.text, decoded.bom, snapshot.baseline))
+                    _state.value = _state.value.copy(
+                        document = EditorDraft(
+                            id,
+                            target,
+                            decoded.text,
+                            decoded.bom,
+                            snapshot.baseline,
+                            sanitizedReadOnly = decoded.sanitized,
+                        ),
+                    )
                 }
                 _state.value = _state.value.copy(loading = false, revision = 1)
             } catch (e: Exception) { fail(e) }
@@ -141,7 +150,7 @@ internal class RemoteEditorController(
     fun contentChanged(owner: Any) {
         val state = _state.value
         if (snapshotOwner !== owner || snapshotId != state.id || state.loading || state.saving) return
-        if (state.document == null || state.document.baseline.symbolicLink) return
+        if (state.document == null || state.document.baseline.symbolicLink || state.document.sanitizedReadOnly) return
         snapshotPending = true
         _state.value = state.copy(dirty = true, editVersion = state.editVersion + 1, error = null)
         snapshotJob?.cancel()
@@ -167,7 +176,7 @@ internal class RemoteEditorController(
     fun edit(text: String, selection: Int, scrollX: Int, scrollY: Int) {
         val state = _state.value
         val document = state.document ?: return
-        if (state.saving || state.loading || document.baseline.symbolicLink) return
+        if (state.saving || state.loading || document.baseline.symbolicLink || document.sanitizedReadOnly) return
         _state.value = state.copy(document = document.copy(text = text, selection = selection, scrollX = scrollX, scrollY = scrollY),
             dirty = state.dirty || text != document.text, editVersion = state.editVersion + 1, error = null)
         scheduleDraft()
@@ -258,7 +267,14 @@ internal class RemoteEditorController(
                 draftJob?.cancel()
                 if (document != null) disk { store.delete(document.id); _drafts.value = store.summaries() }
                 snapshotPending = false
-                _state.value = _state.value.copy(document = EditorDraft(document?.id ?: _state.value.id, target, text.text, text.bom, snapshot.baseline),
+                _state.value = _state.value.copy(document = EditorDraft(
+                    document?.id ?: _state.value.id,
+                    target,
+                    text.text,
+                    text.bom,
+                    snapshot.baseline,
+                    sanitizedReadOnly = text.sanitized,
+                ),
                     dirty = false, loading = false, failedSaveAsPath = null, revision = _state.value.revision + 1)
             } catch (e: Exception) { fail(e) }
         }
@@ -268,7 +284,7 @@ internal class RemoteEditorController(
         if (!captureSnapshot()) return
         val state = _state.value
         val doc = state.document ?: return
-        if (state.saving || state.loading || doc.baseline.symbolicLink) return
+        if (state.saving || state.loading || doc.baseline.symbolicLink || (doc.sanitizedReadOnly && newName == null)) return
         val expected = if (overwriteConflict) state.conflict?.baseline ?: return else doc.baseline
         // Confirmation applies to the exact version presented, not to future changes.
         if (overwriteConflict) _state.value = state.copy(document = doc.copy(baseline = expected))
@@ -306,7 +322,12 @@ internal class RemoteEditorController(
                     is EditorSaveResult.Saved -> {
                         check(result.snapshot.baseline.sha256 == editorDigest(bytes)) { "Saved contents could not be verified" }
                         disk { store.delete(doc.id); _drafts.value = store.summaries() }
-                        _state.value = _state.value.copy(document = doc.copy(target = savedTarget, baseline = result.snapshot.baseline, uncertain = false),
+                        _state.value = _state.value.copy(document = doc.copy(
+                            target = savedTarget,
+                            baseline = result.snapshot.baseline,
+                            uncertain = false,
+                            sanitizedReadOnly = false,
+                        ),
                             target = savedTarget, dirty = false, saving = false, exitReady = exitAfter)
                         workspace.refresh()
                     }

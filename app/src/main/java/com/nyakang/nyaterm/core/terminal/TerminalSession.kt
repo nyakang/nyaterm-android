@@ -524,6 +524,8 @@ internal class TerminalSession(
                 channel.connect(SshConnectionFactory.CONNECT_TIMEOUT_MS)
                 if (transportEnded()) return@launch
 
+                restoreConfiguredPortForwards()
+
                 if (!reportRunning()) return@launch
                 Diagnostics.record(DiagnosticEvent.SHELL_STARTED, snapshot.id)
                 launchWriter(output)
@@ -565,6 +567,29 @@ internal class TerminalSession(
                 Diagnostics.record(DiagnosticEvent.WRITE_FAILED, snapshot.id, error)
                 finishTransport(TerminalSessionStatus.FAILED,
                     errorMessage = error.message ?: error.javaClass.simpleName)
+            }
+        }
+    }
+
+    private suspend fun restoreConfiguredPortForwards() {
+        snapshot.launchSpec.portForwards.filter { it.enabled }.forEach { profile ->
+            if (transportEnded()) return
+            try {
+                addPortForward(profile.runtime())
+            } catch (error: Exception) {
+                Diagnostics.record(DiagnosticEvent.PORT_FORWARD_FAILED, snapshot.id, error,
+                    fields = mapOf(DiagnosticField.PORT to profile.listenPort.toLong()))
+                withContext(Dispatchers.Main) {
+                    android.widget.Toast.makeText(
+                        appContext,
+                        appContext.getString(
+                            com.nyakang.nyaterm.R.string.forward_restore_failed,
+                            profile.listenPort,
+                            error.message.orEmpty(),
+                        ),
+                        android.widget.Toast.LENGTH_LONG,
+                    ).show()
+                }
             }
         }
     }
