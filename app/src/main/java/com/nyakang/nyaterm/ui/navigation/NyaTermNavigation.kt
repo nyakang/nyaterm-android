@@ -21,10 +21,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,7 +50,10 @@ import com.nyakang.nyaterm.ui.agent.AgentSettingsScreen
 import com.nyakang.nyaterm.ui.agent.AgentViewModel
 import com.nyakang.nyaterm.ui.commands.QuickCommandsScreen
 import com.nyakang.nyaterm.ui.components.NyaTermAppShell
+import com.nyakang.nyaterm.ui.components.NyaTermDialog
 import com.nyakang.nyaterm.ui.components.NyaTermNavigationItem
+import com.nyakang.nyaterm.ui.components.NyaTermText
+import com.nyakang.nyaterm.ui.components.NyaTermTextRole
 import com.nyakang.nyaterm.ui.files.RemoteFilesScreen
 import com.nyakang.nyaterm.ui.files.editor.RemoteEditorScreen
 import com.nyakang.nyaterm.ui.hosts.HostsScreen
@@ -555,40 +555,23 @@ internal fun NyaTermScaffold(
         }
 
         hostKeyVerificationRequest?.let { request ->
-            AlertDialog(
-                onDismissRequest = {
+            NyaTermDialog(
+                show = true,
+                title = stringResource(R.string.host_key_verify_title),
+                confirmLabel = stringResource(R.string.host_key_trust_connect),
+                dismissLabel = stringResource(R.string.close),
+                onConfirm = {
+                    sessionViewModel.respondHostKeyVerification(request.requestId, true)
+                },
+                onDismiss = {
                     sessionViewModel.respondHostKeyVerification(request.requestId, false)
                 },
-                title = {
-                    Text(stringResource(R.string.host_key_verify_title))
-                },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(R.string.host_key_verify_summary))
-                        Text(request.hostIdentifier)
-                        Text(request.keyType)
-                        Text(request.fingerprintSha256)
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            sessionViewModel.respondHostKeyVerification(request.requestId, true)
-                        }
-                    ) {
-                        Text(stringResource(R.string.host_key_trust_connect))
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            sessionViewModel.respondHostKeyVerification(request.requestId, false)
-                        }
-                    ) {
-                        Text(stringResource(R.string.close))
-                    }
-                },
-            )
+            ) {
+                NyaTermText(stringResource(R.string.host_key_verify_summary))
+                NyaTermText(request.hostIdentifier, role = NyaTermTextRole.BODY_SMALL)
+                NyaTermText(request.keyType, role = NyaTermTextRole.BODY_SMALL)
+                NyaTermText(request.fingerprintSha256, role = NyaTermTextRole.BODY_SMALL)
+            }
         }
     }
 }

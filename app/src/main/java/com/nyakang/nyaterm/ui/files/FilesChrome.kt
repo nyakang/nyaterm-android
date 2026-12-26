@@ -1,29 +1,21 @@
 package com.nyakang.nyaterm.ui.files
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.UploadFile
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -34,6 +26,8 @@ import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.files.RemoteFileEntry
 import com.nyakang.nyaterm.ui.components.NyaTermDialog
 import com.nyakang.nyaterm.ui.components.NyaTermDropdownMenu
+import com.nyakang.nyaterm.ui.components.NyaTermAddIcon
+import com.nyakang.nyaterm.ui.components.NyaTermFab
 import com.nyakang.nyaterm.ui.components.NyaTermHorizontalDivider
 import com.nyakang.nyaterm.ui.components.NyaTermListItem
 import com.nyakang.nyaterm.ui.components.NyaTermTextField
@@ -123,27 +117,8 @@ internal fun FilesCreateFab(
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .size(58.dp)
-                .background(
-                    if (enabled) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.surfaceContainerHighest,
-                    CircleShape,
-                )
-                .clickable(enabled = enabled) { expanded = true },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Add,
-                contentDescription = stringResource(R.string.files_create),
-                modifier = Modifier.size(30.dp),
-                tint = if (enabled) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                },
-            )
+        NyaTermFab(onClick = { expanded = true }, enabled = enabled) {
+            NyaTermAddIcon(stringResource(R.string.files_create), enabled = enabled)
         }
         NyaTermDropdownMenu(
             expanded = expanded,

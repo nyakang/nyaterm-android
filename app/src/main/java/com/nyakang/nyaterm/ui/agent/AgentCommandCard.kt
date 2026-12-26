@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +32,8 @@ import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.agent.AgentCommandProposal
 import com.nyakang.nyaterm.core.agent.AgentCommandRisk
 import com.nyakang.nyaterm.core.agent.AgentCommandStatus
+import com.nyakang.nyaterm.ui.components.NyaTermPrimaryButton
+import com.nyakang.nyaterm.ui.components.NyaTermSecondaryButton
 
 @Composable
 internal fun AgentCommandCard(
@@ -129,20 +129,21 @@ internal fun AgentCommandCard(
                 AgentCommandStatus.PENDING -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        TextButton(onClick = onReject, enabled = enabled) {
-                            Text(stringResource(R.string.agent_reject_command))
-                        }
-                        TextButton(onClick = onApprove, enabled = enabled) {
-                            Icon(
-                                imageVector = Icons.Outlined.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.size(4.dp))
-                            Text(stringResource(R.string.agent_run_command))
-                        }
+                        NyaTermSecondaryButton(
+                            text = stringResource(R.string.agent_reject_command),
+                            onClick = onReject,
+                            modifier = Modifier.weight(1f),
+                            enabled = enabled,
+                        )
+                        NyaTermPrimaryButton(
+                            text = stringResource(R.string.agent_run_command),
+                            onClick = onApprove,
+                            modifier = Modifier.weight(1f),
+                            enabled = enabled,
+                            leadingIcon = Icons.Outlined.PlayArrow,
+                        )
                     }
                 }
 

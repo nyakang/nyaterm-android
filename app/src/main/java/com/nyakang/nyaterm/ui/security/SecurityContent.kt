@@ -14,16 +14,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Pin
 import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,6 +38,8 @@ import com.nyakang.nyaterm.core.auth.OtpAccount
 import com.nyakang.nyaterm.core.auth.SavedAccount
 import com.nyakang.nyaterm.core.auth.SshKey
 import com.nyakang.nyaterm.ui.components.NyaTermCard
+import com.nyakang.nyaterm.ui.components.NyaTermAddIcon
+import com.nyakang.nyaterm.ui.components.NyaTermFab
 import com.nyakang.nyaterm.ui.components.NyaTermIcon
 import com.nyakang.nyaterm.ui.components.NyaTermInlineEmptyState
 import com.nyakang.nyaterm.ui.components.NyaTermListItem
@@ -278,7 +277,7 @@ internal fun SecurityAuthTabs(
                     text = stringResource(tab.labelRes),
                     role = NyaTermTextRole.BODY_SMALL,
                     tone = if (isSelected) {
-                        NyaTermTextTone.ACCENT
+                        NyaTermTextTone.PRIMARY
                     } else {
                         NyaTermTextTone.SECONDARY
                     },
@@ -312,20 +311,7 @@ internal fun SecurityAddFab(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .size(56.dp)
-            .shadow(8.dp, CircleShape)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Add,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(28.dp),
-            tint = MaterialTheme.colorScheme.onPrimary,
-        )
+    NyaTermFab(onClick = onClick, modifier = modifier) {
+        NyaTermAddIcon(contentDescription)
     }
 }

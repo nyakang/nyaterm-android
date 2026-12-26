@@ -2,6 +2,7 @@ package com.nyakang.nyaterm.ui.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
@@ -20,7 +21,9 @@ internal val LocalGlassBackdrop = staticCompositionLocalOf<LayerBackdrop?> { nul
 fun rememberNyaTermBlurBackdrop(enableBlur: Boolean): LayerBackdrop? {
     // Miuix's blur pipeline uses RuntimeShader (Android 13+), including textureBlur.
     if (!enableBlur || !isRuntimeShaderSupported()) return null
-    return rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+    val surface = MiuixTheme.colorScheme.surface
+    // The layer retains its initial clear color when the user changes theme.
+    return key(surface) { rememberLayerBackdrop(backgroundColor = surface) }
 }
 
 @Composable

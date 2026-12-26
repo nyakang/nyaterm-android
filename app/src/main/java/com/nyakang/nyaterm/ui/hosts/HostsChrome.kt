@@ -10,7 +10,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,10 +29,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Security
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,6 +55,9 @@ import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.host.HostProfile
 import com.nyakang.nyaterm.ui.components.AnchoredMenu
+import com.nyakang.nyaterm.ui.components.FabSize
+import com.nyakang.nyaterm.ui.components.NyaTermAddIcon
+import com.nyakang.nyaterm.ui.components.NyaTermFab
 import com.nyakang.nyaterm.ui.components.NyaTermHorizontalDivider
 import com.nyakang.nyaterm.ui.components.NyaTermIcon
 import com.nyakang.nyaterm.ui.components.NyaTermIconButton
@@ -74,24 +77,13 @@ internal fun HostsQuickActionsFab(
     onOpenSecurity: () -> Unit,
 ) {
     AnchoredMenu(
-        radius = 29.dp,
-        icon = { modifier ->
-            Icon(
-                Icons.Outlined.Add,
-                stringResource(R.string.hosts_add),
-                modifier.size(30.dp),
-                tint = MaterialTheme.colorScheme.onPrimary,
-            )
-        },
+        radius = FabSize / 2,
+        icon = { modifier -> NyaTermAddIcon(stringResource(R.string.hosts_add), modifier) },
         button = { modifier, open, icon ->
-            Box(
-                modifier.size(58.dp).shadow(8.dp, CircleShape).clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primary).clickable(onClick = open),
-                contentAlignment = Alignment.Center,
-            ) { icon() }
+            NyaTermFab(onClick = open, modifier = modifier, content = icon)
         },
     ) { dismiss ->
-        NyaTermListItem(title = stringResource(R.string.quick_connect), onClick = {
+        NyaTermListItem(title = stringResource(R.string.quick_connect), icon = Icons.Outlined.Terminal, onClick = {
             dismiss()
             onQuickConnect()
         })
@@ -250,7 +242,7 @@ internal fun HostCategoryTabs(
                     val interactionSource = remember(category) { MutableInteractionSource() }
                     val labelColor by animateColorAsState(
                         targetValue = if (isSelected) {
-                            MaterialTheme.colorScheme.primary
+                            MaterialTheme.colorScheme.onSurface
                         } else {
                             MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
                         },
@@ -351,7 +343,11 @@ private fun HostsOverflowMenu(
             NyaTermIconButton(onClick = open, modifier = modifier, content = icon)
         },
     ) { dismiss ->
-        NyaTermListItem(title = stringResource(R.string.backup_export), onClick = { dismiss(); onExport() })
+        NyaTermListItem(
+            title = stringResource(R.string.backup_export),
+            icon = Icons.Outlined.FileUpload,
+            onClick = { dismiss(); onExport() },
+        )
         NyaTermListItem(
             title = stringResource(R.string.hosts_import_nya),
             icon = Icons.Outlined.FileOpen,
@@ -360,15 +356,16 @@ private fun HostsOverflowMenu(
                 onImportNya()
             },
         )
-        NyaTermHorizontalDivider()
-        NyaTermListItem(
-            title = stringResource(R.string.hosts_clear),
-            icon = Icons.Outlined.DeleteOutline,
-            enabled = hasHosts,
-            onClick = {
-                dismiss()
-                onClearHosts()
-            },
-        )
+        if (hasHosts) {
+            NyaTermHorizontalDivider()
+            NyaTermListItem(
+                title = stringResource(R.string.hosts_clear),
+                icon = Icons.Outlined.DeleteOutline,
+                onClick = {
+                    dismiss()
+                    onClearHosts()
+                },
+            )
+        }
     }
 }

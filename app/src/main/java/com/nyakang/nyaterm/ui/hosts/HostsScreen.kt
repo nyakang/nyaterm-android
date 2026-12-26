@@ -15,12 +15,15 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -61,7 +64,7 @@ import com.nyakang.nyaterm.ui.components.NyaTermPageEmptyState
 import com.nyakang.nyaterm.ui.components.NyaTermPageFrame
 import com.nyakang.nyaterm.ui.components.NyaTermPrimaryButton
 import com.nyakang.nyaterm.ui.components.NyaTermText
-import com.nyakang.nyaterm.ui.components.NyaTermTextButton
+import com.nyakang.nyaterm.ui.components.NyaTermSecondaryButton
 import com.nyakang.nyaterm.ui.components.NyaTermTextField
 import com.nyakang.nyaterm.ui.components.NyaTermTextRole
 import com.nyakang.nyaterm.ui.components.NyaTermTextTone
@@ -331,7 +334,7 @@ internal fun HostsScreen(
             )
         },
     ) { contentPadding ->
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().imePadding()) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -426,8 +429,21 @@ internal fun HostsScreen(
                 NyaTermPageEmptyState(
                     title = stringResource(R.string.hosts_empty_title),
                     action = {
-                        NyaTermPrimaryButton(stringResource(R.string.hosts_add), { showAddHost = true })
-                        NyaTermTextButton(stringResource(R.string.quick_connect), { quickConnect = true })
+                        Column(
+                            modifier = Modifier.widthIn(max = 208.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            NyaTermPrimaryButton(
+                                stringResource(R.string.hosts_add),
+                                { showAddHost = true },
+                                Modifier.fillMaxWidth(),
+                            )
+                            NyaTermSecondaryButton(
+                                stringResource(R.string.quick_connect),
+                                { quickConnect = true },
+                                Modifier.fillMaxWidth(),
+                            )
+                        }
                     },
                     summary = stringResource(R.string.hosts_empty_summary),
                     icon = Icons.Outlined.Computer,

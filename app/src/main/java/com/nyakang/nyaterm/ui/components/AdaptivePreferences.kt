@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon as MaterialIcon
 import androidx.compose.material3.ListItem as MaterialListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text as MaterialText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.ui.theme.LocalUiStyle
@@ -85,7 +88,8 @@ fun NyaTermListItem(
         )
     } else {
         MaterialListItem(
-            modifier = modifier.then(interactionModifier),
+            modifier = modifier.then(interactionModifier).alpha(if (enabled) 1f else 0.38f),
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             headlineContent = { MaterialText(title) },
             supportingContent = summary?.let { value -> { MaterialText(value) } },
             leadingContent =

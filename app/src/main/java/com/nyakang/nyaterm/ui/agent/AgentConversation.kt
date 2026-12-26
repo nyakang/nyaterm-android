@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -29,15 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.agent.AgentMessage
 import com.nyakang.nyaterm.core.agent.AgentMessageRole
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
+import com.nyakang.nyaterm.ui.components.NyaTermFilterChip
 
 @Composable
 internal fun AgentSessionStrip(
@@ -53,33 +49,15 @@ internal fun AgentSessionStrip(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         items(labels.entries.toList(), key = { it.key }) { (id, label) ->
-            AssistChip(
+            NyaTermFilterChip(
                 onClick = { onSelect(id) },
                 enabled = enabled,
-                modifier =
-                    Modifier.widthIn(max = 280.dp).semantics { selected = id == selectedSessionId },
-                label = {
-                    Text(
-                        text =
-                            if (id in runningIds) label
-                            else stringResource(R.string.agent_session_offline_label, label),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                leadingIcon = {
-                    Icon(
-                        imageVector = Icons.Outlined.Terminal,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-                border =
-                    if (id == selectedSessionId) {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-                    } else {
-                        null
-                    },
+                modifier = Modifier.widthIn(max = 280.dp),
+                selected = id == selectedSessionId,
+                text =
+                    if (id in runningIds) label
+                    else stringResource(R.string.agent_session_offline_label, label),
+                leadingIcon = Icons.Outlined.Terminal,
             )
         }
     }

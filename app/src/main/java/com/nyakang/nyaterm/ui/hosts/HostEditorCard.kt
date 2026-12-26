@@ -35,7 +35,10 @@ import com.nyakang.nyaterm.ui.components.NyaTermTextField
 import com.nyakang.nyaterm.ui.components.NyaTermTextRole
 import com.nyakang.nyaterm.ui.components.NyaTermTextTone
 import com.nyakang.nyaterm.ui.security.SecurityKeyEditorDialog
+import com.nyakang.nyaterm.ui.theme.LocalUiStyle
+import com.nyakang.nyaterm.ui.theme.UiStyle
 import java.util.UUID
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 
 @Composable
 internal fun HostEditorCard(
@@ -412,6 +415,11 @@ internal fun HostEditorCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                NyaTermSecondaryButton(
+                    text = stringResource(R.string.close),
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
                 NyaTermPrimaryButton(
                     text = stringResource(R.string.hosts_save),
                     modifier = Modifier.weight(1f),
@@ -501,10 +509,6 @@ internal fun HostEditorCard(
                         onDismiss()
                     },
                 )
-                NyaTermSecondaryButton(
-                    text = stringResource(R.string.close),
-                    onClick = onDismiss,
-                )
             }
         }
     }
@@ -512,8 +516,16 @@ internal fun HostEditorCard(
 
 @Composable
 private fun StartupToggle(label: Int, checked: Boolean, change: (Boolean) -> Unit) {
-    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        NyaTermText(stringResource(label), Modifier.weight(1f))
-        androidx.compose.material3.Switch(checked, change)
+    if (LocalUiStyle.current == UiStyle.MIUIX) {
+        SwitchPreference(
+            title = stringResource(label),
+            checked = checked,
+            onCheckedChange = change,
+        )
+    } else {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            NyaTermText(stringResource(label), Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked, change)
+        }
     }
 }

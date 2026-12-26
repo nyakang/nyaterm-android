@@ -1,6 +1,9 @@
 package com.nyakang.nyaterm.ui.components
 
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,7 +22,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
@@ -29,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.ui.theme.LocalUiStyle
 import com.nyakang.nyaterm.ui.theme.UiStyle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.glass.GlassTextField
 
 // Keep IME composition and selection when the owner echoes an edit. Do not save passwords in a Bundle.
@@ -67,12 +74,14 @@ fun NyaTermSearchField(
     val leading: @Composable () -> Unit = {
         NyaTermIcon(
             Icons.Outlined.Search,
-            null, Modifier.size(22.dp), NyaTermTextTone.SECONDARY,
+            contentDescription = null,
+            modifier = if (miuix) Modifier.padding(start = 14.dp, end = 8.dp).size(22.dp) else Modifier.size(22.dp),
+            tone = NyaTermTextTone.SECONDARY,
         )
     }
     val trailing: @Composable () -> Unit = {
         androidx.compose.animation.AnimatedVisibility(state.text.isNotEmpty()) {
-            androidx.compose.material3.IconButton(onClick = { state.setTextAndPlaceCursorAtEnd("") }) {
+            NyaTermIconButton(onClick = { state.setTextAndPlaceCursorAtEnd("") }) {
                 NyaTermIcon(Icons.Outlined.Close, stringResource(R.string.search_clear_query))
             }
         }
@@ -127,16 +136,32 @@ fun NyaTermTextField(
 ) {
     val miuix = LocalUiStyle.current == UiStyle.MIUIX
     val limits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine()
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val fieldModifier = modifier
+        .bringIntoViewRequester(bringIntoViewRequester)
+        .onFocusChanged { focusState ->
+            if (focusState.isFocused) {
+                scope.launch {
+                    // The IME animates after focus. Repeat the request after the viewport has
+                    // settled so fields near the bottom of a form remain fully usable.
+                    delay(250)
+                    bringIntoViewRequester.bringIntoView()
+                    delay(450)
+                    bringIntoViewRequester.bringIntoView()
+                }
+            }
+        }
     if (visualTransformation != VisualTransformation.None) {
         // Keep password masking and password semantics together.
         if (miuix) {
             GlassTextField(
-                value = value, onValueChange = onValueChange, modifier = modifier, label = label,
+                value = value, onValueChange = onValueChange, modifier = fieldModifier, label = label,
                 enabled = enabled, singleLine = singleLine, visualTransformation = visualTransformation,
             )
         } else {
             MaterialOutlinedTextField(
-                value = value, onValueChange = onValueChange, modifier = modifier,
+                value = value, onValueChange = onValueChange, modifier = fieldModifier,
                 enabled = enabled, singleLine = singleLine, visualTransformation = visualTransformation,
                 label = { MaterialText(label) },
             )
@@ -148,12 +173,12 @@ fun NyaTermTextField(
     val keyboard = if (numeric) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default
     if (miuix) {
         GlassTextField(
-            state = state, modifier = modifier, label = label, enabled = enabled, lineLimits = limits,
+            state = state, modifier = fieldModifier, label = label, enabled = enabled, lineLimits = limits,
             inputTransformation = filter, keyboardOptions = keyboard,
         )
     } else {
         MaterialOutlinedTextField(
-            state = state, modifier = modifier, enabled = enabled, lineLimits = limits,
+            state = state, modifier = fieldModifier, enabled = enabled, lineLimits = limits,
             inputTransformation = filter, keyboardOptions = keyboard,
             label = { MaterialText(label) },
         )

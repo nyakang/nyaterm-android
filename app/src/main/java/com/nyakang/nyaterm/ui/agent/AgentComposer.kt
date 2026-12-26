@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
@@ -18,7 +19,6 @@ import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.StopCircle
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -33,12 +33,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.agent.AgentProviderSettings
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
+import com.nyakang.nyaterm.ui.components.NyaTermIcon
+import com.nyakang.nyaterm.ui.components.NyaTermIconButton
+import com.nyakang.nyaterm.ui.components.NyaTermSecondaryButton
 import com.nyakang.nyaterm.ui.components.controlledField
+import com.nyakang.nyaterm.ui.theme.LocalUiStyle
+import com.nyakang.nyaterm.ui.theme.UiStyle
 
 @Composable
 internal fun AgentThinkingRow() {
@@ -146,43 +150,30 @@ internal fun AgentComposer(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AssistChip(
+                NyaTermSecondaryButton(
+                    text = provider.model.ifBlank { stringResource(R.string.agent_configure_model) },
                     onClick = onOpenSettings,
-                    label = {
-                        Text(
-                            text =
-                                provider.model.ifBlank {
-                                    stringResource(R.string.agent_configure_model)
-                                },
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector =
-                                if (provider.hasApiKey) Icons.Outlined.Lock
-                                else Icons.Outlined.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    },
+                    leadingIcon = if (provider.hasApiKey) Icons.Outlined.Lock else Icons.Outlined.AutoAwesome,
+                    modifier = Modifier.widthIn(max = 260.dp),
+                    maxLines = 1,
                 )
                 Spacer(modifier = Modifier.weight(1f))
 
                 when (activity) {
                     AgentActivity.THINKING ->
-                        FilledIconButton(onClick = onCancelThinking) {
-                            Icon(
-                                imageVector = Icons.Outlined.StopCircle,
-                                contentDescription = stringResource(R.string.agent_stop),
-                            )
-                        }
+                        AgentActionIconButton(
+                            onClick = onCancelThinking,
+                            enabled = true,
+                            icon = Icons.Outlined.StopCircle,
+                            contentDescription = stringResource(R.string.agent_stop),
+                        )
 
                     AgentActivity.EXECUTING ->
-                        FilledIconButton(
+                        AgentActionIconButton(
                             onClick = {},
                             enabled = false,
+                            icon = Icons.Outlined.StopCircle,
+                            contentDescription = stringResource(R.string.agent_stop),
                         ) {
                             CircularProgressIndicator(
                                 modifier = Modifier.size(20.dp),
@@ -191,19 +182,43 @@ internal fun AgentComposer(
                         }
 
                     null ->
-                        FilledIconButton(
+                        AgentActionIconButton(
                             onClick = {
                                 focusManager.clearFocus()
                                 onSend()
                             },
                             enabled = canSend && input.isNotBlank() && selectedSession != null,
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Outlined.Send,
-                                contentDescription = stringResource(R.string.agent_send),
-                            )
-                        }
+                            icon = Icons.AutoMirrored.Outlined.Send,
+                            contentDescription = stringResource(R.string.agent_send),
+                        )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AgentActionIconButton(
+    onClick: () -> Unit,
+    enabled: Boolean,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    content: (@Composable () -> Unit)? = null,
+) {
+    if (LocalUiStyle.current == UiStyle.MIUIX) {
+        NyaTermIconButton(onClick = onClick, enabled = enabled) {
+            if (content != null) {
+                content()
+            } else {
+                NyaTermIcon(icon, contentDescription)
+            }
+        }
+    } else {
+        FilledIconButton(onClick = onClick, enabled = enabled) {
+            if (content != null) {
+                content()
+            } else {
+                Icon(icon, contentDescription)
             }
         }
     }
