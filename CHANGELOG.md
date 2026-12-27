@@ -4,6 +4,26 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-27
+
+This release improves SSH file access, remote editing, Agent commands and adaptive layouts. Requires Android 12 / API 31 or later.
+
+### Added
+
+- Add saved port-forwarding profiles with an editor for local, remote and dynamic forwarding.
+- Add SSH shell and SCP fallbacks for hosts where SFTP is unavailable, including remote metadata and symbolic-link handling.
+- Let Agent command requests use the configured execution flow with clearer command cards and confirmations.
+
+### Changed
+
+- Harmonize Material 3 and Miuix layouts across hosts, files, quick commands and Agent screens.
+- Improve remote editor recovery, file actions and terminal startup forwarding behavior.
+
+### Fixed
+
+- Improve SSH fallback reliability and preserve usable file and editor actions when a transport changes.
+- Refine adaptive controls, typography and localized file-transfer messages across phone and larger-window layouts.
+
 ## [0.1.7] - 2026-12-15
 
 This release adds more control over SSH sessions, terminal input and remote files. Requires Android 12 / API 31 or later.
