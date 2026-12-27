@@ -49,8 +49,16 @@ data class RemoteFileAttributes(
     val gid: Int,
 )
 
+data class RemoteFileCapabilities(
+    val detailedMetadata: Boolean = true,
+    val edit: Boolean = true,
+    val chmod: Boolean = true,
+    val resolveLinks: Boolean = true,
+)
+
 interface RemoteFileSystem : AutoCloseable {
     val isConnected: Boolean
+    val capabilities: RemoteFileCapabilities get() = RemoteFileCapabilities()
     suspend fun home(): RemotePath
     suspend fun list(path: RemotePath): List<RemoteFileEntry>
     suspend fun stat(path: RemotePath): RemoteFileAttributes

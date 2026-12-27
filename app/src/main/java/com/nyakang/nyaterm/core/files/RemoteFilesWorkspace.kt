@@ -35,6 +35,7 @@ enum class FilesConnectionStatus {
 
 data class FilesUiState(
     val protocol: String = "SFTP",
+    val capabilities: RemoteFileCapabilities = RemoteFileCapabilities(),
     val status: FilesConnectionStatus = FilesConnectionStatus.DISCONNECTED,
     val host: HostProfile? = null,
     val connectedUsername: String? = null,
@@ -214,8 +215,12 @@ internal class RemoteFilesWorkspace(
                     FilesUiState(
                         status = FilesConnectionStatus.CONNECTED,
                         protocol = if (connectedFileSystem is ScpRemoteFileSystem) "SSH Exec" else "SFTP",
-                        errorMessage = if (connectedFileSystem is ScpRemoteFileSystem)
-                            appContext.getString(R.string.files_missing_sftp, "SSH Exec") else null,
+                        capabilities = connectedFileSystem.capabilities,
+                        errorMessage = if (connectedFileSystem is ScpRemoteFileSystem) {
+                            val fallback = appContext.getString(R.string.files_missing_sftp, "SSH Exec")
+                            if (connectedFileSystem.capabilities.detailedMetadata) fallback
+                            else fallback + " " + appContext.getString(R.string.files_exec_limited_metadata)
+                        } else null,
                         host = host,
                         connectedUsername = identity.username,
                         linkedSessionId = linkedSessionId,
@@ -276,6 +281,10 @@ internal class RemoteFilesWorkspace(
 
     fun followLink(entry: RemoteFileEntry, onEditor: (String) -> Unit) {
         val fs = fileSystem ?: return
+        if (!fs.capabilities.resolveLinks) {
+            _state.update { it.copy(errorMessage = appContext.getString(R.string.files_exec_link_unavailable)) }
+            return
+        }
         val version = connectionAttempt
         val directory = state.value.currentPath
         workspaceScope.launch {

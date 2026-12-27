@@ -12,19 +12,65 @@ internal fun RemotePath.shellPath(): String {
     return "'" + value.replace("'", "'\\''") + "'"
 }
 
+internal fun parseRemoteLsMode(value: String): Int {
+    require(value.length >= 10)
+    val type = when (value.first()) {
+        'd' -> 0x4000
+        'l' -> 0xa000
+        'c' -> 0x2000
+        'b' -> 0x6000
+        'p' -> 0x1000
+        's' -> 0xc000
+        else -> 0x8000
+    }
+    fun bit(index: Int, mask: Int): Int = if (value[index] != '-') mask else 0
+    return type or bit(1, 0x100) or bit(2, 0x80) or bit(3, 0x40) or
+        bit(4, 0x20) or bit(5, 0x10) or bit(6, 0x08) or
+        bit(7, 0x04) or bit(8, 0x02) or bit(9, 0x01)
+}
+
 internal class ScpRemoteFileSystem(private val session: Session) : RemoteFileSystem {
     override val isConnected get() = session.isConnected
     override suspend fun refreshConnectionState() = isConnected
     override fun close() = session.disconnect()
+    override val capabilities: RemoteFileCapabilities
+        get() = RemoteFileCapabilities(
+            detailedMetadata = metadataMode == MetadataMode.STAT || dateAvailable,
+            edit = metadataMode == MetadataMode.STAT || dateAvailable,
+            chmod = metadataMode == MetadataMode.STAT || dateAvailable,
+            resolveLinks = resolveLinksAvailable,
+        )
+
     private var scp = false
+    private var metadataMode = MetadataMode.STAT
+    private var dateAvailable = false
+    private var resolveLinksAvailable = true
+
+    private enum class MetadataMode { STAT, LS }
 
     suspend fun probe() {
         val result = command(
-            "command -v stat >/dev/null || exit 10; " +
-                "stat -c '%f %s %Y %u %g' / >/dev/null || exit 11; " +
-                "if command -v scp >/dev/null; then printf yes; fi",
+            "if command -v stat >/dev/null 2>&1 && " +
+                "stat -c '%f %s %Y %u %g' / >/dev/null 2>&1; then printf stat; " +
+                "elif command -v ls >/dev/null 2>&1 && ls -ldn / >/dev/null 2>&1; then printf ls; " +
+                "else exit 10; fi; " +
+                "printf '|'; " +
+                "if date -r / +%s >/dev/null 2>&1; then printf date; else printf nodate; fi; " +
+                "printf '|'; " +
+                "if (command -v readlink >/dev/null 2>&1 && readlink -f / >/dev/null 2>&1) || " +
+                "(command -v realpath >/dev/null 2>&1 && realpath / >/dev/null 2>&1); then " +
+                "printf link; else printf nolink; fi; " +
+                "printf '|'; if command -v scp >/dev/null 2>&1; then printf scp; fi",
         )
-        scp = result == "yes"
+        val parts = result.trim().split('|')
+        metadataMode = when (parts.firstOrNull()) {
+            "stat" -> MetadataMode.STAT
+            "ls" -> MetadataMode.LS
+            else -> error("SSH Exec metadata probe failed")
+        }
+        dateAvailable = parts.getOrNull(1) == "date"
+        resolveLinksAvailable = parts.getOrNull(2) == "link"
+        scp = parts.getOrNull(3) == "scp"
     }
 
     private suspend fun <T> exec(script: String, block: (InputStream, OutputStream) -> T): T =
@@ -55,6 +101,7 @@ internal class ScpRemoteFileSystem(private val session: Session) : RemoteFileSys
 
     override suspend fun home() = RemotePath(command("pwd -P").removeSuffix("\n"))
     override suspend fun resolve(path: RemotePath): RemotePath {
+        check(resolveLinksAvailable) { "Remote link resolution is unavailable" }
         val quoted = path.shellPath()
         return RemotePath(
             command(
@@ -82,7 +129,40 @@ internal class ScpRemoteFileSystem(private val session: Session) : RemoteFileSys
         )
     }
 
-    override suspend fun stat(path: RemotePath) = parseAttributes(path, command(attributeCommand(path))).attributes
+    private fun parseLsAttributes(path: RemotePath, prefix: String, line: String, modified: Long): ParsedAttributes {
+        val fields = line.trim().split(Regex("\\s+"))
+        require(fields.size >= 8) { "Invalid remote ls output" }
+        val mode = parseRemoteLsMode(fields[0])
+        val symbolicLink = fields[0].first() == 'l'
+        return ParsedAttributes(
+            RemoteFileAttributes(path, mode and 0xf000 == 0x4000, symbolicLink,
+                fields[4].toLong(), modified, mode, fields[2].toInt(), fields[3].toInt()),
+            prefix.split(' ').getOrNull(1)?.let { it == "1" },
+        )
+    }
+
+    private fun parseLsRecord(path: RemotePath, record: String): ParsedAttributes {
+        val marker = record.indexOf('\u0001')
+        require(marker >= 0) { "Invalid remote ls record" }
+        val lines = record.substring(0, marker).trimEnd().split('\n', limit = 2)
+        require(lines.size == 2)
+        val modified = record.substring(marker + 1).trim().toLongOrNull() ?: -1L
+        return parseLsAttributes(path, lines[0].trim(), lines[1], modified)
+    }
+
+    private suspend fun lsAttributes(path: RemotePath): ParsedAttributes {
+        val quoted = path.shellPath()
+        val record = command(
+            "if [ -L $quoted ]; then printf '1 '; if [ -d $quoted ]; then printf '1'; else printf '0'; fi; " +
+                "else printf '0 0'; fi; printf '\\n'; ls -ldn $quoted || exit 1; printf '\\001'; " +
+                "if date -r $quoted +%s >/dev/null 2>&1; then date -r $quoted +%s; else printf '%s\\n' -1; fi",
+        )
+        return parseLsRecord(path, record)
+    }
+
+    override suspend fun stat(path: RemotePath): RemoteFileAttributes =
+        if (metadataMode == MetadataMode.STAT) parseAttributes(path, command(attributeCommand(path))).attributes
+        else lsAttributes(path).attributes
 
     private fun attributeCommand(path: RemotePath): String {
         val quoted = path.shellPath()
@@ -91,6 +171,7 @@ internal class ScpRemoteFileSystem(private val session: Session) : RemoteFileSys
     }
 
     override suspend fun list(path: RemotePath): List<RemoteFileEntry> {
+        if (metadataMode == MetadataMode.LS) return listWithLs(path)
         val data = command("""
             cd ${path.shellPath()} || exit 1
             [ -r . ] && [ -x . ] || exit 1
@@ -128,6 +209,54 @@ internal class ScpRemoteFileSystem(private val session: Session) : RemoteFileSys
             .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 
+    private suspend fun listWithLs(path: RemotePath): List<RemoteFileEntry> {
+        val data = command("""
+            cd ${path.shellPath()} || exit 1
+            [ -r . ] && [ -x . ] || exit 1
+            for f in ./* ./.[!.]* ./..?*; do
+                [ -e "${'$'}f" ] || [ -L "${'$'}f" ] || continue
+                printf '%s\000' "${'$'}f"
+                if [ -L "${'$'}f" ]; then
+                    printf '1 '
+                    if [ -d "${'$'}f" ]; then printf '1'; else printf '0'; fi
+                else
+                    printf '0 0'
+                fi
+                printf '\n'
+                ls -ldn "${'$'}f" || exit 1
+                printf '\001'
+                if date -r "${'$'}f" +%s >/dev/null 2>&1; then date -r "${'$'}f" +%s; else printf '%s\n' -1; fi
+            done
+        """.trimIndent())
+        val entries = mutableListOf<RemoteFileEntry>()
+        var start = 0
+        while (start < data.length) {
+            val end = data.indexOf('\u0000', start)
+            require(end >= 0)
+            val name = data.substring(start, end).removePrefix("./")
+            require(name !in listOf(".", "..") && '/' !in name)
+            val next = data.indexOf('\n', end)
+            require(next > end)
+            val marker = data.indexOf('\u0001', next)
+            require(marker >= 0)
+            val recordEnd = data.indexOf('\n', marker)
+            val record = data.substring(end + 1, if (recordEnd >= 0) recordEnd else data.length)
+            val parsed = parseLsRecord(path.child(name), record)
+            val attr = parsed.attributes
+            entries += RemoteFileEntry(
+                name,
+                attr.path,
+                attr.isDirectory || parsed.linkTargetIsDirectory == true,
+                attr.isSymbolicLink,
+                attr.sizeBytes, attr.modifiedTimeSeconds, attr.permissions,
+                parsed.linkTargetIsDirectory,
+            )
+            start = if (recordEnd >= 0) recordEnd + 1 else data.length
+        }
+        return entries.sortedWith(compareByDescending<RemoteFileEntry> { it.isDirectory }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+    }
+
     override suspend fun createFile(path: RemotePath) { command("set -C; : > ${path.shellPath()}") }
     override suspend fun createDirectory(path: RemotePath) { command("mkdir ${path.shellPath()}") }
     override suspend fun rename(from: RemotePath, to: RemotePath) {
@@ -136,12 +265,12 @@ internal class ScpRemoteFileSystem(private val session: Session) : RemoteFileSys
     }
 
     override suspend fun delete(path: RemotePath) {
-        val attributes = stat(path)
-        val op = if (attributes.isDirectory && !attributes.isSymbolicLink) "rmdir" else "rm"
-        command("$op ${path.shellPath()}")
+        val quoted = path.shellPath()
+        command("if [ -d $quoted ] && [ ! -L $quoted ]; then rmdir $quoted; else rm $quoted; fi")
     }
 
     override suspend fun chmod(path: RemotePath, mode: Int) {
+        check(capabilities.chmod) { "Remote metadata is incomplete, permission editing is unavailable" }
         require(mode in 0..0xfff)
         val p = path.shellPath()
         command("[ ! -L $p ] && chmod ${mode.toString(8)} $p")
@@ -231,9 +360,12 @@ internal class ScpRemoteFileSystem(private val session: Session) : RemoteFileSys
     }
 
     override suspend fun readEditorSnapshot(path: RemotePath): EditorSnapshot {
+        check(capabilities.edit) { "Remote metadata is incomplete, editing is unavailable" }
         val before = stat(path)
+        check(before.hasDetailedMetadata()) { "Remote metadata is incomplete, editing is unavailable" }
         val target = if (before.isSymbolicLink) resolve(path) else path
         val followed = stat(target)
+        check(followed.hasDetailedMetadata()) { "Remote metadata is incomplete, editing is unavailable" }
         require(followed.permissions and 0xf000 == 0x8000 && followed.sizeBytes <= EDITOR_MAX_BYTES)
         val sink = EditorByteSink()
         download(path, sink, followed.sizeBytes) {}
@@ -244,6 +376,7 @@ internal class ScpRemoteFileSystem(private val session: Session) : RemoteFileSys
 
     override suspend fun saveEditorSnapshot(path: RemotePath, bytes: ByteArray, expected: EditorBaseline,
         allowDirectOverwrite: Boolean): EditorSaveResult {
+        check(capabilities.edit) { "Remote metadata is incomplete, editing is unavailable" }
         require(bytes.size <= EDITOR_MAX_BYTES)
         require(!expected.symbolicLink) { "Symbolic links are read-only" }
         var committing = false
@@ -270,3 +403,6 @@ internal class ScpRemoteFileSystem(private val session: Session) : RemoteFileSys
 
     private companion object { const val STAT = "stat -c '%f %s %Y %u %g'" }
 }
+
+private fun RemoteFileAttributes.hasDetailedMetadata(): Boolean =
+    sizeBytes >= 0 && modifiedTimeSeconds >= 0 && permissions >= 0 && uid >= 0 && gid >= 0

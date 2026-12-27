@@ -6,38 +6,32 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Code
-import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Sort
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.text.TextStyle
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.commands.*
 import com.nyakang.nyaterm.core.terminal.TerminalSession
@@ -125,6 +119,7 @@ internal fun QuickCommandList(
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 16.dp,
     opacity: Float = 1f,
+    compact: Boolean = false,
     onSelect: (QuickCommand) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
@@ -141,19 +136,41 @@ internal fun QuickCommandList(
             else compareByDescending<QuickCommand> { it.pinned }.thenBy { it.sortOrder }.thenBy { it.label })
     }
     Column(modifier) {
-        NyaTermSearchField(query, { query = it }, stringResource(R.string.qc_search_compact), Modifier.fillMaxWidth().padding(horizontal = 16.dp), height = 48.dp)
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            QuickCommandFilter(
-                if (uncategorized) stringResource(R.string.qc_uncategorized) else filter?.let(library::categoryPath) ?: stringResource(R.string.qc_all),
-                Modifier.weight(1f), onClick = { chooseCategory = true })
-            QuickCommandFilter(stringResource(if (recent) R.string.qc_recent else R.string.qc_pinned_first),
-                Modifier.weight(1f), onClick = { recent = !recent }, sort = true)
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
+            NyaTermSearchField(query, { query = it }, stringResource(R.string.qc_search_compact), Modifier.fillMaxWidth().padding(horizontal = 16.dp), height = 48.dp)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                QuickCommandFilter(
+                    if (uncategorized) stringResource(R.string.qc_uncategorized) else filter?.let(library::categoryPath) ?: stringResource(R.string.qc_all),
+                    Modifier.weight(1f), onClick = { chooseCategory = true })
+                QuickCommandFilter(stringResource(if (recent) R.string.qc_recent else R.string.qc_pinned_first),
+                    Modifier.weight(1f), onClick = { recent = !recent }, sort = true)
+            }
         }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomContentPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (commands.isEmpty()) item { NyaTermText(stringResource(R.string.qc_empty), Modifier.padding(16.dp)) }
-            items(commands, key = { it.id }) { command ->
-                QuickCommandRow(command, library.categoryPath(command.categoryId), opacity) { onSelect(command) }
+        if (compact) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().weight(1f)
+                    .heightIn(max = 42.dp * 12)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = opacity))
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = bottomContentPadding),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (commands.isEmpty()) {
+                    NyaTermText(stringResource(R.string.qc_empty), Modifier.padding(16.dp))
+                } else {
+                    commands.forEach { command ->
+                        QuickCommandCompactButton(command) { onSelect(command) }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomContentPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (commands.isEmpty()) item { NyaTermText(stringResource(R.string.qc_empty), Modifier.padding(16.dp)) }
+                items(commands, key = { it.id }) { command ->
+                    QuickCommandRow(command, library.categoryPath(command.categoryId), opacity) { onSelect(command) }
+                }
             }
         }
     }
@@ -179,31 +196,38 @@ internal fun QuickCommandsSheet(
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = opacity),
-        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f * opacity),
+        containerColor = Color.Transparent,
+        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.32f),
         dragHandle = {
             Box(Modifier.padding(top = 8.dp, bottom = 4.dp).size(width = 32.dp, height = 4.dp)
                 .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp)))
         },
     ) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
-            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                NyaTermText(stringResource(R.string.qc_title), Modifier.weight(1f), role = NyaTermTextRole.TITLE)
-                NyaTermTextButton(stringResource(R.string.qc_manage), { onClose(); onManage() })
-            }
-            NyaTermText(target, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                role = NyaTermTextRole.CAPTION, tone = NyaTermTextTone.SECONDARY, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (failed) NyaTermText(stringResource(R.string.qc_disconnected), tone = NyaTermTextTone.ERROR)
-            QuickCommandList(library, Modifier.weight(1f), opacity = opacity) { command ->
-                val bytes = QuickCommandTemplate.directPayload(command)
-                if (bytes == null) {
-                    selected = command
-                } else if (!sent) {
-                    sent = connected && controller.sendQuickCommand(sessionId, bytes)
-                    failed = !sent
-                    if (sent) {
-                        workspace.recordQuickCommandUse(command.id)
-                        onClose()
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().heightIn(max = maxHeight * 0.8f)) {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NyaTermText(stringResource(R.string.qc_title), Modifier.weight(1f), role = NyaTermTextRole.TITLE)
+                        NyaTermTextButton(stringResource(R.string.qc_manage), { onClose(); onManage() })
+                    }
+                }
+                if (failed) {
+                    Surface(color = MaterialTheme.colorScheme.surface) {
+                        NyaTermText(stringResource(R.string.qc_disconnected), tone = NyaTermTextTone.ERROR,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                    }
+                }
+                QuickCommandList(library, Modifier.weight(1f), opacity = opacity, compact = true) { command ->
+                    val bytes = QuickCommandTemplate.directPayload(command)
+                    if (bytes == null) {
+                        selected = command
+                    } else if (!sent) {
+                        sent = connected && controller.sendQuickCommand(sessionId, bytes)
+                        failed = !sent
+                        if (sent) {
+                            workspace.recordQuickCommandUse(command.id)
+                            onClose()
+                        }
                     }
                 }
             }
@@ -238,59 +262,51 @@ private fun CommandCard(opacity: Float, content: @Composable ColumnScope.() -> U
 }
 
 @Composable
-private fun QuickCommandRow(command: QuickCommand, category: String, opacity: Float, onClick: () -> Unit) {
-    val tag = (command.fields["icon_tag"] as? JsonPrimitive)?.contentOrNull
+private fun QuickCommandCompactButton(command: QuickCommand, onClick: () -> Unit) {
     val unavailable = QuickCommandTemplate.issue(command) != null
-    val primaryText = com.nyakang.nyaterm.ui.components.nyaTermTextColor(NyaTermTextTone.PRIMARY)
-    val outline = if (primaryText.luminance() > 0.5f) Color.Black else Color.White
-    val readableStyle = if (opacity <= 0f) {
-        TextStyle(shadow = Shadow(outline.copy(alpha = 0.95f), Offset.Zero, 3f))
-    } else null
-    CommandCard(opacity) {
-        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-                NyaTermIcon(when (tag) {
-                    "code", "script" -> Icons.Outlined.Code
-                    "server", "host" -> Icons.Outlined.Dns
-                    "database", "storage" -> Icons.Outlined.Storage
-                    "folder" -> Icons.Outlined.Folder
-                    else -> Icons.Outlined.Terminal
-                }, null, Modifier.size(24.dp))
-                quickCommandColor(command)?.let { color ->
-                    Box(Modifier.align(Alignment.BottomEnd).size(6.dp).background(color, CircleShape))
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    NyaTermText(command.label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        textStyle = readableStyle)
-                    if (command.pinned) NyaTermIcon(Icons.Outlined.PushPin, stringResource(R.string.qc_pin), Modifier.size(16.dp), tone = NyaTermTextTone.SECONDARY)
-                }
-                if (command.description.isNotBlank()) NyaTermText(command.description.replace('\n', ' '),
-                    role = NyaTermTextRole.BODY_SMALL, tone = NyaTermTextTone.SECONDARY, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, textStyle = readableStyle)
-                val metadata = listOfNotNull(category.takeIf { it.isNotBlank() },
-                    if (unavailable) stringResource(R.string.qc_unavailable) else null).joinToString(" · ")
-                if (metadata.isNotEmpty()) NyaTermText(metadata, role = NyaTermTextRole.CAPTION,
-                    tone = if (unavailable) NyaTermTextTone.ERROR else NyaTermTextTone.SECONDARY, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, textStyle = readableStyle)
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = if (unavailable) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 1.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            NyaTermText(command.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (command.pinned) {
+                NyaTermIcon(Icons.Outlined.PushPin, stringResource(R.string.qc_pin), Modifier.size(16.dp),
+                    tone = NyaTermTextTone.SECONDARY)
             }
         }
     }
 }
 
-private fun quickCommandColor(command: QuickCommand): Color? {
-    val tag = (command.fields["color_tag"] as? JsonPrimitive)?.contentOrNull ?: return null
-    return when (tag.lowercase()) {
-        "blue" -> Color(0xFF448AFF)
-        "green" -> Color(0xFF43A047)
-        "red" -> Color(0xFFEF5350)
-        "yellow", "amber" -> Color(0xFFFFB300)
-        "orange" -> Color(0xFFFF8A65)
-        "purple" -> Color(0xFFAB47BC)
-        "cyan" -> Color(0xFF26C6DA)
-        else -> if (tag.matches(Regex("#[0-9a-fA-F]{6}"))) Color(0xFF000000L or tag.drop(1).toLong(16)) else null
+@Composable
+private fun QuickCommandRow(command: QuickCommand, category: String, opacity: Float, onClick: () -> Unit) {
+    val unavailable = QuickCommandTemplate.issue(command) != null
+    CommandCard(opacity) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    NyaTermText(command.label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        tone = if (unavailable) NyaTermTextTone.ERROR else NyaTermTextTone.PRIMARY)
+                    if (command.pinned) NyaTermIcon(Icons.Outlined.PushPin, stringResource(R.string.qc_pin), Modifier.size(16.dp), tone = NyaTermTextTone.SECONDARY)
+                }
+                if (command.description.isNotBlank()) NyaTermText(command.description.replace('\n', ' '),
+                    role = NyaTermTextRole.BODY_SMALL, tone = NyaTermTextTone.SECONDARY, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+                val metadata = listOfNotNull(category.takeIf { it.isNotBlank() },
+                    if (unavailable) stringResource(R.string.qc_unavailable) else null).joinToString(" · ")
+                if (metadata.isNotEmpty()) NyaTermText(metadata, role = NyaTermTextRole.CAPTION,
+                    tone = if (unavailable) NyaTermTextTone.ERROR else NyaTermTextTone.SECONDARY, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis)
+            }
+        }
     }
 }
 

@@ -6,4 +6,7 @@
     <string name="files_network_error">網絡連接失敗</string>
     <string name="files_access_error">權限不足</string>
     <string name="files_exec_probe_failed">SFTP 不可用，SSH Exec 檔案後端初始化失敗。%1$s</string>
+    <string name="files_exec_limited_metadata">部分檔案中繼資料不可用，已停用編輯和權限修改。</string>
+    <string name="files_exec_metadata_unavailable">此主機的遠端檔案中繼資料不完整。</string>
+    <string name="files_exec_link_unavailable">此主機不支援符號連結解析。</string>
 </resources>

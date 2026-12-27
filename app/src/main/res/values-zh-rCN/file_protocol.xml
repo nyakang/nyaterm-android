@@ -1,6 +1,9 @@
 <resources>
     <string name="files_missing_sftp">SFTP 不可用，已使用 SSH Exec 文件后端。%1$s</string>
     <string name="files_exec_probe_failed">SFTP 不可用，SSH Exec 文件后端初始化失败。%1$s</string>
+    <string name="files_exec_limited_metadata">部分文件元数据不可用，已禁用编辑和权限修改。</string>
+    <string name="files_exec_metadata_unavailable">此主机的远程文件元数据不完整。</string>
+    <string name="files_exec_link_unavailable">此主机不支持符号链接解析。</string>
     <string name="files_bad_link">无法解析链接，请检查目标是否存在、是否循环或权限不足。%1$s</string>
     <string name="files_auth_error">SSH 认证失败</string>
     <string name="files_timeout_error">连接超时</string>
