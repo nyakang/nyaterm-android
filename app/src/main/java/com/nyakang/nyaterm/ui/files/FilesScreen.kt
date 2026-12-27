@@ -243,6 +243,7 @@ internal fun RemoteFilesScreen(
         renameName = renameName,
         onRenameNameChange = { renameName = it },
         renameEnabled = !state.isOperationInProgress,
+        capabilities = state.capabilities,
         onRename = { entry, newName ->
             if (validAction(entry)) filesWorkspace.rename(entry, newName)
             actionEntry = null

@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.files.RemoteFileEntry
+import com.nyakang.nyaterm.core.files.RemoteFileCapabilities
 import com.nyakang.nyaterm.ui.components.NyaTermDialog
 import com.nyakang.nyaterm.ui.components.NyaTermDropdownMenu
 import com.nyakang.nyaterm.ui.components.NyaTermAddIcon
@@ -39,6 +40,7 @@ internal fun FilesEntryActionDialog(
     renameName: String,
     onRenameNameChange: (String) -> Unit,
     renameEnabled: Boolean,
+    capabilities: RemoteFileCapabilities,
     onRename: (RemoteFileEntry, String) -> Unit,
     onDelete: (RemoteFileEntry) -> Unit,
     onDownload: (RemoteFileEntry) -> Unit,
@@ -81,10 +83,23 @@ internal fun FilesEntryActionDialog(
                     }
                 }
             } else {
-                NyaTermListItem(title = stringResource(if (target.isSymbolicLink) R.string.mode_link else R.string.mode_title),
-                    icon = Icons.Outlined.Description, onClick = { onPermissions(target) })
+                NyaTermListItem(
+                    title = stringResource(if (target.isSymbolicLink) R.string.mode_link else R.string.mode_title),
+                    summary = if (capabilities.chmod && target.permissions >= 0) null
+                        else stringResource(R.string.files_exec_metadata_unavailable),
+                    icon = Icons.Outlined.Description,
+                    enabled = capabilities.chmod && target.permissions >= 0,
+                    onClick = { onPermissions(target) },
+                )
                 if (!target.isDirectory) {
-                    NyaTermListItem(title = stringResource(R.string.editor_edit), icon = Icons.Outlined.Edit, onClick = { onEdit(target) })
+                    NyaTermListItem(
+                        title = stringResource(R.string.editor_edit),
+                        summary = if (capabilities.edit && target.sizeBytes >= 0 && target.modifiedTimeSeconds >= 0)
+                            null else stringResource(R.string.files_exec_metadata_unavailable),
+                        icon = Icons.Outlined.Edit,
+                        enabled = capabilities.edit && target.sizeBytes >= 0 && target.modifiedTimeSeconds >= 0,
+                        onClick = { onEdit(target) },
+                    )
                     NyaTermListItem(title = stringResource(R.string.files_download), icon = Icons.Outlined.Download, onClick = { onDownload(target) })
                 }
                 NyaTermListItem(

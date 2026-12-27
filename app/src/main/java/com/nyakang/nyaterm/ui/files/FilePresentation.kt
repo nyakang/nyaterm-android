@@ -31,11 +31,11 @@ import java.text.DateFormat
 import java.util.Date
 
 internal fun fileSummary(entry: RemoteFileEntry): String {
-    val modified = runCatching {
+    val modified = if (entry.modifiedTimeSeconds >= 0) runCatching {
         DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
             .format(Date(entry.modifiedTimeSeconds * 1000L))
     }
-        .getOrDefault("")
+        .getOrDefault("") else ""
     return if (entry.isDirectory) {
         modified
     } else {
@@ -46,6 +46,7 @@ internal fun fileSummary(entry: RemoteFileEntry): String {
 }
 
 internal fun formatBytes(bytes: Long): String {
+    if (bytes < 0) return ""
     if (bytes < 1024) return "$bytes B"
     val units = arrayOf("KB", "MB", "GB", "TB")
     var value = bytes.toDouble()
@@ -62,7 +63,7 @@ internal fun formatBytes(bytes: Long): String {
 }
 
 internal fun permissionString(permissions: Int): String =
-    (permissions and 0x1FF).toString(8).padStart(3, '0')
+    if (permissions < 0) "—" else (permissions and 0x1FF).toString(8).padStart(3, '0')
 
 internal fun remoteFileIcon(entry: RemoteFileEntry): ImageVector {
     if (entry.isSymbolicLink && entry.linkTargetIsDirectory != true) return Icons.Outlined.Link

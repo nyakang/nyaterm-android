@@ -1,6 +1,9 @@
 <resources>
     <string name="files_missing_sftp">SFTP unavailable. Using the SSH Exec file backend. %1$s</string>
     <string name="files_exec_probe_failed">SFTP is unavailable and the SSH Exec file backend could not initialize. %1$s</string>
+    <string name="files_exec_limited_metadata">Some metadata is unavailable. Editing and permission changes are disabled.</string>
+    <string name="files_exec_metadata_unavailable">Remote metadata is incomplete for this host.</string>
+    <string name="files_exec_link_unavailable">Symbolic link resolution is unavailable on this host.</string>
     <string name="files_bad_link">Cannot resolve link. Check for a missing target, loop or insufficient permissions. %1$s</string>
     <string name="files_auth_error">SSH authentication failed</string>
     <string name="files_timeout_error">Connection timed out</string>
