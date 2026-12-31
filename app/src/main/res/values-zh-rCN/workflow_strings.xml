@@ -53,13 +53,8 @@
     <string name="ssh_tmux">tmux 会话名（可选）</string>
     <string name="ssh_tmux_hint">每次连接时接入或创建此 tmux 会话。服务器需安装 tmux；只要 tmux 仍运行，重连可接回远端进程。</string>
     <string name="ssh_tmux_invalid">仅支持 1–64 位字母、数字、下划线或连字符。</string>
-    <string name="forward_title">端口转发</string>
     <string name="forward_local">本地转发</string>
     <string name="forward_remote">远端转发</string>
-    <string name="forward_listen">监听端口</string>
-    <string name="forward_target">目标主机</string>
-    <string name="forward_port">目标端口</string>
-    <string name="forward_add">启动转发</string>
     <string name="forward_hint">SSH 断开后转发结束。本地转发从服务器访问目标，远端转发从本设备访问目标。服务器策略可能拒绝转发或覆盖远端监听行为。</string>
     <string name="agent_history_storage">历史</string>
     <string name="agent_history_search">按主机搜索对话</string>

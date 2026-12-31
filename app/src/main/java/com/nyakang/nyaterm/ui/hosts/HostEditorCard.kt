@@ -107,7 +107,7 @@ internal fun HostEditorCard(
     var showAuthSourceDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
     var showOtpDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
     var showPortForwardDialog by rememberSaveable(editorKey) { mutableStateOf(false) }
-    var portForwards by remember(editorKey) { mutableStateOf(initialHost?.portForwards.orEmpty()) }
+    var portForwards by remember(editorKey, initialHost?.portForwards) { mutableStateOf(initialHost?.portForwards.orEmpty()) }
 
     val authModes = buildList {
         add(SshAuthMode.PASSWORD)

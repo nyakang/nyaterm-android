@@ -1,4 +1,25 @@
 <resources>
     <string name="files_copy_path">Copy path</string>
     <string name="files_path_copied">Path copied</string>
+    <string name="nav_tunnels">Tunnels</string>
+    <string name="tunnel_new">New tunnel</string>
+    <string name="tunnel_edit">Edit tunnel</string>
+    <string name="tunnel_empty">Add a tunnel to forward a port over SSH.</string>
+    <string name="tunnel_no_host">Add an SSH host or connect a session first.</string>
+    <string name="tunnel_host">SSH host</string>
+    <string name="tunnel_session">SSH session</string>
+    <string name="tunnel_temporary">Session only</string>
+    <string name="tunnel_auto">Start on login</string>
+    <string name="tunnel_manual">Manual start</string>
+    <string name="tunnel_start">Start</string>
+    <string name="tunnel_stop">Stop</string>
+    <string name="tunnel_retry">Retry</string>
+    <string name="tunnel_stopped">Stopped</string>
+    <string name="tunnel_delete">Delete tunnel?</string>
+    <string name="tunnel_invalid">Enter a destination host and ports from 1 to 65535.</string>
+    <string name="tunnel_conflict">Another rule uses this listen port and address family.</string>
+    <string name="tunnel_connect">Connect and start</string>
+    <string name="tunnel_connect_summary">Opens an SSH session and starts this tunnel along with automatic rules. Closing the session stops its tunnels.</string>
+    <string name="tunnel_running_count">Running %1$d</string>
+    <string name="tunnel_failed_count">Failed %1$d</string>
 </resources>

@@ -34,6 +34,9 @@ import com.nyakang.nyaterm.core.auth.ResolvedSshIdentity
 import com.nyakang.nyaterm.core.auth.clearSensitiveData
 import com.nyakang.nyaterm.core.files.FilesConnectionStatus
 import com.nyakang.nyaterm.core.host.HostProfile
+import com.nyakang.nyaterm.core.host.PortForwardProfile
+import com.nyakang.nyaterm.core.workspace.editSavedForward
+import com.nyakang.nyaterm.ui.tunnels.TunnelsScreen
 import com.nyakang.nyaterm.core.terminal.TerminalLaunchSpec
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
 import com.nyakang.nyaterm.core.terminal.TerminalSessionStatus
@@ -313,7 +316,10 @@ class WorkspaceDeviceTest {
         val jump = HostProfile("jump-test", "Jump", "127.0.0.1", port, user,
             auth = com.nyakang.nyaterm.core.auth.SshAuthConfig(mode = com.nyakang.nyaterm.core.auth.SshAuthMode.PUBLIC_KEY, keyId = "jump-key"))
         val tmux = "nyaterm_audit_${System.currentTimeMillis()}"
-        val target = HostProfile("target-test", "Target", "localhost", port, user, jumpHostId = jump.id, tmuxSession = tmux)
+        val listen = java.net.ServerSocket(0).use { it.localPort }
+        val preset = PortForwardProfile(listenPort = listen, targetHost = "127.0.0.1", targetPort = port)
+        val target = HostProfile("target-test", "Target", "localhost", port, user, jumpHostId = jump.id,
+            tmuxSession = tmux, portForwards = listOf(preset))
         hosts.saveImportedSnapshot(listOf(jump, target), emptyList())
         com.nyakang.nyaterm.core.auth.KnownHostRepository(app).clear()
         fun identity() = ResolvedSshIdentity(user, ResolvedSshAuth.PublicKey(keyBytes.copyOf(), null))
@@ -339,9 +345,24 @@ class WorkspaceDeviceTest {
             assertEquals(2, verified.size)
             until("tmux started") { runCatching { controller!!.executeAgentCommand("tmux has-session -t '$tmux' 2>/dev/null && printf tmux-ready").contains("tmux-ready") }.getOrDefault(false) }
             val before = controller!!.executeAgentCommand("tmux display-message -p -t '$tmux' '#{pane_pid}'")
-            val listen = java.net.ServerSocket(0).use { it.localPort }
-            val local = com.nyakang.nyaterm.core.terminal.PortForward(false, listen, "127.0.0.1", port)
-            controller!!.addPortForward(local)
+            val local = preset.runtime()
+            assertTrue(controller!!.portForwards.value.getValue(local).running)
+            val snapshot = terminals.sessions.value.first { it.id == first }
+            onMain {
+                activity!!.setContent {
+                    NyaTermTheme(AppearanceSettings(uiStyle = UiStyle.MIUIX)) {
+                        NyaTermAppShell("", emptyList(), 0, {}, showTopBar = false, showBottomBar = false) { padding ->
+                            TunnelsScreen(padding, listOf(target), listOf(snapshot), emptyMap(), terminals,
+                                onUpdate = { _, _ -> error("Runtime actions must not edit presets") },
+                                onResolveIdentity = { error("Reuse the live session") })
+                        }
+                    }
+                }
+            }
+            clickText(app.getString(R.string.tunnel_stop))
+            until("stopped preset") { controller!!.portForwards.value[local]?.running == false }
+            clickText(app.getString(R.string.tunnel_start))
+            until("restarted preset") { controller!!.portForwards.value[local]?.running == true }
             java.net.Socket("127.0.0.1", listen).use { socket ->
                 socket.soTimeout = 5000
                 assertTrue(socket.getInputStream().bufferedReader().readLine().startsWith("SSH-"))
@@ -361,7 +382,6 @@ class WorkspaceDeviceTest {
                 response.await()
                 controller!!.removePortForward(remote)
             }
-            val snapshot = terminals.sessions.value.first { it.id == first }
             val terminalController = controller!!
             onMain {
                 activity!!.setContent { NyaTermTheme(AppearanceSettings(uiStyle = UiStyle.MIUIX)) {
@@ -383,6 +403,41 @@ class WorkspaceDeviceTest {
             runCatching { controller?.executeAgentCommand("tmux kill-session -t '$tmux'") }
             keyBytes.fill(0); hosts.save(emptyList()); auth.clear(); secrets.clear()
             com.nyakang.nyaterm.core.auth.KnownHostRepository(app).clear()
+        }
+    }
+
+    @Test fun tunnelCreationEditingAndRemovalWorkInBothThemes() = runBlocking {
+        for (style in listOf(UiStyle.MATERIAL, UiStyle.MIUIX)) {
+            val hosts = mutableStateOf(listOf(HostProfile("alpha", "Alpha", "alpha.example")))
+            onMain {
+                activity!!.setContent {
+                    NyaTermTheme(AppearanceSettings(uiStyle = style)) {
+                        NyaTermAppShell("", emptyList(), 0, {}, showTopBar = false, showBottomBar = false) { padding ->
+                            TunnelsScreen(padding, hosts.value, emptyList(), emptyMap(), terminals,
+                                onUpdate = { old, new -> hosts.value = editSavedForward(hosts.value, old, new) },
+                                onResolveIdentity = { error("not used") })
+                        }
+                    }
+                }
+            }
+            compose.onNodeWithContentDescription(app.getString(R.string.tunnel_new)).performClick()
+            compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 3 }
+            compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("8080")
+            compose.onAllNodes(hasSetTextAction())[2].performTextReplacement("80")
+            clickText(app.getString(R.string.save))
+            until("saved tunnel") { hosts.value.single().portForwards.singleOrNull()?.listenPort == 8080 }
+            capture("workspace-tunnels-${style.name.lowercase()}")
+            clickText(app.getString(R.string.hosts_edit))
+            compose.waitUntil(10_000) { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size == 3 }
+            compose.onAllNodes(hasSetTextAction())[2].performTextReplacement("81")
+            clickText(app.getString(R.string.save))
+            until("edited tunnel") { hosts.value.single().portForwards.single().targetPort == 81 }
+            clickText(app.getString(R.string.delete))
+            compose.waitUntil(10_000) {
+                compose.onAllNodes(hasText(app.getString(R.string.tunnel_delete))).fetchSemanticsNodes().isNotEmpty()
+            }
+            clickText(app.getString(R.string.delete))
+            until("removed tunnel") { hosts.value.single().portForwards.isEmpty() }
         }
     }
 

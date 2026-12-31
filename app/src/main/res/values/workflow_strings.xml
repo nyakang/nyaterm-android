@@ -53,13 +53,8 @@
     <string name="ssh_tmux">tmux session (optional)</string>
     <string name="ssh_tmux_hint">Attach or create this tmux session on every connection. Requires tmux on the server; reconnect preserves remote processes while tmux is running.</string>
     <string name="ssh_tmux_invalid">Use 1–64 letters, numbers, underscores or hyphens.</string>
-    <string name="forward_title">Port forwarding</string>
     <string name="forward_local">Local</string>
     <string name="forward_remote">Remote</string>
-    <string name="forward_listen">Listen port</string>
-    <string name="forward_target">Destination host</string>
-    <string name="forward_port">Destination port</string>
-    <string name="forward_add">Start forwarding</string>
     <string name="forward_hint">Forwarding ends when this SSH connection closes. Local: destination is reached from the server. Remote: destination is reached from this device. Server policy may reject forwarding or override remote bind behavior.</string>
     <string name="agent_history_storage">History</string>
     <string name="agent_history_search">Find conversation by host</string>

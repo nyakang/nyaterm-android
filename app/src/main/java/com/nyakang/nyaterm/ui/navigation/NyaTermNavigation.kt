@@ -21,6 +21,8 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Terminal
+import androidx.compose.material.icons.outlined.SwapHoriz
+import com.nyakang.nyaterm.ui.tunnels.TunnelsScreen
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -145,6 +147,7 @@ private enum class MainSection(
     HOSTS(R.string.nav_hosts, Icons.Outlined.Computer, MiuixIcons.Symbol.Computer.toImageVector()),
     SESSIONS(R.string.nav_sessions, Icons.Outlined.Terminal),
     FILES(R.string.nav_files, Icons.Outlined.Folder, MiuixIcons.Symbol.Folder.toImageVector()),
+    TUNNELS(R.string.nav_tunnels, Icons.Outlined.SwapHoriz),
     AGENT(R.string.nav_agent, Icons.Outlined.AutoAwesome, MiuixIcons.Symbol.Ai.toImageVector()),
     SETTINGS(R.string.nav_settings, Icons.Outlined.Settings, MiuixIcons.Symbol.AppSettings.toImageVector()),
 }
@@ -304,6 +307,16 @@ internal fun NyaTermScaffold(
                     onConnectSession = ::openFilesForSession,
                     onOpenSession = { push(NyaTermRoute.Terminal(it)) },
                     onOpenEditor = { push(NyaTermRoute.Editor(it)) },
+                )
+            MainSection.TUNNELS ->
+                TunnelsScreen(
+                    padding = innerPadding,
+                    hosts = workspaceState.hosts,
+                    sessions = sessions,
+                    sessionLabels = sessionLabels,
+                    viewModel = sessionViewModel,
+                    onUpdate = workspaceViewModel::updateForward,
+                    onResolveIdentity = workspaceViewModel::resolveHostIdentity,
                 )
             MainSection.AGENT ->
                 AgentScreen(

@@ -162,7 +162,7 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
             subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/editor.png", str(ROOT / "app/build/reports/editor-device.png")], check=False, capture_output=True)
             subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/editor-performance.txt", str(ROOT / "app/build/reports/editor-performance.txt")], check=False, capture_output=True)
         if workspace:
-            for name in ("workspace-agent-offline", "workspace-files", "workspace-terminal", "workspace-failure", "workspace-hosts-material", "workspace-hosts-miuix"):
+            for name in ("workspace-agent-offline", "workspace-files", "workspace-terminal", "workspace-failure", "workspace-hosts-material", "workspace-hosts-miuix", "workspace-tunnels-material", "workspace-tunnels-miuix"):
                 subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/{name}.png", str(ROOT / f"app/build/reports/{name}.png")], check=False, capture_output=True)
         if commands:
             for name in ("terminal-extra-keys", "quick-commands-sheet", "quick-commands-failure", "quick-commands-material", "quick-commands-miuix", "quick-command-preview-material", "quick-command-preview-miuix"):
@@ -171,7 +171,7 @@ def run_device(serial, directory, client_key, port, editor=False, release=False,
             screenshots = ROOT / "app/build/reports/settings-ui"
             screenshots.mkdir(parents=True, exist_ok=True)
             subprocess.run([*adb, "pull", f"/sdcard/Android/data/{APP_ID}/files/.", str(screenshots)], check=False, capture_output=True)
-        expected = "OK (10 tests)" if ui else "OK (4 tests)" if commands else "OK (8 tests)" if workspace else "OK (4 tests)" if editor else "OK (6 tests)"
+        expected = "OK (10 tests)" if ui else "OK (4 tests)" if commands else "OK (9 tests)" if workspace else "OK (4 tests)" if editor else "OK (6 tests)"
         if result.returncode or expected not in result.stdout:
             raise RuntimeError("Android instrumentation failed; see output above")
         if commands and sample_arguments:

@@ -85,11 +85,11 @@ internal fun BoxScope.PreviewNavigation(
         .padding(if (floating && !rail) 3.dp else 0.dp)
     if (rail) {
         Column(bar, horizontalAlignment = Alignment.CenterHorizontally) {
-            repeat(5) { PreviewIcon(Modifier.weight(1f), it, selected, inactive) }
+            repeat(6) { PreviewIcon(Modifier.weight(1f), it, selected, inactive) }
         }
     } else {
         Row(bar, verticalAlignment = Alignment.CenterVertically) {
-            repeat(5) { PreviewIcon(Modifier.weight(1f), it, selected, inactive) }
+            repeat(6) { PreviewIcon(Modifier.weight(1f), it, selected, inactive) }
         }
     }
 }

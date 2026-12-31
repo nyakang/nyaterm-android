@@ -98,6 +98,9 @@ class SettingsUiDeviceTest {
     }
 
     @Test fun settingsNavigationAndHeightPersistence() {
+        click(R.string.nav_tunnels)
+        compose.onNodeWithContentDescription(app.getString(R.string.tunnel_new)).assertExists()
+        capture("tunnels-miuix")
         click(R.string.nav_settings)
         capture("settings-home-miuix")
         click(R.string.settings_input)
@@ -177,6 +180,9 @@ class SettingsUiDeviceTest {
         capture("security-material")
         assertStatusAreaMatchesPage()
         back()
+        click(R.string.nav_tunnels)
+        compose.onNodeWithContentDescription(app.getString(R.string.tunnel_new)).assertExists()
+        capture("tunnels-material")
         click(R.string.nav_agent)
         compose.onNodeWithContentDescription(app.getString(R.string.agent_history_storage)).assertHasClickAction().performClick()
         compose.onNodeWithText(app.getString(R.string.agent_history_hint)).assertExists()
@@ -298,7 +304,7 @@ class SettingsUiDeviceTest {
                         CompositionLocalProvider(LocalDensity provides Density(density)) {
                             NyaTermAppShell(
                                 title = "NyaTerm",
-                                navigationItems = List(5) { NyaTermNavigationItem("Tab $it", Icons.Outlined.Folder) },
+                                navigationItems = List(6) { NyaTermNavigationItem("Tab $it", Icons.Outlined.Folder) },
                                 selectedIndex = selected,
                                 onSelectedIndexChange = { selected = it },
                                 showTopBar = false,

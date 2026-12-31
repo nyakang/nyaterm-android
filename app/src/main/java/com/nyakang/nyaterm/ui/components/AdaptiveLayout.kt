@@ -140,6 +140,7 @@ private fun ShellContent(
     enableBlur: Boolean,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val barMargin = if (navigationItems.size > 5) 10.dp else 28.dp
     if (LocalUiStyle.current == UiStyle.MIUIX) {
         val scrollBehavior = MiuixScrollBehavior()
         val blurBackdrop = rememberNyaTermBlurBackdrop(enableBlur)
@@ -185,8 +186,8 @@ private fun ShellContent(
                                         detectTapGestures {}
                                     }
                                     .padding(
-                                        start = 28.dp,
-                                        end = 28.dp,
+                                        start = barMargin,
+                                        end = barMargin,
                                         bottom = bottomPadding,
                                     ),
                             selectedIndex = selectedIndex,
@@ -210,14 +211,14 @@ private fun ShellContent(
                                         lineHeight = 14.sp,
                                         maxLines = 1,
                                         softWrap = false,
-                                        overflow = TextOverflow.Visible,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
                         }
                     } else {
                         Box(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = if (navigationItems.size > 5) 8.dp else 24.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             GlassNavigationBar(
@@ -270,7 +271,7 @@ private fun ShellContent(
                 if (showBottomBar) {
                     val modifier =
                         if (floatingBottomBar) {
-                            Modifier.padding(start = 28.dp, end = 28.dp, bottom = 12.dp)
+                            Modifier.padding(start = barMargin, end = barMargin, bottom = 12.dp)
                                 .shadow(8.dp, RoundedCornerShape(32.dp))
                                 .clip(RoundedCornerShape(32.dp))
                         } else {
@@ -295,7 +296,12 @@ private fun ShellContent(
                                         contentDescription = item.label,
                                     )
                                 },
-                                label = { MaterialText(item.label) },
+                                label = {
+                                    MaterialText(
+                                        item.label, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        fontSize = 11.sp,
+                                    )
+                                },
                             )
                         }
                     }

@@ -53,13 +53,8 @@
     <string name="ssh_tmux">tmux 工作階段名稱（選填）</string>
     <string name="ssh_tmux_hint">每次連線時接入或建立此 tmux 工作階段。伺服器需安裝 tmux；只要 tmux 仍執行，重新連線可接回遠端程序。</string>
     <string name="ssh_tmux_invalid">僅支援 1–64 位字母、數字、底線或連字號。</string>
-    <string name="forward_title">連接埠轉送</string>
     <string name="forward_local">本機轉送</string>
     <string name="forward_remote">遠端轉送</string>
-    <string name="forward_listen">監聽連接埠</string>
-    <string name="forward_target">目標主機</string>
-    <string name="forward_port">目標連接埠</string>
-    <string name="forward_add">啟動轉送</string>
     <string name="forward_hint">SSH 中斷後轉送結束。本機轉送從伺服器存取目標，遠端轉送從本裝置存取目標。伺服器原則可能拒絕轉送或覆寫遠端監聽行為。</string>
     <string name="agent_history_storage">歷史</string>
     <string name="agent_history_search">依主機搜尋對話</string>

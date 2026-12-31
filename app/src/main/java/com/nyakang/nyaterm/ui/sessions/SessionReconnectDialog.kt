@@ -38,6 +38,7 @@ internal fun SessionReconnectDialog(
     onResolveIdentity: suspend (HostProfile) -> ResolvedSshIdentity,
     onConnect: suspend (HostProfile, ResolvedSshIdentity) -> Unit,
     onDismiss: () -> Unit,
+    forTunnel: Boolean = false,
 ) {
     var identity by remember(host) { mutableStateOf<ResolvedSshIdentity?>(null) }
     var password by remember(host) { mutableStateOf("") }
@@ -67,10 +68,11 @@ internal fun SessionReconnectDialog(
     val needsPassword = (identity?.auth as? ResolvedSshAuth.Password)?.secret == null &&
         identity?.auth is ResolvedSshAuth.Password
 
+    val action = if (forTunnel) R.string.tunnel_connect else R.string.session_reconnect
     NyaTermDialog(
         show = true,
-        title = stringResource(R.string.session_reconnect),
-        confirmLabel = stringResource(if (connecting) R.string.session_status_connecting else R.string.session_reconnect),
+        title = stringResource(action),
+        confirmLabel = stringResource(if (connecting) R.string.session_status_connecting else action),
         dismissLabel = stringResource(R.string.close),
         // This dialog is also opened above terminal routes, outside Miuix's Scaffold.
         useWindowDialog = true,
@@ -88,7 +90,7 @@ internal fun SessionReconnectDialog(
                 } else copied
                 var transferred = false
                 try {
-                    onConnect(if (host.startup.onReconnect) host else host.copy(startup = host.startup.copy(enabled = false)), attempt)
+                    onConnect(if (forTunnel || host.startup.onReconnect) host else host.copy(startup = host.startup.copy(enabled = false)), attempt)
                     transferred = true
                     password = ""
                     onDismiss()
@@ -111,7 +113,7 @@ internal fun SessionReconnectDialog(
                 },
                 role = NyaTermTextRole.BODY_SMALL,
             )
-            NyaTermText(stringResource(R.string.session_reconnect_summary), tone = NyaTermTextTone.SECONDARY)
+            NyaTermText(stringResource(if (forTunnel) R.string.tunnel_connect_summary else R.string.session_reconnect_summary), tone = NyaTermTextTone.SECONDARY)
             if (host.tmuxSession != null) NyaTermText("tmux: ${host.tmuxSession}\n" + stringResource(R.string.ssh_tmux_hint), role = NyaTermTextRole.BODY_SMALL)
             if (loading) NyaTermText(stringResource(R.string.session_loading_credentials))
             if (needsPassword) {
