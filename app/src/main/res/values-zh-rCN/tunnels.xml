@@ -1,0 +1,25 @@
+<resources>
+    <string name="files_copy_path">复制路径</string>
+    <string name="files_path_copied">路径已复制</string>
+    <string name="nav_tunnels">隧道</string>
+    <string name="tunnel_new">新建隧道</string>
+    <string name="tunnel_edit">编辑隧道</string>
+    <string name="tunnel_empty">新建隧道，通过 SSH 转发端口。</string>
+    <string name="tunnel_no_host">请先添加 SSH 主机或连接一个会话。</string>
+    <string name="tunnel_host">所属主机</string>
+    <string name="tunnel_session">所属会话</string>
+    <string name="tunnel_temporary">仅当前会话</string>
+    <string name="tunnel_auto">登录时自动启动</string>
+    <string name="tunnel_manual">手动启动</string>
+    <string name="tunnel_start">启动</string>
+    <string name="tunnel_stop">停止</string>
+    <string name="tunnel_retry">重试</string>
+    <string name="tunnel_stopped">已停止</string>
+    <string name="tunnel_delete">删除隧道？</string>
+    <string name="tunnel_invalid">请输入有效的目标主机，端口范围为 1 至 65535。</string>
+    <string name="tunnel_conflict">该监听端口与现有规则的地址族冲突。</string>
+    <string name="tunnel_connect">连接并启动</string>
+    <string name="tunnel_connect_summary">将建立 SSH 会话并启动该隧道及自动启动的规则。关闭会话将停止其隧道。</string>
+    <string name="tunnel_running_count">%1$d 条运行中</string>
+    <string name="tunnel_failed_count">%1$d 条失败</string>
+</resources>

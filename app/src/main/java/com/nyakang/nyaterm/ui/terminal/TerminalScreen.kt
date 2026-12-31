@@ -75,7 +75,7 @@ internal fun TerminalScreen(
         listOfNotNull(hostName, "${session.launchSpec.destination}:${session.launchSpec.port}").joinToString(" · "),
         session.status == TerminalSessionStatus.RUNNING, onManageCommands, { showCommands = false }, terminalSettings.commandOpacity / 100f)
     var showTools by remember { mutableStateOf(false) }
-    TerminalToolsDialog(showTools, controller, session.status == TerminalSessionStatus.RUNNING, { showTools = false })
+    TerminalToolsDialog(showTools, controller) { showTools = false }
     TerminalPasteDialog(controller, session.status == TerminalSessionStatus.RUNNING)
     var showErrorDetails by rememberSaveable(session.id) { mutableStateOf(false) }
 

@@ -276,37 +276,25 @@ internal class TerminalSession(
             }
         }
 
-    private val forwardingMutex = Mutex()
-    private val _portForwards =
-        kotlinx.coroutines.flow.MutableStateFlow<List<PortForward>>(emptyList())
-    internal val portForwards: kotlinx.coroutines.flow.StateFlow<List<PortForward>> = _portForwards
+    private val forwarding = SessionForwarding(
+        bind = { rule ->
+            val session = checkNotNull(sshSession?.takeIf { it.isConnected }) { "Session disconnected" }
+            rule.bind(session)
+            check(session.isConnected && sshSession === session) { "Session disconnected" }
+        },
+        unbind = { rule ->
+            sshSession?.let { session -> rule.addresses.forEach { rule.remove(session, it) } }
+        },
+    )
+    internal val portForwards = forwarding.rules
 
-    internal suspend fun addPortForward(rule: PortForward) =
-        withContext(Dispatchers.IO) {
-            forwardingMutex.withLock {
-                val session =
-                    checkNotNull(sshSession?.takeIf { it.isConnected }) { "Session disconnected" }
-                require(
-                    _portForwards.value.none {
-                        rule.conflicts(it)
-                    }
-                ) {
-                    "Port already forwarded"
-                }
-                rule.bind(session)
-                check(session.isConnected && sshSession === session) { "Session disconnected" }
-                _portForwards.value = _portForwards.value + rule
-            }
-        }
+    internal suspend fun addPortForward(rule: PortForward) = forwarding.start(rule)
 
-    internal suspend fun removePortForward(rule: PortForward) =
-        withContext(Dispatchers.IO) {
-            forwardingMutex.withLock {
-                val session = sshSession ?: return@withLock
-                rule.addresses.forEach { rule.remove(session, it) }
-                _portForwards.value = _portForwards.value - rule
-            }
-        }
+    internal suspend fun removePortForward(rule: PortForward, forget: Boolean = true) =
+        forwarding.stop(rule, forget)
+
+    internal suspend fun replacePortForward(old: PortForward, replacement: PortForward?) =
+        forwarding.replace(old, replacement)
 
     private val _pendingPaste = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val pendingPaste: kotlinx.coroutines.flow.StateFlow<String?> = _pendingPaste
@@ -546,7 +534,7 @@ internal class TerminalSession(
                 runCatching { sshSession?.disconnect() }
                 shellChannel = null
                 sshSession = null
-                _portForwards.value = emptyList()
+                withContext(NonCancellable) { forwarding.clear() }
                 inbound.close()
                 identity.clearSensitiveData()
             }
@@ -576,6 +564,8 @@ internal class TerminalSession(
             if (transportEnded()) return
             try {
                 addPortForward(profile.runtime())
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (error: Exception) {
                 Diagnostics.record(DiagnosticEvent.PORT_FORWARD_FAILED, snapshot.id, error,
                     fields = mapOf(DiagnosticField.PORT to profile.listenPort.toLong()))

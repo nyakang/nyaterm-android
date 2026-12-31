@@ -1,6 +1,7 @@
 package com.nyakang.nyaterm.ui.components
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -15,11 +16,12 @@ internal fun EmptyPage(
     title: String,
     summary: String,
     icon: ImageVector? = null,
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     NyaTermPageFrame(
         padding = padding,
         header = {
-            NyaTermPageHeader(title = pageTitle)
+            NyaTermPageHeader(title = pageTitle, actions = actions)
         },
     ) { contentPadding ->
         NyaTermPageEmptyState(

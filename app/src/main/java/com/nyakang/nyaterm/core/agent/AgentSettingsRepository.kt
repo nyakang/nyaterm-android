@@ -28,7 +28,6 @@ class AgentSettingsRepository(context: Context) {
                     .getString(KEY_API_KEY_SECRET_ID, null)
                     ?.trim()
                     ?.takeIf(String::isNotEmpty),
-            allowInsecureHttp = preferences.getBoolean(KEY_ALLOW_INSECURE_HTTP, false),
             protocolPreference =
                 preferences.getString(KEY_PROTOCOL_PREFERENCE, null)?.let { stored ->
                     runCatching { AgentProtocolPreference.valueOf(stored) }.getOrNull()
@@ -74,7 +73,6 @@ class AgentSettingsRepository(context: Context) {
         model: String,
         newApiKey: String?,
         clearApiKey: Boolean = false,
-        allowInsecureHttp: Boolean = false,
     ): AgentProviderSettings {
         return synchronized(settingsLock) {
             val current = load()
@@ -102,7 +100,6 @@ class AgentSettingsRepository(context: Context) {
                             baseUrl = baseUrl.trim().trimEnd('/'),
                             model = model.trim(),
                             apiKeySecretId = id,
-                            allowInsecureHttp = allowInsecureHttp,
                         )
                     check(
                         preferences
@@ -110,7 +107,6 @@ class AgentSettingsRepository(context: Context) {
                             .putString(KEY_BASE_URL, saved.baseUrl)
                             .putString(KEY_MODEL, saved.model)
                             .putString(KEY_API_KEY_SECRET_ID, id)
-                            .putBoolean(KEY_ALLOW_INSECURE_HTTP, saved.allowInsecureHttp)
                             .commit()
                     ) {
                         "Could not persist Agent settings"
@@ -179,7 +175,6 @@ class AgentSettingsRepository(context: Context) {
         const val KEY_BASE_URL = "base_url"
         const val KEY_MODEL = "model"
         const val KEY_API_KEY_SECRET_ID = "api_key_secret_id"
-        const val KEY_ALLOW_INSECURE_HTTP = "allow_insecure_http"
         const val KEY_PROTOCOL_PREFERENCE = "protocol_preference"
         const val KEY_COMMAND_EXECUTION_POLICY = "command_execution_policy"
         const val KEY_AUTO_EXECUTE_READ_ONLY = "auto_execute_read_only"

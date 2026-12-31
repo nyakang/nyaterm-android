@@ -24,6 +24,8 @@ internal fun mergeHostEdit(
         jumpHostId =
             if (edited.jumpHostId != base.jumpHostId) edited.jumpHostId else latest.jumpHostId,
         startup = if (edited.startup != base.startup) edited.startup else latest.startup,
+        portForwards =
+            if (edited.portForwards != base.portForwards) edited.portForwards else latest.portForwards,
         tmuxSession =
             if (edited.tmuxSession != base.tmuxSession) edited.tmuxSession else latest.tmuxSession,
         auth = if (edited.auth != base.auth) edited.auth else latest.auth,

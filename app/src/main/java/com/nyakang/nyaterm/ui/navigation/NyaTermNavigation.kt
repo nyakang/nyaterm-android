@@ -13,26 +13,31 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -49,6 +54,8 @@ import com.nyakang.nyaterm.ui.agent.AgentScreen
 import com.nyakang.nyaterm.ui.agent.AgentSettingsScreen
 import com.nyakang.nyaterm.ui.agent.AgentViewModel
 import com.nyakang.nyaterm.ui.commands.QuickCommandsScreen
+import com.nyakang.nyaterm.ui.components.NavigationMode
+import com.nyakang.nyaterm.ui.components.navigationMode
 import com.nyakang.nyaterm.ui.components.NyaTermAppShell
 import com.nyakang.nyaterm.ui.components.NyaTermDialog
 import com.nyakang.nyaterm.ui.components.NyaTermNavigationItem
@@ -74,6 +81,8 @@ import com.nyakang.nyaterm.ui.theme.AppearanceSettingsState
 import com.nyakang.nyaterm.ui.theme.LocalUiStyle
 import com.nyakang.nyaterm.ui.theme.SyncSystemBars
 import com.nyakang.nyaterm.ui.theme.UiStyle
+import com.nyakang.nyaterm.ui.tunnels.TunnelsAction
+import com.nyakang.nyaterm.ui.tunnels.TunnelsScreen
 import com.nyakang.nyaterm.ui.workspace.NyaTermWorkspaceState
 import com.nyakang.nyaterm.ui.workspace.NyaTermWorkspaceViewModel
 import kotlinx.coroutines.launch
@@ -137,7 +146,7 @@ private sealed interface NyaTermRoute : NavKey {
     data class Terminal(val sessionId: String) : NyaTermRoute
 }
 
-private enum class MainSection(
+internal enum class MainSection(
     val labelRes: Int,
     val icon: ImageVector,
     val symbol: ImageVector = icon,
@@ -145,9 +154,17 @@ private enum class MainSection(
     HOSTS(R.string.nav_hosts, Icons.Outlined.Computer, MiuixIcons.Symbol.Computer.toImageVector()),
     SESSIONS(R.string.nav_sessions, Icons.Outlined.Terminal),
     FILES(R.string.nav_files, Icons.Outlined.Folder, MiuixIcons.Symbol.Folder.toImageVector()),
+    TUNNELS(R.string.nav_tunnels, Icons.Outlined.SwapHoriz),
     AGENT(R.string.nav_agent, Icons.Outlined.AutoAwesome, MiuixIcons.Symbol.Ai.toImageVector()),
     SETTINGS(R.string.nav_settings, Icons.Outlined.Settings, MiuixIcons.Symbol.AppSettings.toImageVector()),
 }
+
+internal fun mainSections(mode: NavigationMode): List<MainSection> =
+    if (mode == NavigationMode.Bottom) MainSection.entries - MainSection.TUNNELS else MainSection.entries
+
+internal fun List<MainSection>.pageOf(section: MainSection): Int =
+    if (section == MainSection.TUNNELS && section !in this) indexOf(MainSection.SESSIONS)
+    else indexOf(section)
 
 @Composable
 internal fun NyaTermScaffold(
@@ -160,15 +177,34 @@ internal fun NyaTermScaffold(
     appearanceState: AppearanceSettingsState,
     terminalSettingsState: TerminalSettingsState,
 ) {
+    val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val mode = navigationMode(width)
+    val sections = remember(mode) { mainSections(mode) }
     var selectedSectionName by rememberSaveable { mutableStateOf(MainSection.HOSTS.name) }
-    val initialPage =
-        MainSection.entries.indexOfFirst { it.name == selectedSectionName }.coerceAtLeast(0)
-    val pagerState =
-        rememberPagerState(
-            initialPage = initialPage,
-            pageCount = { MainSection.entries.size },
-        )
+    val selectedSection = MainSection.entries.firstOrNull { it.name == selectedSectionName } ?: MainSection.HOSTS
+    var tunnelsFromHosts by rememberSaveable { mutableStateOf(false) }
+    val nestedTunnels = mode == NavigationMode.Bottom && selectedSection == MainSection.TUNNELS
+    // Restore by section name. A saved numeric page can point at a different tab after resizing.
+    val pagerState = remember(sections) {
+        PagerState(currentPage = sections.pageOf(selectedSection), pageCount = { sections.size })
+    }
     val mainPagerState = rememberMainPagerState(pagerState)
+
+    fun select(section: MainSection) {
+        if (section != MainSection.TUNNELS) tunnelsFromHosts = false
+        selectedSectionName = section.name
+        mainPagerState.animateToPage(sections.pageOf(section))
+    }
+
+    fun openTunnels() {
+        tunnelsFromHosts = selectedSection == MainSection.HOSTS
+        select(MainSection.TUNNELS)
+    }
+
+    fun closeTunnels() {
+        select(if (tunnelsFromHosts) MainSection.HOSTS else MainSection.SESSIONS)
+    }
+
     val navBackStack = rememberNavBackStack<NyaTermRoute>(NyaTermRoute.Main)
     val coroutineScope = rememberCoroutineScope()
     val detailPadding = WindowInsets.systemBars.asPaddingValues()
@@ -215,20 +251,22 @@ internal fun NyaTermScaffold(
         }
     }
 
-    LaunchedEffect(pagerState.settledPage) {
+    LaunchedEffect(pagerState, pagerState.settledPage) {
         // Do not switch page-dependent scaffold chrome while a gesture is only
         // halfway between pages. Changing the top bar changes the pager's
         // available bounds and can leave a drag visually stranded mid-page.
         mainPagerState.syncPage(pagerState.settledPage)
     }
-    LaunchedEffect(mainPagerState.selectedPage) {
-        val section = MainSection.entries[mainPagerState.selectedPage]
-        selectedSectionName = section.name
+    LaunchedEffect(mainPagerState, mainPagerState.selectedPage) {
+        // A swipe changes the pager without going through select().
+        if (sections.pageOf(selectedSection) != mainPagerState.selectedPage) {
+            selectedSectionName = sections[mainPagerState.selectedPage].name
+        }
     }
 
     suspend fun createSession(host: HostProfile, identity: ResolvedSshIdentity) {
         val sessionId = sessionViewModel.createHostSession(host, identity)
-        mainPagerState.animateToPage(MainSection.SESSIONS.ordinal)
+        select(MainSection.SESSIONS)
         push(NyaTermRoute.Terminal(sessionId))
     }
 
@@ -239,7 +277,7 @@ internal fun NyaTermScaffold(
             if (navBackStack.lastOrNull() is NyaTermRoute.Terminal) {
                 pop()
             }
-            mainPagerState.animateToPage(MainSection.FILES.ordinal)
+            select(MainSection.FILES)
         }
     }
 
@@ -249,7 +287,7 @@ internal fun NyaTermScaffold(
             return
         }
         if (navBackStack.lastOrNull() is NyaTermRoute.Terminal) pop()
-        mainPagerState.animateToPage(MainSection.AGENT.ordinal)
+        select(MainSection.AGENT)
     }
 
     @Composable
@@ -280,6 +318,7 @@ internal fun NyaTermScaffold(
                     onReplaceCategories = workspaceViewModel::replaceCategories,
                     onResolveHostIdentity = workspaceViewModel::resolveHostIdentity,
                     onOpenSecurity = { push(NyaTermRoute.Security) },
+                    onOpenTunnels = ::openTunnels,
                 )
 
             MainSection.SESSIONS ->
@@ -292,6 +331,11 @@ internal fun NyaTermScaffold(
                     onRemoveSession = sessionViewModel::removeSession,
                     onReconnect = { reconnectSessionId = it },
                     reconnectableSessionIds = reconnectableSessionIds,
+                    actions = {
+                        if (mode == NavigationMode.Bottom) {
+                            TunnelsAction(sessions, sessionLabels, sessionViewModel, ::openTunnels)
+                        }
+                    },
                 )
 
             MainSection.FILES ->
@@ -304,6 +348,17 @@ internal fun NyaTermScaffold(
                     onConnectSession = ::openFilesForSession,
                     onOpenSession = { push(NyaTermRoute.Terminal(it)) },
                     onOpenEditor = { push(NyaTermRoute.Editor(it)) },
+                )
+            MainSection.TUNNELS ->
+                TunnelsScreen(
+                    padding = innerPadding,
+                    hosts = workspaceState.hosts,
+                    sessions = sessions,
+                    sessionLabels = sessionLabels,
+                    viewModel = sessionViewModel,
+                    onUpdate = workspaceViewModel::updateForward,
+                    onBack = if (nestedTunnels) ::closeTunnels else null,
+                    onResolveIdentity = workspaceViewModel::resolveHostIdentity,
                 )
             MainSection.AGENT ->
                 AgentScreen(
@@ -334,7 +389,7 @@ internal fun NyaTermScaffold(
     }
 
     val navigationItems =
-        MainSection.entries.map { section ->
+        sections.map { section ->
             NyaTermNavigationItem(
                 label = stringResource(section.labelRes),
                 icon = if (LocalUiStyle.current == UiStyle.MIUIX) section.symbol else section.icon,
@@ -345,9 +400,9 @@ internal fun NyaTermScaffold(
     NavigationBackHandler(
         state = mainBackEventState,
         isBackEnabled =
-            navBackStack.size == 1 && mainPagerState.selectedPage != MainSection.HOSTS.ordinal,
+            navBackStack.size == 1 && selectedSection != MainSection.HOSTS,
         onBackCompleted = {
-            mainPagerState.animateToPage(MainSection.HOSTS.ordinal)
+            if (nestedTunnels) closeTunnels() else select(MainSection.HOSTS)
         },
     )
 
@@ -369,18 +424,28 @@ internal fun NyaTermScaffold(
                     floatingBottomBar = appearanceState.value.enableFloatingBottomBar,
                     enableFloatingBottomBarBlur = appearanceState.value.enableFloatingBottomBarBlur,
                     enableBlur = appearanceState.value.enableBlur,
-                    onSelectedIndexChange = mainPagerState::animateToPage,
+                    onSelectedIndexChange = { select(sections[it]) },
                 ) { innerPadding ->
-                    HorizontalPager(
-                        modifier = Modifier.fillMaxSize(),
-                        state = pagerState,
-                        beyondViewportPageCount = 0,
-                        overscrollEffect = null,
-                    ) { page ->
-                        MainContent(
-                            section = MainSection.entries[page],
-                            innerPadding = innerPadding,
-                        )
+                    val pageStates = rememberSaveableStateHolder()
+                    // The pager caches its page provider. Replace both together when the rail
+                    // appears or disappears, keeping each screen's saved state by name.
+                    key(pagerState) {
+                        HorizontalPager(
+                            modifier = Modifier.fillMaxSize(),
+                            state = pagerState,
+                            beyondViewportPageCount = 0,
+                            overscrollEffect = null,
+                        ) { page ->
+                            val tab = sections[page]
+                            val section = if (nestedTunnels && tab == MainSection.SESSIONS) {
+                                MainSection.TUNNELS
+                            } else {
+                                tab
+                            }
+                            pageStates.SaveableStateProvider(section.name) {
+                                MainContent(section, innerPadding)
+                            }
+                        }
                     }
                 }
             }

@@ -8,6 +8,7 @@ import com.nyakang.nyaterm.core.auth.*
 import com.nyakang.nyaterm.core.backup.BackupMergeMode
 import com.nyakang.nyaterm.core.backup.NyaBackupImportResult
 import com.nyakang.nyaterm.core.host.HostProfile
+import com.nyakang.nyaterm.core.workspace.SavedForward
 
 typealias NyaTermWorkspaceState = com.nyakang.nyaterm.core.workspace.WorkspaceState
 
@@ -27,6 +28,9 @@ class NyaTermWorkspaceViewModel(application: Application) : AndroidViewModel(app
     suspend fun saveCommandCategory(category: com.nyakang.nyaterm.core.commands.QuickCommandCategory) = repository.saveCommandCategory(category)
     suspend fun deleteCommandCategory(id: String) = repository.deleteCommandCategory(id)
     fun recordQuickCommandUse(id: String) = repository.recordQuickCommandUse(id)
+
+    internal suspend fun updateForward(old: SavedForward?, new: SavedForward?) =
+        repository.updateForward(old, new)
 
     fun saveHost(host: HostProfile) = repository.saveHost(host)
 

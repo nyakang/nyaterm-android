@@ -1,4 +1,3 @@
 <resources>
-    <string name="forward_public">監聽所有網絡接口</string>
     <string name="forward_warning">其他設備可能訪問此端口。</string>
 </resources>

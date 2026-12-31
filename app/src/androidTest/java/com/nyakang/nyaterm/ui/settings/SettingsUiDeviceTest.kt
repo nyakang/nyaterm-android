@@ -29,8 +29,13 @@ import com.nyakang.nyaterm.NyaTermApplication
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.commands.QuickCommand
 import com.nyakang.nyaterm.core.commands.QuickCommandLibrary
+import com.nyakang.nyaterm.ui.NyaTermApp
 import com.nyakang.nyaterm.ui.commands.QuickCommandsScreen
+import com.nyakang.nyaterm.core.files.RemoteFileCapabilities
+import com.nyakang.nyaterm.core.files.RemoteFileEntry
+import com.nyakang.nyaterm.core.files.RemotePath
 import com.nyakang.nyaterm.ui.components.*
+import com.nyakang.nyaterm.ui.files.FilesEntryActionDialog
 import com.nyakang.nyaterm.ui.hosts.HostsHeader
 import com.nyakang.nyaterm.ui.hosts.HostsQuickActionsFab
 import com.nyakang.nyaterm.ui.terminal.DEFAULT_TERMINAL_TEXT_SIZE
@@ -69,7 +74,76 @@ class SettingsUiDeviceTest {
         if (::activity.isInitialized) instrumentation.runOnMainSync { activity.finish() }
     }
 
+    @Test fun propertiesCopyTheFullEntryPathInBothThemes() {
+        for (style in UiStyle.entries) {
+            val path = RemotePath("/var/log/远程 目录/link.log")
+            val entry = RemoteFileEntry(path.name, path, false, true, 1024, 0, 420)
+            var copied: String? = null
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    NyaTermTheme(AppearanceSettings(uiStyle = style)) {
+                        NyaTermAppShell("", emptyList(), 0, {}, showTopBar = false, showBottomBar = false) {
+                            FilesEntryActionDialog(
+                                entry, {}, "", {}, true, RemoteFileCapabilities(), { _, _ -> },
+                                {}, {}, {}, {}, onCopyPath = { copied = it },
+                            )
+                        }
+                    }
+                }
+            }
+            val properties = hasText(app.getString(R.string.files_properties)) and hasClickAction()
+            compose.waitUntil(5000) { compose.onAllNodes(properties).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(properties).performClick()
+            compose.runOnIdle { assertEquals(path.value, copied) }
+        }
+    }
+
+    @Test fun tunnelsFromEmptySessionsAndHostMenuSurviveResizing() {
+        var width by mutableIntStateOf(390)
+        instrumentation.runOnMainSync {
+            activity.setContent {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val density = constraints.maxWidth.toFloat() / width
+                    CompositionLocalProvider(LocalDensity provides Density(density)) {
+                        NyaTermApp()
+                    }
+                }
+            }
+        }
+        val tunnels = app.getString(R.string.nav_tunnels)
+        val newTunnel = app.getString(R.string.tunnel_new)
+        val more = app.getString(R.string.hosts_more_actions)
+        compose.onNodeWithText(tunnels).assertDoesNotExist()
+        compose.onNodeWithContentDescription(more).performClick()
+        click(R.string.nav_tunnels)
+        compose.onNodeWithContentDescription(newTunnel).assertIsDisplayed()
+        back()
+        compose.onNodeWithContentDescription(more).assertIsDisplayed()
+
+        click(R.string.nav_sessions)
+        compose.onNodeWithText(app.getString(R.string.no_sessions)).assertIsDisplayed()
+        compose.onNode(hasStateDescription(app.getString(R.string.tunnel_running_count, 0))).assertHasClickAction()
+        capture("sessions-tunnels")
+        click(R.string.nav_tunnels)
+        compose.runOnIdle { width = 700 }
+        compose.onNodeWithContentDescription(tunnels).assertIsDisplayed()
+        compose.onNodeWithContentDescription(newTunnel).assertIsDisplayed()
+        compose.onNodeWithContentDescription(app.getString(R.string.back)).assertDoesNotExist()
+        capture("tunnels-rail")
+        compose.runOnIdle { width = 390 }
+        compose.onNodeWithContentDescription(newTunnel).assertIsDisplayed()
+        back()
+        compose.onNodeWithText(app.getString(R.string.no_sessions)).assertIsDisplayed()
+        click(R.string.nav_tunnels)
+        instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText(app.getString(R.string.no_sessions)).assertIsDisplayed()
+    }
+
     @Test fun settingsNavigationAndHeightPersistence() {
+        click(R.string.nav_sessions)
+        click(R.string.nav_tunnels)
+        compose.onNodeWithContentDescription(app.getString(R.string.tunnel_new)).assertExists()
+        capture("tunnels-miuix")
         click(R.string.nav_settings)
         capture("settings-home-miuix")
         click(R.string.settings_input)
@@ -149,6 +223,10 @@ class SettingsUiDeviceTest {
         capture("security-material")
         assertStatusAreaMatchesPage()
         back()
+        click(R.string.nav_sessions)
+        click(R.string.nav_tunnels)
+        compose.onNodeWithContentDescription(app.getString(R.string.tunnel_new)).assertExists()
+        capture("tunnels-material")
         click(R.string.nav_agent)
         compose.onNodeWithContentDescription(app.getString(R.string.agent_history_storage)).assertHasClickAction().performClick()
         compose.onNodeWithText(app.getString(R.string.agent_history_hint)).assertExists()
@@ -270,7 +348,7 @@ class SettingsUiDeviceTest {
                         CompositionLocalProvider(LocalDensity provides Density(density)) {
                             NyaTermAppShell(
                                 title = "NyaTerm",
-                                navigationItems = List(5) { NyaTermNavigationItem("Tab $it", Icons.Outlined.Folder) },
+                                navigationItems = List(6) { NyaTermNavigationItem("Tab $it", Icons.Outlined.Folder) },
                                 selectedIndex = selected,
                                 onSelectedIndexChange = { selected = it },
                                 showTopBar = false,
@@ -318,7 +396,7 @@ class SettingsUiDeviceTest {
                 NyaTermTheme(AppearanceSettings(uiStyle = UiStyle.MIUIX, themeMode = NyaTermThemeMode.DARK)) {
                     MenuHost {
                         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).systemBarsPadding()) {
-                            HostsHeader("", {}, false, {}, {}, { action = "export" }, true, {})
+                            HostsHeader("", {}, false, {}, {}, { action = "export" }, true, {}, {})
                             repeat(24) { NyaTermText("Sample host $it     example.com     test connection", Modifier.padding(12.dp)) }
                         }
                         Box(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomEnd) {

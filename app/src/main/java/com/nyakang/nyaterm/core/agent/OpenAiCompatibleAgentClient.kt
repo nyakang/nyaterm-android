@@ -3,10 +3,7 @@ package com.nyakang.nyaterm.core.agent
 import com.nyakang.nyaterm.core.diagnostics.*
 
 import java.io.BufferedReader
-import java.net.Inet6Address
-import java.net.InetAddress
-import java.net.URI
-import java.util.Locale
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,7 +40,7 @@ class OpenAiCompatibleAgentClient : AgentCompletionClient {
     ): AgentModelReply =
         withContext(Dispatchers.IO) {
             require(settings.model.isNotBlank()) { "Model is not configured" }
-            val endpoint = chatCompletionsEndpoint(settings.baseUrl, settings.allowInsecureHttp)
+            val endpoint = chatCompletionsEndpoint(settings.baseUrl)
             val key = "${settings.baseUrl.trim().trimEnd('/')}|${settings.model}"
             val requestMessages = historyWindow(messages, settings.historyMessageCount)
             val requestTerminal =
@@ -126,7 +123,7 @@ class OpenAiCompatibleAgentClient : AgentCompletionClient {
 
     private suspend fun negotiateProtocol(
         key: String,
-        endpoint: AgentEndpoint,
+        endpoint: String,
         settings: AgentProviderSettings,
         apiKey: String?,
         messages: List<AgentMessage>,
@@ -185,21 +182,9 @@ class OpenAiCompatibleAgentClient : AgentCompletionClient {
         )
     }
 
-    private data class AgentEndpoint(
-        val url: String,
-        val resolvedAddresses: List<InetAddress>? = null,
-    ) {
-        val dns: okhttp3.Dns?
-            get() = resolvedAddresses?.let { addresses ->
-                object : okhttp3.Dns {
-                    override fun lookup(hostname: String): List<InetAddress> = addresses.toList()
-                }
-            }
-    }
-
     private suspend fun completeNativeWithDowngrade(
         key: String,
-        endpoint: AgentEndpoint,
+        endpoint: String,
         settings: AgentProviderSettings,
         apiKey: String?,
         messages: List<AgentMessage>,
@@ -255,7 +240,7 @@ class OpenAiCompatibleAgentClient : AgentCompletionClient {
     }
 
     private suspend fun completeNative(
-        endpoint: AgentEndpoint,
+        endpoint: String,
         settings: AgentProviderSettings,
         apiKey: String?,
         messages: List<AgentMessage>,
@@ -295,7 +280,7 @@ class OpenAiCompatibleAgentClient : AgentCompletionClient {
     }
 
     private suspend fun completeLegacy(
-        endpoint: AgentEndpoint,
+        endpoint: String,
         settings: AgentProviderSettings,
         apiKey: String?,
         messages: List<AgentMessage>,
@@ -330,12 +315,12 @@ class OpenAiCompatibleAgentClient : AgentCompletionClient {
     }
 
     private suspend fun executeRequest(
-        endpoint: AgentEndpoint,
+        endpoint: String,
         apiKey: String?,
         requestBody: String,
         readStream: (BufferedReader) -> AgentModelReply,
         readJson: (String) -> AgentModelReply,
-    ): AgentModelReply = transport.execute(endpoint.url, apiKey, requestBody, readStream, readJson, endpoint.dns)
+    ): AgentModelReply = transport.execute(endpoint, apiKey, requestBody, readStream, readJson)
 
     internal fun historyWindow(messages: List<AgentMessage>, maxMessages: Int): List<AgentMessage> {
         if (messages.size <= maxMessages) return messages
@@ -393,53 +378,14 @@ class OpenAiCompatibleAgentClient : AgentCompletionClient {
             )
             .any(detail::contains)
 
-    private fun chatCompletionsEndpoint(baseUrl: String, allowInsecureHttp: Boolean): AgentEndpoint {
-        val normalized = baseUrl.trim().trimEnd('/')
-        require(normalized.isNotBlank()) { "Base URL is not configured" }
-        val uri = URI(normalized)
-        val scheme = uri.scheme?.lowercase()
-        require(uri.userInfo == null) { "AI endpoint must not include credentials in the URL" }
-        val addresses = if (scheme == "http") {
-            require(allowInsecureHttp) {
-                "AI endpoint must use HTTPS or an explicitly enabled local HTTP address"
-            }
-            resolveLocalNetworkHost(uri.host)
-        } else {
-            require(scheme == "https") {
-                "AI endpoint must use HTTPS or an explicitly enabled local HTTP address"
-            }
-            null
+    internal fun chatCompletionsEndpoint(baseUrl: String): String {
+        val url = baseUrl.trim().toHttpUrl()
+        require(url.username.isEmpty() && url.password.isEmpty()) {
+            "AI endpoint must not include credentials in the URL"
         }
-        return AgentEndpoint("$normalized/chat/completions", addresses)
-    }
-
-    private fun resolveLocalNetworkHost(host: String?): List<InetAddress> =
-        resolveLocalNetworkHost(host) { value -> InetAddress.getAllByName(value).toList() }
-
-    internal fun resolveLocalNetworkHost(
-        host: String?,
-        resolver: (String) -> List<InetAddress>,
-    ): List<InetAddress> {
-        val normalized = host
-            ?.trim()
-            ?.trimEnd('.')
-            ?.removePrefix("[")
-            ?.removeSuffix("]")
-            ?.lowercase(Locale.ROOT)
-        require(!normalized.isNullOrBlank()) { "AI endpoint host is missing" }
-        val addresses = runCatching { resolver(normalized) }
-            .getOrElse { throw IllegalArgumentException("Could not resolve local AI endpoint") }
-        require(addresses.isNotEmpty() && addresses.all(::isLocalNetworkAddress)) {
-            "HTTP AI endpoints must resolve only to local network addresses"
-        }
-        return addresses
-    }
-
-    internal fun isLocalNetworkAddress(address: InetAddress): Boolean {
-        if (address.isAnyLocalAddress || address.isMulticastAddress) return false
-        if (address.isLoopbackAddress || address.isLinkLocalAddress || address.isSiteLocalAddress) return true
-        val bytes = (address as? Inet6Address)?.address ?: return false
-        return bytes.isNotEmpty() && (bytes[0].toInt() and 0xff) in 0xfc..0xfd
+        return url.newBuilder()
+            .encodedPath(url.encodedPath.trimEnd('/') + "/chat/completions")
+            .build().toString()
     }
 
     private companion object {

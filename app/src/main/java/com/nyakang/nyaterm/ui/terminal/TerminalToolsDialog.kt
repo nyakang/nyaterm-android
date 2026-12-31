@@ -17,7 +17,7 @@ import com.nyakang.nyaterm.ui.components.NyaTermTextField
 import com.nyakang.nyaterm.ui.components.NyaTermTextRole
 
 @Composable
-internal fun TerminalToolsDialog(show: Boolean, controller: TerminalSession, connected: Boolean, onDismiss: () -> Unit) {
+internal fun TerminalToolsDialog(show: Boolean, controller: TerminalSession, onDismiss: () -> Unit) {
     var query by remember(controller) { mutableStateOf("") }
     var transcript by remember(controller) { mutableStateOf("") }
     LaunchedEffect(show, controller) { if (show) transcript = controller.transcriptSnapshot() }
@@ -32,8 +32,6 @@ internal fun TerminalToolsDialog(show: Boolean, controller: TerminalSession, con
                 NyaTermText(stringResource(R.string.terminal_match_count, matches.size), role = NyaTermTextRole.CAPTION)
                 SelectionContainer { NyaTermText(matches.take(100).joinToString("\n"), role = NyaTermTextRole.BODY_SMALL) }
             }
-            PortForwardControls(controller, connected)
-
         }
     }
 }

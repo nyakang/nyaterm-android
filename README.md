@@ -58,6 +58,7 @@
 ## Features
 
 - **SSH terminals** — multiple sessions, extra keys, quick commands, password/key/OTP authentication, jump hosts, port forwarding, and tmux attachment.
+- **Tunnels** — open from the Sessions header or the Hosts menu on phones, or from the navigation rail on wide screens. Manage local and remote forwards across hosts. Save a rule for automatic startup or create it for one SSH session. Stopping a tunnel leaves its login preference unchanged.
 - **SFTP and remote editing** — browse and transfer files, edit UTF-8 text up to 2 MiB, with syntax highlighting, local drafts, and conflict detection.
 - **AI Agent** — use an OpenAI-compatible model to explain terminal output and execute commands with configurable approval policies.
 - **Backups** — import desktop `.nya` backups and import/export encrypted Android `.nyaa` backups. Desktop compatibility with `.nyaa` is not guaranteed.
@@ -76,6 +77,7 @@ For long-running connections and transfers, allow notifications and adjust the a
 ## Data and permissions
 
 - Stored credentials and Agent API keys are encrypted with protection from Android Keystore.
+- Agent accepts both HTTP and HTTPS. Choose HTTPS to prevent network observers from reading API keys and terminal context or changing model responses.
 - Agent sends selected terminal context and conversation to your configured model provider. Commands use a separate SSH channel and do not inherit the terminal's temporary environment variables or virtual environments.
 - Editor drafts are stored as plaintext in the app's private directory. Credentials, host data, Known Hosts, Agent provider data, and editor drafts are excluded from Android system backups.
 

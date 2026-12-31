@@ -72,6 +72,10 @@ class WorkspaceRepository(context: Context) {
         _state.update { it.copy(hosts = next) }
     }
 
+    internal suspend fun updateForward(old: SavedForward?, new: SavedForward?) {
+        submit { saveHosts(editSavedForward(_state.value.hosts, old, new)) }.await()
+    }
+
     fun saveHost(
         host: HostProfile,
         base: HostProfile? = _state.value.hosts.firstOrNull { it.id == host.id },

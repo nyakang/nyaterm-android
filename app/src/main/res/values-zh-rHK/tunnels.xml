@@ -1,0 +1,25 @@
+<resources>
+    <string name="files_copy_path">複製路徑</string>
+    <string name="files_path_copied">路徑已複製</string>
+    <string name="nav_tunnels">隧道</string>
+    <string name="tunnel_new">新增隧道</string>
+    <string name="tunnel_edit">編輯隧道</string>
+    <string name="tunnel_empty">新增隧道，透過 SSH 轉發連接埠。</string>
+    <string name="tunnel_no_host">請先新增 SSH 主機或連線至工作階段。</string>
+    <string name="tunnel_host">所屬主機</string>
+    <string name="tunnel_session">所屬工作階段</string>
+    <string name="tunnel_temporary">僅目前工作階段</string>
+    <string name="tunnel_auto">登入時自動啟動</string>
+    <string name="tunnel_manual">手動啟動</string>
+    <string name="tunnel_start">啟動</string>
+    <string name="tunnel_stop">停止</string>
+    <string name="tunnel_retry">重試</string>
+    <string name="tunnel_stopped">已停止</string>
+    <string name="tunnel_delete">刪除隧道？</string>
+    <string name="tunnel_invalid">請輸入有效的目標主機，連接埠範圍為 1 至 65535。</string>
+    <string name="tunnel_conflict">此監聽連接埠與現有規則的位址族衝突。</string>
+    <string name="tunnel_connect">連線並啟動</string>
+    <string name="tunnel_connect_summary">將建立 SSH 工作階段並啟動此隧道及自動啟動的規則。關閉工作階段將停止其隧道。</string>
+    <string name="tunnel_running_count">%1$d 條執行中</string>
+    <string name="tunnel_failed_count">%1$d 條失敗</string>
+</resources>
