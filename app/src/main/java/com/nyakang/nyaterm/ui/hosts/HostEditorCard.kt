@@ -81,6 +81,8 @@ internal fun HostEditorCard(
         }
     } ?: PasswordSource.CONNECTION
     var hostName by rememberSaveable(editorKey) { mutableStateOf(initialHost?.name.orEmpty()) }
+    var nameEdited by rememberSaveable(editorKey) { mutableStateOf(initialHost != null) }
+    var addressEdited by rememberSaveable(editorKey) { mutableStateOf(initialHost != null) }
     var hostname by rememberSaveable(editorKey) { mutableStateOf(initialHost?.hostname.orEmpty()) }
     var username by rememberSaveable(editorKey) { mutableStateOf(initialHost?.username.orEmpty()) }
     var portText by rememberSaveable(editorKey) {
@@ -291,16 +293,22 @@ internal fun HostEditorCard(
             NyaTermText(stringResource(R.string.host_connection_group), role = NyaTermTextRole.SECTION)
             NyaTermTextField(
                 value = hostName,
-                onValueChange = { hostName = it },
+                onValueChange = { hostName = it; nameEdited = true },
                 label = stringResource(R.string.hosts_name),
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (nameEdited && hostName.isBlank()) {
+                NyaTermText(stringResource(R.string.host_required_name), tone = NyaTermTextTone.ERROR, role = NyaTermTextRole.CAPTION)
+            }
             NyaTermTextField(
                 value = hostname,
-                onValueChange = { hostname = it },
+                onValueChange = { hostname = it; addressEdited = true },
                 label = stringResource(R.string.hosts_hostname),
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (addressEdited && (hostname.isBlank() || hostname.any { it.isWhitespace() })) {
+                NyaTermText(stringResource(R.string.host_invalid_address), tone = NyaTermTextTone.ERROR, role = NyaTermTextRole.CAPTION)
+            }
             NyaTermTextField(
                 value = username,
                 onValueChange = { username = it },
@@ -314,8 +322,6 @@ internal fun HostEditorCard(
                 label = stringResource(R.string.hosts_port),
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (hostName.isBlank()) NyaTermText(stringResource(R.string.host_required_name), tone = NyaTermTextTone.ERROR, role = NyaTermTextRole.CAPTION)
-            if (hostname.isBlank() || hostname.any { it.isWhitespace() }) NyaTermText(stringResource(R.string.host_invalid_address), tone = NyaTermTextTone.ERROR, role = NyaTermTextRole.CAPTION)
             if (portText.toIntOrNull() !in 1..65535) NyaTermText(stringResource(R.string.host_invalid_port), tone = NyaTermTextTone.ERROR, role = NyaTermTextRole.CAPTION)
             NyaTermListItem(
                 title = stringResource(R.string.hosts_icon),
@@ -329,7 +335,6 @@ internal fun HostEditorCard(
                 },
                 onClick = { showIconDialog = true },
             )
-            NyaTermText(stringResource(R.string.hosts_auth_method), role = NyaTermTextRole.SECTION)
             NyaTermListItem(
                 title = stringResource(R.string.hosts_auth_method),
                 trailingText = authModeLabel,

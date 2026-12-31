@@ -34,6 +34,7 @@ import com.nyakang.nyaterm.core.agent.AgentMessage
 import com.nyakang.nyaterm.core.agent.AgentMessageRole
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
 import com.nyakang.nyaterm.ui.components.NyaTermFilterChip
+import com.nyakang.nyaterm.ui.components.NyaTermPageEmptyState
 
 @Composable
 internal fun AgentSessionStrip(
@@ -69,7 +70,6 @@ internal fun AgentConversation(
     messages: List<AgentMessage>,
     runningSession: TerminalSessionSnapshot?,
     hasSelectedConversation: Boolean,
-    hasRunningSessions: Boolean,
     activity: AgentActivity?,
     onSuggestion: (String) -> Unit,
     onApprove: (String) -> Unit,
@@ -79,6 +79,15 @@ internal fun AgentConversation(
         remember(messages) {
             messages.filter { it.role != AgentMessageRole.TOOL }
         }
+    if (visibleMessages.isEmpty() && !hasSelectedConversation && activity == null) {
+        NyaTermPageEmptyState(
+            title = stringResource(R.string.agent_no_session_title),
+            summary = stringResource(R.string.no_sessions_summary),
+            icon = Icons.Outlined.Terminal,
+            modifier = modifier.padding(horizontal = 24.dp),
+        )
+        return
+    }
     val hasVisibleStreamingReply =
         visibleMessages.lastOrNull()?.let { message ->
             message.isStreaming && message.text.isNotBlank()
@@ -97,12 +106,9 @@ internal fun AgentConversation(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (visibleMessages.isEmpty() && (!hasSelectedConversation || runningSession != null)) {
+        if (visibleMessages.isEmpty() && runningSession != null) {
             item {
-                AgentWelcome(
-                    hasRunningSessions = hasRunningSessions,
-                    onSuggestion = onSuggestion,
-                )
+                AgentWelcome(onSuggestion)
             }
         }
 
@@ -125,7 +131,6 @@ internal fun AgentConversation(
 
 @Composable
 internal fun AgentWelcome(
-    hasRunningSessions: Boolean,
     onSuggestion: (String) -> Unit,
 ) {
     Column(
@@ -138,44 +143,32 @@ internal fun AgentWelcome(
             color = MaterialTheme.colorScheme.primaryContainer,
         ) {
             Icon(
-                imageVector =
-                    if (hasRunningSessions) {
-                        Icons.Outlined.AutoAwesome
-                    } else {
-                        Icons.Outlined.Terminal
-                    },
+                imageVector = Icons.Outlined.AutoAwesome,
                 contentDescription = null,
                 modifier = Modifier.padding(16.dp).size(30.dp),
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
         Text(
-            text =
-                if (hasRunningSessions) {
-                    stringResource(R.string.agent_welcome_title)
-                } else {
-                    stringResource(R.string.agent_no_session_title)
-                },
+            text = stringResource(R.string.agent_welcome_title),
             style = MaterialTheme.typography.titleLarge,
         )
-        if (hasRunningSessions) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AgentSuggestion(
-                    text = stringResource(R.string.agent_suggestion_explain),
-                    onClick = { onSuggestion(it) },
-                )
-                AgentSuggestion(
-                    text = stringResource(R.string.agent_suggestion_disk),
-                    onClick = { onSuggestion(it) },
-                )
-                AgentSuggestion(
-                    text = stringResource(R.string.agent_suggestion_error),
-                    onClick = { onSuggestion(it) },
-                )
-            }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AgentSuggestion(
+                text = stringResource(R.string.agent_suggestion_explain),
+                onClick = { onSuggestion(it) },
+            )
+            AgentSuggestion(
+                text = stringResource(R.string.agent_suggestion_disk),
+                onClick = { onSuggestion(it) },
+            )
+            AgentSuggestion(
+                text = stringResource(R.string.agent_suggestion_error),
+                onClick = { onSuggestion(it) },
+            )
         }
     }
 }

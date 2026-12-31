@@ -3,11 +3,15 @@ package com.nyakang.nyaterm.ui.terminal
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -38,7 +42,14 @@ internal fun KeyLayoutEditor(state: TerminalSettingsState) {
             state.updateKeys(settings.copy(repeatRate = rates[it]))
         }, icon = Icons.Rounded.Keyboard, dismissLabel = stringResource(R.string.close))
     var expanded by remember { mutableStateOf(false) }
-    NyaTermTextButton(stringResource(R.string.key_layout), { expanded = !expanded })
+    NyaTermListItem(
+        title = stringResource(R.string.key_layout),
+        icon = Icons.Rounded.Keyboard,
+        onClick = { expanded = !expanded },
+        trailingContent = {
+            NyaTermIcon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+        },
+    )
     if (!expanded) return
     val rows = decodeLayout(settings.layout)
     var selected by remember { mutableIntStateOf(0) }
@@ -49,14 +60,18 @@ internal fun KeyLayoutEditor(state: TerminalSettingsState) {
             state.updateKeys(settings.copy(layout = layout))
         }
     }
-    Column(Modifier.padding(12.dp)) {
-        NyaTermText(stringResource(R.string.key_hint))
+    Column(
+        Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        NyaTermText(stringResource(R.string.key_hint), role = NyaTermTextRole.BODY_SMALL, tone = NyaTermTextTone.SECONDARY)
         rows.forEachIndexed { index, row ->
-            Row(Modifier.fillMaxWidth()) {
-                NyaTermTextButton(if (selected == index) "▶" else "${index + 1}", { selected = index }, Modifier.width(48.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                NyaTermFilterChip("${index + 1}", selected == index, { selected = index })
                 row.forEachIndexed { i, label ->
                     Box(Modifier.weight(1f).height(48.dp)
-                        .background(if (selected == index) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (selected == index) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surface)
                         .pointerInput(settings.layout) {
                             var dx = 0f
                             detectDragGestures(onDragStart = { dx = 0f }, onDragEnd = {
@@ -73,8 +88,8 @@ internal fun KeyLayoutEditor(state: TerminalSettingsState) {
                 }
             }
         }
-        if (rows.size < 5) NyaTermTextButton(if (selected == rows.size) "▶ +" else "+", { selected = rows.size })
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
+        if (rows.size < 5) NyaTermFilterChip("+", selected == rows.size, { selected = rows.size })
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             availableKeys.forEach { label ->
                 NyaTermTextButton(label, {
                     val updated = rows.toMutableList()
@@ -86,6 +101,6 @@ internal fun KeyLayoutEditor(state: TerminalSettingsState) {
         NyaTermTextButton(stringResource(R.string.key_reset), {
             selected = 0
             state.updateKeys(settings.copy(layout = DEFAULT_LAYOUT))
-        })
+        }, Modifier.fillMaxWidth())
     }
 }

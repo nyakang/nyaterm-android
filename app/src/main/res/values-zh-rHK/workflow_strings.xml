@@ -18,8 +18,13 @@
     <string name="terminal_compact_keys">緊湊擴充鍵</string>
     <string name="terminal_key_hint">標準高度 48 dp，緊湊高度 33 dp。長按 Ctrl/Alt 鎖定，上滑輸入副字元。</string>
     <string name="terminal_key_long_press">長按 / 鎖定修飾鍵</string>
+    <string name="files_sort_by">排序方式</string>
+    <string name="files_selected_count">已選 %1$d 項</string>
+    <string name="files_no_matches">沒有符合的檔案</string>
+    <string name="qc_no_matches">沒有符合的命令，請更換關鍵字或分類。</string>
+    <string name="files_bookmark_remove">移除書籤</string>
     <string name="files_filter">篩選目前目錄</string>
-    <string name="files_filter_empty">沒有符合的檔案名稱，清空篩選條件可檢視全部。</string>
+    <string name="files_filter_empty">清空篩選條件即可檢視全部檔案。</string>
     <string name="files_sort_name">名稱 ↑</string>
     <string name="files_sort_modified">修改時間 ↓</string>
     <string name="files_sort_size">大小 ↓</string>

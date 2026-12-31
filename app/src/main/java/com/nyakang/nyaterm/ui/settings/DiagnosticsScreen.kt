@@ -12,6 +12,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -106,7 +108,11 @@ internal fun DiagnosticsScreen(padding: PaddingValues, onBack: () -> Unit) {
     )
 
     NyaTermSettingsPageFrame(padding, header = {
-        NyaTermPageHeader(stringResource(R.string.diagnostics_title), onBack = onBack)
+        NyaTermPageHeader(stringResource(R.string.diagnostics_title), onBack = onBack) {
+            NyaTermIconButton(onClick = { showInfo = true }, embedded = true) {
+                NyaTermIcon(Icons.Rounded.Info, stringResource(R.string.diagnostics_about))
+            }
+        }
     }) { contentPadding ->
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -143,7 +149,7 @@ internal fun DiagnosticsScreen(padding: PaddingValues, onBack: () -> Unit) {
                         modifier = Modifier.weight(1f), onClick = {
                             exporter.launch("nyaterm-diagnostics-${java.time.LocalDate.now()}.zip")
                         })
-                    NyaTermTextButton(stringResource(R.string.diagnostics_clear), enabled = !busy && state.bytes > 0,
+                    NyaTermSecondaryButton(stringResource(R.string.diagnostics_clear), modifier = Modifier.weight(1f), enabled = !busy && state.bytes > 0,
                         onClick = { showClear = true })
                 }
                 if (state.storageFailed) NyaTermText(stringResource(R.string.diagnostics_storage_failed), tone = NyaTermTextTone.ERROR)
@@ -177,11 +183,12 @@ internal fun DiagnosticsScreen(padding: PaddingValues, onBack: () -> Unit) {
                             showFilters = !showFilters
                         },
                     )
-                    NyaTermTextButton(stringResource(R.string.diagnostics_refresh), enabled = !busy && !loading,
-                        onClick = { page = 0; revision++ })
+                    NyaTermIconButton(enabled = !busy && !loading, embedded = true, onClick = { page = 0; revision++ }) {
+                        NyaTermIcon(Icons.Rounded.Refresh, stringResource(R.string.diagnostics_refresh))
+                    }
                 }
                 if (showFilters) {
-                    NyaTermCard(Modifier.fillMaxWidth()) {
+                    NyaTermCard(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                         NyaTermChoicePreference(stringResource(R.string.diagnostics_level), items = levels,
                             selectedIndex = levelIndex, onSelectedIndexChange = { levelIndex = it; page = 0 },
                             dismissLabel = stringResource(R.string.close))
@@ -189,7 +196,7 @@ internal fun DiagnosticsScreen(padding: PaddingValues, onBack: () -> Unit) {
                             selectedIndex = moduleIndex, onSelectedIndexChange = { moduleIndex = it; page = 0 },
                             dismissLabel = stringResource(R.string.close))
                     }
-                    NyaTermTextField(query, { query = it; page = 0 }, stringResource(R.string.diagnostics_search),
+                    NyaTermSearchField(query, { query = it; page = 0 }, stringResource(R.string.diagnostics_search),
                         Modifier.fillMaxWidth().padding(top = 8.dp))
                     if (activeFilters > 0) NyaTermTextButton(stringResource(R.string.diagnostics_reset_filters),
                         onClick = { levelIndex = 0; moduleIndex = 0; query = ""; page = 0 })
@@ -212,9 +219,6 @@ internal fun DiagnosticsScreen(padding: PaddingValues, onBack: () -> Unit) {
                     NyaTermText(stringResource(R.string.diagnostics_page, page + 1), role = NyaTermTextRole.BODY_SMALL)
                     NyaTermTextButton(stringResource(R.string.diagnostics_next), enabled = hasMore && !loading, onClick = { page++ })
                 }
-            }
-            item {
-                NyaTermTextButton(stringResource(R.string.diagnostics_about), onClick = { showInfo = true })
             }
         }
         NyaTermDialog(showInfo, stringResource(R.string.diagnostics_about),

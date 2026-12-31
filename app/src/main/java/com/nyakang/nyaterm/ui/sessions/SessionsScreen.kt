@@ -81,11 +81,12 @@ internal fun SessionsScreen(
                     )
                     NyaTermHorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
                     Row(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         NyaTermPrimaryButton(
                             text = stringResource(R.string.session_open),
+                            modifier = Modifier.weight(1f),
                             onClick = { onOpen(session.id) },
                         )
                         if (session.status == TerminalSessionStatus.EXITED ||
@@ -94,21 +95,25 @@ internal fun SessionsScreen(
                         ) {
                             NyaTermTextButton(
                                 text = stringResource(R.string.session_reconnect),
+                                modifier = Modifier.weight(1f),
                                 onClick = { onReconnect(session.id) },
                                 enabled = session.id in reconnectableSessionIds,
                             )
                             NyaTermSecondaryButton(
                                 text = stringResource(R.string.session_remove),
+                                modifier = Modifier.weight(1f),
                                 onClick = { onRemoveSession(session.id) },
                             )
                         } else {
                             NyaTermTextButton(
                                 text = stringResource(R.string.files_title),
+                                modifier = Modifier.weight(1f),
                                 onClick = { onOpenFiles(session.id) },
                                 enabled = session.status == TerminalSessionStatus.RUNNING,
                             )
                             NyaTermSecondaryButton(
                                 text = stringResource(R.string.session_close),
+                                modifier = Modifier.weight(1f),
                                 onClick = { onCloseSession(session.id) },
                             )
                         }

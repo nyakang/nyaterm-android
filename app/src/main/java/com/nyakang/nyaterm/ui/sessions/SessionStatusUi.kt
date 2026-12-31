@@ -36,3 +36,15 @@ internal fun sessionStartupStatusText(phase: TerminalStartupPhase): String = whe
     TerminalStartupPhase.VERIFYING_HOST_KEY -> stringResource(R.string.session_status_verifying_host_key)
     TerminalStartupPhase.STARTING_TERMINAL -> stringResource(R.string.session_status_starting_terminal)
 }
+
+// A linked file session may already carry the formatted label as its host name.
+internal fun connectionLabel(name: String?, host: String, username: String?, port: Int): String {
+    val destination = if (username.isNullOrBlank()) host else "$username@$host"
+    val address = "$destination:$port"
+    val alias = name?.removeSuffix(" · $address")
+    return if (alias.isNullOrBlank() || alias == host || alias == destination || alias == address) {
+        address
+    } else {
+        "$alias · $address"
+    }
+}

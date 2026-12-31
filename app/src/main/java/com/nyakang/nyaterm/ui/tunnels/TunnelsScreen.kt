@@ -107,7 +107,7 @@ internal fun TunnelsAction(
             tone = NyaTermTextTone.ACCENT,
         )
         NyaTermText(stringResource(R.string.nav_tunnels), tone = NyaTermTextTone.ACCENT)
-        NyaTermText("· ${counts.running}", tone = NyaTermTextTone.ACCENT)
+        if (counts.running > 0) NyaTermText("· ${counts.running}", tone = NyaTermTextTone.ACCENT)
         if (failed) {
             NyaTermIcon(
                 Icons.Outlined.ErrorOutline,
@@ -163,17 +163,34 @@ internal fun TunnelsScreen(
         }
     }
 
+    val canAdd = hosts.isNotEmpty() || live.isNotEmpty()
     NyaTermPageFrame(
         padding = padding,
         header = {
             NyaTermPageHeader(stringResource(R.string.nav_tunnels), onBack = onBack) {
                 NyaTermIconButton(
                     onClick = { editing = null; editorOpen = true },
-                    enabled = hosts.isNotEmpty() || live.isNotEmpty(),
+                    enabled = canAdd,
                 ) { NyaTermIcon(Icons.Outlined.Add, stringResource(R.string.tunnel_new)) }
             }
         },
     ) { insets ->
+        if (rules.isEmpty()) {
+            NyaTermPageEmptyState(
+                title = stringResource(if (canAdd) R.string.tunnel_empty else R.string.tunnel_no_host),
+                summary = stringResource(R.string.forward_hint),
+                icon = Icons.Outlined.SwapHoriz,
+                modifier = Modifier.padding(insets).padding(horizontal = 24.dp),
+                action = {
+                    if (canAdd) NyaTermPrimaryButton(
+                        stringResource(R.string.tunnel_new),
+                        { editing = null; editorOpen = true },
+                        leadingIcon = Icons.Outlined.Add,
+                    )
+                },
+            )
+            return@NyaTermPageFrame
+        }
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -183,26 +200,12 @@ internal fun TunnelsScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (rules.isEmpty()) {
-                item {
-                    val canAdd = hosts.isNotEmpty() || live.isNotEmpty()
-                    NyaTermListItem(
-                        title = stringResource(if (canAdd) R.string.tunnel_empty else R.string.tunnel_no_host),
-                        summary = stringResource(R.string.forward_hint),
-                    )
-                    if (canAdd) NyaTermPrimaryButton(
-                        stringResource(R.string.tunnel_new), { editing = null; editorOpen = true },
-                        Modifier.fillMaxWidth(),
-                    )
-                }
-            } else {
-                item {
-                    NyaTermText(
-                        stringResource(R.string.tunnel_running_count, counts.running) +
-                            "  ·  " + stringResource(R.string.tunnel_failed_count, counts.failed),
-                        role = NyaTermTextRole.SECTION,
-                    )
-                }
+            item {
+                NyaTermText(
+                    stringResource(R.string.tunnel_running_count, counts.running) +
+                        "  ·  " + stringResource(R.string.tunnel_failed_count, counts.failed),
+                    role = NyaTermTextRole.SECTION,
+                )
             }
             items(rules) { tunnel ->
                 val host = hosts.find { it.id == tunnel.hostId }

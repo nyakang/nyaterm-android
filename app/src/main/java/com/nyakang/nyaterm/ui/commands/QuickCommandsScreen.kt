@@ -10,16 +10,18 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.Sort
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -38,10 +40,9 @@ import com.nyakang.nyaterm.core.terminal.TerminalSession
 import com.nyakang.nyaterm.ui.components.NyaTermCard
 import com.nyakang.nyaterm.ui.components.NyaTermDialog
 import com.nyakang.nyaterm.ui.components.NyaTermDropdownMenu
-import com.nyakang.nyaterm.ui.components.NyaTermAddIcon
-import com.nyakang.nyaterm.ui.components.NyaTermFab
 import com.nyakang.nyaterm.ui.components.NyaTermIcon
 import com.nyakang.nyaterm.ui.components.NyaTermIconButton
+import com.nyakang.nyaterm.ui.components.NyaTermInlineEmptyState
 import com.nyakang.nyaterm.ui.components.NyaTermListItem
 import com.nyakang.nyaterm.ui.components.NyaTermPageHeader
 import com.nyakang.nyaterm.ui.components.NyaTermPrimaryButton
@@ -64,22 +65,20 @@ internal fun QuickCommandsScreen(padding: PaddingValues, library: QuickCommandLi
     var categories by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf<Uri?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { importing = it }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(padding).consumeWindowInsets(padding).imePadding()) {
-        Column(Modifier.fillMaxSize()) {
-            NyaTermPageHeader(stringResource(R.string.qc_title), onBack = onBack, actions = {
-                QuickCommandsOverflowMenu(
-                    onImport = { picker.launch(arrayOf("*/*")) },
-                    onManageCategories = { categories = true },
-                )
-            })
-            QuickCommandList(library, Modifier.weight(1f), bottomContentPadding = 94.dp) { editing = it }
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+            .padding(padding).consumeWindowInsets(padding).imePadding()
+    ) {
+        NyaTermPageHeader(stringResource(R.string.qc_title), onBack = onBack) {
+            NyaTermIconButton(onClick = { editing = QuickCommand.create() }, embedded = true) {
+                NyaTermIcon(Icons.Outlined.Add, stringResource(R.string.qc_new))
+            }
+            QuickCommandsOverflowMenu(
+                onImport = { picker.launch(arrayOf("*/*")) },
+                onManageCategories = { categories = true },
+            )
         }
-        NyaTermFab(
-            onClick = { editing = QuickCommand.create() },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 20.dp),
-        ) {
-            NyaTermAddIcon(stringResource(R.string.qc_new))
-        }
+        QuickCommandList(library, Modifier.weight(1f)) { editing = it }
     }
     editing?.let { command ->
         key(command.id) {
@@ -97,7 +96,7 @@ internal fun QuickCommandsScreen(padding: PaddingValues, library: QuickCommandLi
 private fun QuickCommandsOverflowMenu(onImport: () -> Unit, onManageCategories: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        NyaTermIconButton(onClick = { expanded = true }) {
+        NyaTermIconButton(onClick = { expanded = true }, embedded = true) {
             NyaTermIcon(Icons.Outlined.MoreVert, stringResource(R.string.qc_more_actions), Modifier.size(25.dp))
         }
         NyaTermDropdownMenu(
@@ -135,6 +134,7 @@ internal fun QuickCommandList(
         }.sortedWith(if (recent) compareByDescending<QuickCommand> { it.lastUsedAt }.thenBy { it.sortOrder }
             else compareByDescending<QuickCommand> { it.pinned }.thenBy { it.sortOrder }.thenBy { it.label })
     }
+    val emptyMessage = if (library.commands.isEmpty()) R.string.qc_empty else R.string.qc_no_matches
     Column(modifier) {
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
             NyaTermSearchField(query, { query = it }, stringResource(R.string.qc_search_compact), Modifier.fillMaxWidth().padding(horizontal = 16.dp), height = 48.dp)
@@ -158,7 +158,7 @@ internal fun QuickCommandList(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (commands.isEmpty()) {
-                    NyaTermText(stringResource(R.string.qc_empty), Modifier.padding(16.dp))
+                    NyaTermText(stringResource(emptyMessage), Modifier.padding(16.dp))
                 } else {
                     commands.forEach { command ->
                         QuickCommandCompactButton(command) { onSelect(command) }
@@ -167,7 +167,14 @@ internal fun QuickCommandList(
             }
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomContentPadding), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (commands.isEmpty()) item { NyaTermText(stringResource(R.string.qc_empty), Modifier.padding(16.dp)) }
+                if (commands.isEmpty()) item {
+                    NyaTermInlineEmptyState(
+                        title = stringResource(R.string.qc_title),
+                        summary = stringResource(emptyMessage),
+                        icon = Icons.Outlined.Terminal,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
                 items(commands, key = { it.id }) { command ->
                     QuickCommandRow(command, library.categoryPath(command.categoryId), opacity) { onSelect(command) }
                 }
@@ -248,7 +255,7 @@ private fun QuickCommandFilter(label: String, modifier: Modifier, onClick: () ->
         .background(MaterialTheme.colorScheme.surfaceContainerHigh)
         .clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (sort) NyaTermIcon(Icons.Outlined.Sort, null, Modifier.size(18.dp), tone = NyaTermTextTone.SECONDARY)
+        if (sort) NyaTermIcon(Icons.AutoMirrored.Outlined.Sort, null, Modifier.size(18.dp), tone = NyaTermTextTone.SECONDARY)
         NyaTermText(label, Modifier.weight(1f), role = NyaTermTextRole.BODY_SMALL, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (!sort) NyaTermIcon(Icons.Outlined.ExpandMore, null, Modifier.size(18.dp), tone = NyaTermTextTone.SECONDARY)
     }

@@ -35,7 +35,10 @@ import com.nyakang.nyaterm.core.files.RemoteFileCapabilities
 import com.nyakang.nyaterm.core.files.RemoteFileEntry
 import com.nyakang.nyaterm.core.files.RemotePath
 import com.nyakang.nyaterm.ui.components.*
+import com.nyakang.nyaterm.core.files.DirectorySort
 import com.nyakang.nyaterm.ui.files.FilesEntryActionDialog
+import com.nyakang.nyaterm.ui.files.FilesPathBar
+import com.nyakang.nyaterm.ui.files.FilesSortMenu
 import com.nyakang.nyaterm.ui.hosts.HostsHeader
 import com.nyakang.nyaterm.ui.hosts.HostsQuickActionsFab
 import com.nyakang.nyaterm.ui.terminal.DEFAULT_TERMINAL_TEXT_SIZE
@@ -72,6 +75,32 @@ class SettingsUiDeviceTest {
 
     @After fun cleanup() {
         if (::activity.isInitialized) instrumentation.runOnMainSync { activity.finish() }
+    }
+
+    @Test fun narrowFileBarSupportsSortingAndPathEditingInBothStyles() {
+        for (style in UiStyle.entries) {
+            var sort by mutableStateOf(DirectorySort.NAME)
+            var path by mutableStateOf("/example/very-long-directory-name/another-folder")
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    NyaTermTheme(AppearanceSettings(uiStyle = style)) {
+                        Box(Modifier.width(320.dp).statusBarsPadding()) {
+                            FilesPathBar(path, true, {}, { path = it }) {
+                                FilesSortMenu(sort) { sort = it }
+                            }
+                        }
+                    }
+                }
+            }
+            compose.onNodeWithContentDescription(app.getString(R.string.files_sort_by), substring = true)
+                .assertIsDisplayed().performClick()
+            compose.onNodeWithText(app.getString(R.string.files_sort_size)).performClick()
+            compose.runOnIdle { assertEquals(DirectorySort.SIZE, sort) }
+            compose.onNodeWithText(path).performClick()
+            compose.onNode(hasSetTextAction()).performTextReplacement("/var/log")
+            compose.onNodeWithContentDescription(app.getString(R.string.files_go_to)).performClick()
+            compose.onNodeWithText("/var/log").assertIsDisplayed()
+        }
     }
 
     @Test fun propertiesCopyTheFullEntryPathInBothThemes() {
@@ -321,6 +350,9 @@ class SettingsUiDeviceTest {
             capture("commands-${style.name.lowercase()}-${scenario.name}-filtered")
             compose.onNodeWithText("Kafka consumer groups").assertIsDisplayed()
             compose.onNodeWithText("Directory tree").assertDoesNotExist()
+            compose.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("no-matches")
+            compose.onNodeWithText(app.getString(R.string.qc_no_matches)).assertExists()
+            compose.onNodeWithContentDescription(app.getString(R.string.qc_new)).assertIsDisplayed()
             compose.onAllNodes(hasSetTextAction()).onFirst().performTextReplacement("")
             compose.onNodeWithText("Directory tree").assertExists()
             capture("commands-${style.name.lowercase()}-${scenario.name}")

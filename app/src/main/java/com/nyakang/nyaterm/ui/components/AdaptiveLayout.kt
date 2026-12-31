@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -364,6 +365,11 @@ fun NyaTermPageFrame(
             UiStyle.MATERIAL -> MaterialTheme.colorScheme.surface
         }
     val density = LocalDensity.current
+    // Keep scrollable content behind the app bar, but outside the system navigation buttons.
+    val systemBottom = minOf(
+        padding.calculateBottomPadding(),
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+    )
     var measuredHeight by remember(headerHeight, density) { mutableStateOf(headerHeight) }
     val headerModifier =
         Modifier.fillMaxWidth()
@@ -382,7 +388,8 @@ fun NyaTermPageFrame(
                 .fillMaxSize()
                 .background(backgroundColor)
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-                .padding(top = padding.calculateTopPadding())
+                .padding(top = padding.calculateTopPadding(), bottom = systemBottom)
+                .consumeWindowInsets(PaddingValues(bottom = systemBottom))
     ) {
         Box(
             modifier =
@@ -394,7 +401,7 @@ fun NyaTermPageFrame(
             content(
                 PaddingValues(
                     top = measuredHeight,
-                    bottom = padding.calculateBottomPadding(),
+                    bottom = padding.calculateBottomPadding() - systemBottom,
                 )
             )
         }

@@ -67,6 +67,7 @@ import com.nyakang.nyaterm.ui.hosts.HostsScreen
 import com.nyakang.nyaterm.ui.security.NyaTermSecuritySettingsScreen
 import com.nyakang.nyaterm.ui.sessions.SessionReconnectDialog
 import com.nyakang.nyaterm.ui.sessions.SessionsScreen
+import com.nyakang.nyaterm.ui.sessions.connectionLabel
 import com.nyakang.nyaterm.ui.settings.DiagnosticsScreen
 import com.nyakang.nyaterm.ui.settings.NyaTermSettingsScreen
 import com.nyakang.nyaterm.ui.settings.NyaTermThemeSettingsScreen
@@ -223,9 +224,8 @@ internal fun NyaTermScaffold(
     var reconnectSessionId by rememberSaveable { mutableStateOf<String?>(null) }
     val sessionLabels = sessions.associate { session ->
         val name = workspaceState.hosts.firstOrNull { it.id == session.sourceHostId }?.name
-        session.id to
-            listOfNotNull(name, "${session.launchSpec.destination}:${session.launchSpec.port}")
-                .joinToString(" · ")
+        val spec = session.launchSpec
+        session.id to connectionLabel(name, spec.host, spec.username, spec.port)
     }
     val reconnectableSessionIds =
         sessions

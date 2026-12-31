@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
@@ -150,12 +151,14 @@ private fun TerminalSessionSwitcher(
                     role = NyaTermTextRole.TITLE,
                     color = palette.foreground,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 NyaTermText(
-                    text = "${session.launchSpec.destination}:${session.launchSpec.port} · ${sessionStatusText(session)}",
+                    text = "${sessionStatusText(session)} · ${session.launchSpec.destination}:${session.launchSpec.port}",
                     role = NyaTermTextRole.CAPTION,
                     color = palette.foreground.copy(alpha = 0.72f),
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (canSwitch) {

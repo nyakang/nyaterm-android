@@ -6,22 +6,21 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material.icons.outlined.SwapVert
-import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,11 +29,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -55,11 +56,13 @@ import com.nyakang.nyaterm.ui.components.NyaTermDialog
 import com.nyakang.nyaterm.ui.components.NyaTermListItem
 import com.nyakang.nyaterm.ui.components.NyaTermPageFrame
 import com.nyakang.nyaterm.ui.components.NyaTermPageHeader
+import com.nyakang.nyaterm.ui.components.NyaTermSearchField
 import com.nyakang.nyaterm.ui.components.NyaTermText
 import com.nyakang.nyaterm.ui.components.NyaTermTextField
 import com.nyakang.nyaterm.ui.components.NyaTermTextRole
 import com.nyakang.nyaterm.ui.components.NyaTermTextTone
 import com.nyakang.nyaterm.ui.hosts.HostConnectionDialog
+import com.nyakang.nyaterm.ui.sessions.connectionLabel
 import kotlinx.coroutines.launch
 
 private enum class FilesCreateKind {
@@ -80,14 +83,16 @@ internal fun RemoteFilesScreen(
 ) {
     val state by filesWorkspace.state.collectAsStateWithLifecycle()
     val drafts by filesWorkspace.editor.drafts.collectAsStateWithLifecycle()
-    var filter by rememberSaveable { mutableStateOf("") }
+    var filter by remember(state.host?.id, state.connectedUsername, state.currentPath) {
+        mutableStateOf<String?>(null)
+    }
+    val searching = filter != null
     var sort by rememberSaveable { mutableStateOf(DirectorySort.NAME) }
     var selection by remember { mutableStateOf(emptySet<String>()) }
     var batchConnectionVersion by remember { mutableStateOf(0L) }
     var batchEntries by remember { mutableStateOf(emptyList<RemoteFileEntry>()) }
     var confirmBatchDelete by remember { mutableStateOf(false) }
     LaunchedEffect(state.host?.id, state.connectedUsername, state.currentPath) {
-        filter = ""
         selection = emptySet()
         confirmBatchDelete = false
     }
@@ -95,7 +100,7 @@ internal fun RemoteFilesScreen(
         selection = selection.intersect(state.entries.map { it.path.value }.toSet())
     }
     val visibleEntries =
-        remember(state.entries, filter, sort) { filterDirectory(state.entries, filter, sort) }
+        remember(state.entries, filter, sort) { filterDirectory(state.entries, filter.orEmpty(), sort) }
     NyaTermDialog(
         confirmBatchDelete,
         stringResource(R.string.files_delete_title),
@@ -177,8 +182,15 @@ internal fun RemoteFilesScreen(
     NavigationBackHandler(
         state = directoryBackState,
         isBackEnabled =
-            state.status == FilesConnectionStatus.CONNECTED && state.backStack.isNotEmpty(),
-        onBackCompleted = { filesWorkspace.navigateBack() },
+            state.status == FilesConnectionStatus.CONNECTED &&
+                (selection.isNotEmpty() || searching || state.backStack.isNotEmpty()),
+        onBackCompleted = {
+            when {
+                selection.isNotEmpty() -> selection = emptySet()
+                searching -> filter = null
+                else -> filesWorkspace.navigateBack()
+            }
+        },
     )
 
     fun connectHost(host: HostProfile) {
@@ -385,96 +397,134 @@ internal fun RemoteFilesScreen(
     }
 
     val connected = state.status == FilesConnectionStatus.CONNECTED
-    val headerHeight = if (connected) 252.dp else 64.dp
+    val selecting = selection.isNotEmpty()
+    val enabled = !state.isOperationInProgress && !state.isLoadingDirectory
+    fun selectVisible() {
+        selection = visibleEntries.map { it.path.value }.toSet()
+    }
 
     NyaTermPageFrame(
         padding = padding,
-        headerHeight = headerHeight,
+        headerHeight = if (connected) 148.dp else 64.dp,
         header = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                NyaTermPageHeader(title = stringResource(R.string.files_title) + if (connected) " · ${state.protocol}" else "") {
-                    FilesHeaderButton(
-                        icon = Icons.Outlined.Description,
-                        contentDescription = stringResource(R.string.editor_drafts),
-                        onClick = { showDrafts = true },
-                    )
-                    FilesHeaderButton(
-                        icon = Icons.Outlined.SwapVert,
-                        contentDescription = stringResource(R.string.files_transfers),
-                        onClick = { showTransfers = true },
-                    )
-                    if (connected) {
+            Column(Modifier.fillMaxWidth()) {
+                if (!connected) {
+                    NyaTermPageHeader(stringResource(R.string.files_title)) {
+                        FilesHeaderButton(Icons.Outlined.Description, stringResource(R.string.editor_drafts)) {
+                            showDrafts = true
+                        }
+                        FilesHeaderButton(Icons.Outlined.SwapVert, stringResource(R.string.files_transfers)) {
+                            showTransfers = true
+                        }
+                    }
+                    return@Column
+                }
+
+                if (selecting) {
+                    NyaTermPageHeader(stringResource(R.string.files_selected_count, selection.size)) {
+                        FilesHeaderButton(Icons.Outlined.SelectAll, stringResource(R.string.files_select_all), enabled) {
+                            selectVisible()
+                        }
                         FilesHeaderButton(
-                            icon = Icons.Outlined.Refresh,
-                            contentDescription = stringResource(R.string.files_refresh),
+                            Icons.Outlined.DeleteOutline,
+                            stringResource(R.string.files_delete_count, selection.size),
+                            enabled,
+                        ) {
+                            batchEntries = state.entries.filter { it.path.value in selection }
+                            batchConnectionVersion = filesWorkspace.connectionVersion
+                            confirmBatchDelete = true
+                        }
+                        FilesHeaderButton(Icons.Outlined.Close, stringResource(R.string.close)) {
+                            selection = emptySet()
+                        }
+                    }
+                } else {
+                    NyaTermPageHeader(stringResource(R.string.files_title)) {
+                        FilesHeaderButton(
+                            if (searching) Icons.Outlined.Close else Icons.Outlined.Search,
+                            stringResource(if (searching) R.string.close else R.string.files_filter),
+                        ) {
+                            filter = if (searching) null else ""
+                        }
+                        FilesHeaderButton(
+                            Icons.Outlined.Refresh,
+                            stringResource(R.string.files_refresh),
                             enabled = !state.isLoadingDirectory,
                             onClick = filesWorkspace::refresh,
                         )
-                    }
-                    if (connected) {
-                        state.linkedSessionId?.let { sessionId ->
-                            FilesHeaderButton(
-                                icon = Icons.Outlined.Terminal,
-                                contentDescription =
-                                    stringResource(R.string.files_open_linked_session),
-                                onClick = { onOpenSession(sessionId) },
-                            )
-                        }
-                    }
-                    if (connected) {
-                        FilesHeaderButton(
-                            icon = Icons.Outlined.SwapHoriz,
-                            contentDescription = stringResource(R.string.files_change_host),
-                            onClick = {
+                        FilesCreateMenu(
+                            enabled = enabled,
+                            onNewFile = {
+                                captureAction()
+                                createName = ""
+                                createKind = FilesCreateKind.FILE
+                            },
+                            onNewFolder = {
+                                captureAction()
+                                createName = ""
+                                createKind = FilesCreateKind.DIRECTORY
+                            },
+                            onUploadFiles = {
+                                filesWorkspace.prepareUpload()
+                                uploadLauncher.launch(arrayOf("*/*"))
+                            },
+                        )
+                        FilesOverflowMenu(
+                            canSelect = enabled && visibleEntries.isNotEmpty(),
+                            onSelectAll = ::selectVisible,
+                            onDrafts = { showDrafts = true },
+                            onTransfers = { showTransfers = true },
+                            onTerminal = linkedSession?.let { { onOpenSession(it.id) } },
+                            onSwitch = {
                                 if (filesWorkspace.hasActiveTransfers) confirmDisconnect = true
                                 else filesWorkspace.disconnect()
                             },
                         )
                     }
                 }
-                if (connected) {
-                    Box(
-                        modifier =
-                            Modifier.fillMaxWidth().height(32.dp).padding(horizontal = 16.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        NyaTermText(
-                            text =
-                                state.host
-                                    ?.let { host ->
-                                        "${host.name} · ${state.connectedUsername.orEmpty()}@${host.hostname}:${host.port}"
-                                    }
-                                    .orEmpty(),
-                            role = NyaTermTextRole.BODY_SMALL,
-                            tone = NyaTermTextTone.SECONDARY,
-                            maxLines = 1,
-                        )
-                    }
-                    FilesBrowseTools(
-                        hostKey =
-                            "${state.host?.id}:${state.connectedUsername}@${state.host?.hostname}:${state.host?.port}",
-                        path = state.currentPath?.value.orEmpty(),
-                        query = filter,
-                        onQuery = { filter = it },
-                        sort = sort,
-                        onSort = { sort = it },
-                        onNavigate = filesWorkspace::navigateToInput,
-                        selectionCount = selection.size,
-                        onSelectAll = { selection = visibleEntries.map { it.path.value }.toSet() },
-                        onClear = { selection = emptySet() },
-                        onDelete = {
-                            batchEntries = state.entries.filter { it.path.value in selection }
-                            batchConnectionVersion = filesWorkspace.connectionVersion
-                            confirmBatchDelete = true
-                        },
-                        enabled = !state.isOperationInProgress && !state.isLoadingDirectory,
+
+                val host = state.host ?: return@Column
+                val path = state.currentPath?.value.orEmpty()
+                NyaTermText(
+                    text = state.protocol + " · " +
+                        connectionLabel(host.name, host.hostname, state.connectedUsername, host.port),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
+                    role = NyaTermTextRole.BODY_SMALL,
+                    tone = NyaTermTextTone.SECONDARY,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                )
+                when {
+                    selecting -> NyaTermText(
+                        text = if (filter.isNullOrEmpty()) path else "$path · $filter",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.StartEllipsis,
                     )
-                    FilesPathBar(
-                        path = state.currentPath?.value.orEmpty(),
+                    searching -> {
+                        val focus = remember { FocusRequester() }
+                        NyaTermSearchField(
+                            filter.orEmpty(),
+                            { filter = it },
+                            stringResource(R.string.files_filter),
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus),
+                            height = 48.dp,
+                        )
+                        LaunchedEffect(Unit) { focus.requestFocus() }
+                    }
+                    else -> FilesPathBar(
+                        path = path,
                         canNavigateUp = state.currentPath?.parentOrNull() != null,
                         onNavigateUp = filesWorkspace::navigateUp,
                         onNavigatePath = filesWorkspace::navigateToInput,
-                    )
+                    ) {
+                        FilesBookmarks(
+                            hostKey = "${host.id}:${state.connectedUsername}@${host.hostname}:${host.port}",
+                            path = path,
+                            onNavigate = filesWorkspace::navigateToInput,
+                        )
+                        FilesSortMenu(sort, onSort = { sort = it })
+                    }
                 }
             }
         },
@@ -499,57 +549,30 @@ internal fun RemoteFilesScreen(
                 )
 
             FilesConnectionStatus.CONNECTED -> {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    FilesDirectoryContent(
-                        entries = visibleEntries,
-                        filtered = filter.isNotEmpty(),
-                        selectedPaths = selection,
-                        isLoading = state.isLoadingDirectory,
-                        errorMessage = state.errorMessage,
-                        padding = contentPadding,
-                        onEntryClick = { entry ->
-                            if (selection.isNotEmpty()) {
-                                selection =
-                                    if (entry.path.value in selection) selection - entry.path.value
-                                    else selection + entry.path.value
-                            } else if (entry.isSymbolicLink) {
-                                filesWorkspace.followLink(entry, onOpenEditor)
-                            } else if (entry.isDirectory) {
-                                filesWorkspace.open(entry)
-                            } else {
-                                showActions(entry)
-                            }
-                        },
-                        onEntryLongClick = { selection = selection + it.path.value },
-                        onEntryActions = {
-                            showActions(it)
-                        },
-                        onDismissError = filesWorkspace::clearError,
-                    )
-                    FilesCreateFab(
-                        enabled = !state.isOperationInProgress && !state.isLoadingDirectory,
-                        modifier =
-                            Modifier.align(Alignment.BottomEnd)
-                                .padding(
-                                    end = 20.dp,
-                                    bottom = contentPadding.calculateBottomPadding() + 20.dp,
-                                ),
-                        onNewFile = {
-                            captureAction()
-                            createName = ""
-                            createKind = FilesCreateKind.FILE
-                        },
-                        onNewFolder = {
-                            captureAction()
-                            createName = ""
-                            createKind = FilesCreateKind.DIRECTORY
-                        },
-                        onUploadFiles = {
-                            filesWorkspace.prepareUpload()
-                            uploadLauncher.launch(arrayOf("*/*"))
-                        },
-                    )
-                }
+                FilesDirectoryContent(
+                    entries = visibleEntries,
+                    filtered = !filter.isNullOrEmpty(),
+                    selectedPaths = selection,
+                    isLoading = state.isLoadingDirectory,
+                    errorMessage = state.errorMessage,
+                    padding = contentPadding,
+                    onEntryClick = { entry ->
+                        if (selection.isNotEmpty()) {
+                            selection =
+                                if (entry.path.value in selection) selection - entry.path.value
+                                else selection + entry.path.value
+                        } else if (entry.isSymbolicLink) {
+                            filesWorkspace.followLink(entry, onOpenEditor)
+                        } else if (entry.isDirectory) {
+                            filesWorkspace.open(entry)
+                        } else {
+                            showActions(entry)
+                        }
+                    },
+                    onEntryLongClick = { selection = selection + it.path.value },
+                    onEntryActions = ::showActions,
+                    onDismissError = filesWorkspace::clearError,
+                )
             }
         }
     }

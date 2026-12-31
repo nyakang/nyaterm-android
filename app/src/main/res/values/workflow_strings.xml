@@ -18,8 +18,13 @@
     <string name="terminal_compact_keys">Compact extra keys</string>
     <string name="terminal_key_hint">Standard: 48 dp; compact: 33 dp. Hold Ctrl/Alt to lock; swipe up for secondary characters.</string>
     <string name="terminal_key_long_press">Long press / lock modifier</string>
+    <string name="files_sort_by">Sort by</string>
+    <string name="files_selected_count">Selected (%1$d)</string>
+    <string name="files_no_matches">No matching files</string>
+    <string name="qc_no_matches">No matching commands. Try another search or category.</string>
+    <string name="files_bookmark_remove">Remove bookmark</string>
     <string name="files_filter">Filter this directory</string>
-    <string name="files_filter_empty">No matching filenames. Clear the filter to see all entries.</string>
+    <string name="files_filter_empty">Clear the filter to see all entries.</string>
     <string name="files_sort_name">Name ↑</string>
     <string name="files_sort_modified">Modified ↓</string>
     <string name="files_sort_size">Size ↓</string>

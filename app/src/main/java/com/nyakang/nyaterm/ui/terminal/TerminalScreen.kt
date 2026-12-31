@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,8 +24,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.terminal.TerminalSession
 import com.nyakang.nyaterm.core.terminal.TerminalSessionSnapshot
@@ -35,6 +35,7 @@ import com.nyakang.nyaterm.ui.components.NyaTermDialog
 import com.nyakang.nyaterm.ui.components.NyaTermText
 import com.nyakang.nyaterm.ui.components.NyaTermTextButton
 import com.nyakang.nyaterm.ui.components.NyaTermTextRole
+import com.nyakang.nyaterm.ui.sessions.connectionLabel
 import com.nyakang.nyaterm.ui.sessions.sessionStartupText
 import com.nyakang.nyaterm.ui.workspace.NyaTermWorkspaceViewModel
 
@@ -72,7 +73,7 @@ internal fun TerminalScreen(
     var scrollToBottomRequest by rememberSaveable(session.id) { mutableStateOf(0) }
     var showCommands by remember(controller) { mutableStateOf(false) }
     if (showCommands && workspace != null) QuickCommandsSheet(commandLibrary, workspace, controller, session.id,
-        listOfNotNull(hostName, "${session.launchSpec.destination}:${session.launchSpec.port}").joinToString(" · "),
+        with(session.launchSpec) { connectionLabel(hostName, host, username, port) },
         session.status == TerminalSessionStatus.RUNNING, onManageCommands, { showCommands = false }, terminalSettings.commandOpacity / 100f)
     var showTools by remember { mutableStateOf(false) }
     TerminalToolsDialog(showTools, controller) { showTools = false }

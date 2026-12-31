@@ -18,8 +18,13 @@
     <string name="terminal_compact_keys">紧凑扩展键</string>
     <string name="terminal_key_hint">标准高度 48 dp，紧凑高度 33 dp。长按 Ctrl/Alt 锁定，上滑输入副字符。</string>
     <string name="terminal_key_long_press">长按 / 锁定修饰键</string>
+    <string name="files_sort_by">排序方式</string>
+    <string name="files_selected_count">已选 %1$d 项</string>
+    <string name="files_no_matches">没有匹配的文件</string>
+    <string name="qc_no_matches">没有匹配的命令，请更换关键词或分类。</string>
+    <string name="files_bookmark_remove">移除书签</string>
     <string name="files_filter">过滤当前目录</string>
-    <string name="files_filter_empty">没有匹配的文件名，清空过滤条件可查看全部。</string>
+    <string name="files_filter_empty">清空过滤条件即可查看全部文件。</string>
     <string name="files_sort_name">名称 ↑</string>
     <string name="files_sort_modified">修改时间 ↓</string>
     <string name="files_sort_size">大小 ↓</string>

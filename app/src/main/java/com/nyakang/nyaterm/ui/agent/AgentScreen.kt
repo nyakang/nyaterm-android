@@ -1,5 +1,6 @@
 package com.nyakang.nyaterm.ui.agent
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -44,9 +45,9 @@ import com.nyakang.nyaterm.ui.components.NyaTermIcon
 import com.nyakang.nyaterm.ui.components.NyaTermIconButton
 import com.nyakang.nyaterm.ui.components.NyaTermPageFrame
 import com.nyakang.nyaterm.ui.components.NyaTermPageHeader
+import com.nyakang.nyaterm.ui.components.NyaTermSearchField
 import com.nyakang.nyaterm.ui.components.NyaTermText
 import com.nyakang.nyaterm.ui.components.NyaTermTextButton
-import com.nyakang.nyaterm.ui.components.NyaTermTextField
 import com.nyakang.nyaterm.ui.components.NyaTermTextRole
 import com.nyakang.nyaterm.ui.components.NyaTermTextTone
 import com.nyakang.nyaterm.ui.sessions.sessionStatusText
@@ -279,8 +280,8 @@ internal fun AgentScreen(
                         bottom = contentPadding.calculateBottomPadding(),
                     )
         ) {
-            if (state.sessionLabels.isNotEmpty()) {
-                NyaTermTextField(
+            if (state.sessionLabels.size > 1 || (state.sessionLabels.isNotEmpty() && state.selectedSessionId == null)) {
+                NyaTermSearchField(
                     historySearch,
                     { historySearch = it },
                     stringResource(R.string.agent_history_search),
@@ -305,7 +306,10 @@ internal fun AgentScreen(
                         role = NyaTermTextRole.BODY_SMALL,
                         maxLines = 2,
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         NyaTermText(
                             text =
                                 selectedSnapshot?.let { sessionStatusText(it) }
@@ -347,7 +351,6 @@ internal fun AgentScreen(
                 messages = state.messages,
                 runningSession = selectedSession,
                 hasSelectedConversation = state.selectedSessionId != null,
-                hasRunningSessions = selectedSession != null,
                 activity = state.activity,
                 onSuggestion = agentViewModel::setInput,
                 onApprove = { proposalId ->

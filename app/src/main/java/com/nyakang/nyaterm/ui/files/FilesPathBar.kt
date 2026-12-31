@@ -3,12 +3,11 @@ package com.nyakang.nyaterm.ui.files
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,6 +15,8 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.ui.components.NyaTermText
@@ -48,8 +50,9 @@ internal fun FilesPathBar(
     canNavigateUp: Boolean,
     onNavigateUp: () -> Unit,
     onNavigatePath: (String) -> Unit,
+    actions: @Composable () -> Unit,
 ) {
-    var isEditing by rememberSaveable { mutableStateOf(false) }
+    var isEditing by rememberSaveable(path) { mutableStateOf(false) }
     val input = remember(path) { TextFieldState(path) }
     val focusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -81,20 +84,20 @@ internal fun FilesPathBar(
     Row(
         modifier =
             Modifier.fillMaxWidth()
-                .height(48.dp)
-                .padding(horizontal = 16.dp, vertical = 4.dp)
+                .padding(horizontal = 16.dp)
+                .heightIn(min = 48.dp)
                 .background(
                     MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.74f),
-                    RoundedCornerShape(18.dp),
+                    RoundedCornerShape(16.dp),
                 )
                 .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FilesHeaderButton(
-            icon = Icons.Outlined.ArrowUpward,
-            contentDescription = stringResource(R.string.files_up),
-            enabled = canNavigateUp,
-            onClick = onNavigateUp,
+            icon = if (isEditing) Icons.Outlined.Close else Icons.Outlined.ArrowUpward,
+            contentDescription = stringResource(if (isEditing) R.string.close else R.string.files_up),
+            enabled = isEditing || canNavigateUp,
+            onClick = { if (isEditing) finishEditing(false) else onNavigateUp() },
         )
         if (isEditing) {
             BasicTextField(
@@ -115,16 +118,24 @@ internal fun FilesPathBar(
                     ),
                 onKeyboardAction = { finishEditing(navigate = true) },
             )
+            FilesHeaderButton(Icons.Outlined.Check, stringResource(R.string.files_go_to)) {
+                finishEditing(true)
+            }
         } else {
-            NyaTermText(
-                text = path,
-                modifier =
-                    Modifier.weight(1f).horizontalScroll(rememberScrollState()).clickable {
-                        isEditing = true
-                    },
-                role = NyaTermTextRole.BODY_SMALL,
-                maxLines = 1,
-            )
+            Box(
+                Modifier.weight(1f)
+                    .clickable(onClickLabel = stringResource(R.string.files_go_to)) { isEditing = true }
+                    .heightIn(min = 48.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                NyaTermText(
+                    text = path,
+                    role = NyaTermTextRole.BODY,
+                    maxLines = 1,
+                    overflow = TextOverflow.StartEllipsis,
+                )
+            }
+            actions()
         }
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -24,12 +25,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nyakang.nyaterm.R
-import com.nyakang.nyaterm.core.files.RemoteFileEntry
 import com.nyakang.nyaterm.core.files.RemoteFileCapabilities
+import com.nyakang.nyaterm.core.files.RemoteFileEntry
 import com.nyakang.nyaterm.ui.components.NyaTermDialog
 import com.nyakang.nyaterm.ui.components.NyaTermDropdownMenu
-import com.nyakang.nyaterm.ui.components.NyaTermAddIcon
-import com.nyakang.nyaterm.ui.components.NyaTermFab
 import com.nyakang.nyaterm.ui.components.NyaTermHorizontalDivider
 import com.nyakang.nyaterm.ui.components.NyaTermListItem
 import com.nyakang.nyaterm.ui.components.NyaTermTextField
@@ -127,17 +126,16 @@ internal fun FilesEntryActionDialog(
 }
 
 @Composable
-internal fun FilesCreateFab(
+internal fun FilesCreateMenu(
     enabled: Boolean,
-    modifier: Modifier = Modifier,
     onNewFile: () -> Unit,
     onNewFolder: () -> Unit,
     onUploadFiles: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        NyaTermFab(onClick = { expanded = true }, enabled = enabled) {
-            NyaTermAddIcon(stringResource(R.string.files_create), enabled = enabled)
+    Box {
+        FilesHeaderButton(Icons.Outlined.Add, stringResource(R.string.files_create), enabled) {
+            expanded = true
         }
         NyaTermDropdownMenu(
             expanded = expanded,

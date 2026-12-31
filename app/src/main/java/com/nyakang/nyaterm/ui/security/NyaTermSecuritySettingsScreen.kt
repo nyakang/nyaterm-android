@@ -136,7 +136,7 @@ fun NyaTermSecuritySettingsScreen(
                         SecurityAuthTab.OTP -> otpAccounts.size
                         SecurityAuthTab.KNOWN_HOSTS -> knownHosts.size
                     }
-                    NyaTermText(
+                    if (count > 0) NyaTermText(
                         text = count.toString(),
                         role = NyaTermTextRole.CAPTION,
                         tone = NyaTermTextTone.SECONDARY,
