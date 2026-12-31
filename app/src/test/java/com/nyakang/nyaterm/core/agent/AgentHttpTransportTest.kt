@@ -1,7 +1,6 @@
 package com.nyakang.nyaterm.core.agent
 
 import com.sun.net.httpserver.HttpServer
-import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -10,38 +9,44 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AgentHttpTransportTest {
-    @Test fun localHttpAddressClassificationAcceptsUlaAndLocalNames() {
+    @Test fun httpAndHttpsAcceptLocalAndPublicProvidersWithoutDnsLookup() {
         val client = OpenAiCompatibleAgentClient()
-        val ula = InetAddress.getByName("fd12:3456:789a::1")
-        assertTrue(client.isLocalNetworkAddress(InetAddress.getByName("127.0.0.1")))
-        assertTrue(client.isLocalNetworkAddress(ula))
-        assertEquals(listOf(ula), client.resolveLocalNetworkHost("[Router.Local].") { host ->
-            assertEquals("router.local", host)
-            listOf(ula)
-        })
-    }
-
-    @Test fun localHttpRejectsMixedPublicAndPrivateDnsResults() {
-        val client = OpenAiCompatibleAgentClient()
-        val privateAddress = InetAddress.getByName("192.168.1.20")
-        val publicAddress = InetAddress.getByName("198.51.100.20")
-        assertTrue(client.isLocalNetworkAddress(privateAddress))
-        assertFalse(client.isLocalNetworkAddress(publicAddress))
-        assertThrows(IllegalArgumentException::class.java) {
-            client.resolveLocalNetworkHost("router.local") { listOf(privateAddress, publicAddress) }
+        for (base in listOf("http://127.0.0.1:8080", "http://[::1]", "http://198.51.100.20",
+            "http://provider.example", "https://provider.example")) {
+            assertEquals("$base/v1/chat/completions", client.chatCompletionsEndpoint("$base/v1/"))
         }
     }
 
-    @Test fun localHttpRequiresExplicitOptIn() {
-        assertThrows(IllegalArgumentException::class.java) {
-            runBlocking {
+    @Test fun providerRespondsOverHttpWithoutAnyOptIn() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/v1/chat/completions") { exchange ->
+            exchange.use {
+                it.requestBody.readBytes()
+                val response = """{"choices":[{"message":{"content":"ok"}}]}""".toByteArray()
+                it.responseHeaders.set("Content-Type", "application/json")
+                it.sendResponseHeaders(200, response.size.toLong())
+                it.responseBody.write(response)
+            }
+        }
+        server.start()
+        try {
+            val result = withTimeout(5000) {
                 OpenAiCompatibleAgentClient().complete(
-                    AgentProviderSettings(baseUrl = "http://127.0.0.1:1", model = "test"),
-                    null,
-                    listOf(AgentMessage(role = AgentMessageRole.USER, text = "test")),
-                    AgentTerminalContext("test", "test", "localhost", null, ""),
-                    {},
+                    AgentProviderSettings(baseUrl = "http://127.0.0.1:${server.address.port}/v1/", model = "test"),
+                    null, listOf(AgentMessage(role = AgentMessageRole.USER, text = "hello")),
+                    AgentTerminalContext("test", "test", "localhost", null, ""), {},
                 )
+            }
+            assertEquals("ok", result.reply)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test fun rejectsInvalidSchemesAndEmbeddedCredentials() {
+        for (base in listOf("ftp://example.org", "http://user:secret@example.org", "https://", "")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                OpenAiCompatibleAgentClient().chatCompletionsEndpoint(base)
             }
         }
     }
@@ -175,7 +180,7 @@ class AgentHttpTransportTest {
             withTimeout(5000) {
                 try {
                     OpenAiCompatibleAgentClient().complete(
-                        AgentProviderSettings(baseUrl = "http://127.0.0.1:${server.address.port}", model = "test", allowInsecureHttp = true),
+                        AgentProviderSettings(baseUrl = "http://127.0.0.1:${server.address.port}", model = "test"),
                         null, listOf(AgentMessage(role = AgentMessageRole.USER, text = "pwd")),
                         AgentTerminalContext("test", "test", "localhost", null, ""), {})
                     fail("Oversized tool arguments must not produce a proposal")

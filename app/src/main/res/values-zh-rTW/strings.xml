@@ -369,8 +369,6 @@
     <string name="local_network_required">需要區域網路權限</string>
     <string name="local_network_settings">前往設定</string>
     <string name="local_network_explanation">若要透過 SSH 或 SFTP 連線至此主機，請在應用程式設定中允許存取區域網路，然後重新連線。</string>
-    <string name="agent_allow_insecure_http">允許區域網路 HTTP 節點</string>
-    <string name="agent_allow_insecure_http_summary">僅允許回環、私有網段、ULA、鏈路本地和解析到區域網路地址的 .local 主機。HTTP 可能暴露 API Key 和提示詞。</string>
     <string name="forward_restore_failed">連接埠 %1$d 的轉發未能恢復。%2$s</string>
     <string name="host_forward_saved_title">已儲存的連接埠轉發</string>
     <string name="host_forward_saved_summary">%1$d 條已儲存規則</string>

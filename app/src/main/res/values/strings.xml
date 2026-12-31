@@ -304,8 +304,6 @@
     <string name="host_forward_target_host">Target host</string>
     <string name="host_forward_target_port">Target port</string>
     <string name="host_forward_add">Add rule</string>
-    <string name="agent_allow_insecure_http">Allow local HTTP endpoints</string>
-    <string name="agent_allow_insecure_http_summary">Only loopback, private, ULA, link-local and locally resolved .local addresses are allowed. HTTP can expose API keys and prompts.</string>
 
     <string name="appearance">Appearance</string>
     <string name="interface_style">Interface style</string>

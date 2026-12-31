@@ -77,6 +77,7 @@
 ## 数据与权限
 
 - 保存的凭据与 Agent API Key 加密存储，由 Android Keystore 提供密钥保护。
+- Agent 支持 HTTP 和 HTTPS。建议使用 HTTPS，防止网络中的第三方读取 API Key 和终端上下文或篡改模型响应。
 - Agent 会将选定的终端上下文与对话发送给你配置的模型服务。命令通过独立 SSH 通道执行，不继承终端中的临时环境变量或虚拟环境。
 - 编辑器草稿以明文保存在应用私有目录。凭据、主机数据、Known Hosts、Agent Provider 数据与编辑器草稿不参与 Android 系统备份。
 

@@ -300,8 +300,6 @@
     <string name="host_forward_target_host">目标主机</string>
     <string name="host_forward_target_port">目标端口</string>
     <string name="host_forward_add">添加规则</string>
-    <string name="agent_allow_insecure_http">允许局域网 HTTP 节点</string>
-    <string name="agent_allow_insecure_http_summary">仅允许回环、私有网段、ULA、链路本地和解析到局域网地址的 .local 主机。HTTP 可能暴露 API Key 和提示词。</string>
     <string name="appearance">外观</string>
     <string name="interface_style">界面风格</string>
     <string name="interface_style_summary">选择 NyaTerm 使用的界面风格。</string>

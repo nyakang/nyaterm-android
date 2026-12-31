@@ -76,6 +76,7 @@ For long-running connections and transfers, allow notifications and adjust the a
 ## Data and permissions
 
 - Stored credentials and Agent API keys are encrypted with protection from Android Keystore.
+- Agent accepts both HTTP and HTTPS. Choose HTTPS to prevent network observers from reading API keys and terminal context or changing model responses.
 - Agent sends selected terminal context and conversation to your configured model provider. Commands use a separate SSH channel and do not inherit the terminal's temporary environment variables or virtual environments.
 - Editor drafts are stored as plaintext in the app's private directory. Credentials, host data, Known Hosts, Agent provider data, and editor drafts are excluded from Android system backups.
 

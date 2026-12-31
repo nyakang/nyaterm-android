@@ -6,7 +6,6 @@ data class AgentProviderSettings(
     val baseUrl: String = DEFAULT_BASE_URL,
     val model: String = "",
     val apiKeySecretId: String? = null,
-    val allowInsecureHttp: Boolean = false,
     val protocolPreference: AgentProtocolPreference = AgentProtocolPreference.AUTO,
     val commandExecutionPolicy: AgentCommandExecutionPolicy = AgentCommandExecutionPolicy.BALANCED,
     val maxAutoReadOnlySteps: Int = DEFAULT_MAX_AUTO_READ_ONLY_STEPS,

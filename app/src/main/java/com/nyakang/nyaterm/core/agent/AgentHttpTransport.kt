@@ -35,7 +35,6 @@ internal class AgentHttpTransport(private val client: OkHttpClient = defaultClie
         body: String,
         readStream: (BufferedReader) -> AgentModelReply,
         readJson: (String) -> AgentModelReply,
-        dns: okhttp3.Dns? = null,
     ): AgentModelReply =
         withContext(Dispatchers.IO) {
             coroutineScope {
@@ -52,7 +51,7 @@ internal class AgentHttpTransport(private val client: OkHttpClient = defaultClie
                             if (!apiKey.isNullOrBlank()) header("Authorization", "Bearer $apiKey")
                         }
                         .build()
-                val call = (dns?.let { client.newBuilder().dns(it).build() } ?: client).newCall(request)
+                val call = client.newCall(request)
                 val closer =
                     launch(start = CoroutineStart.UNDISPATCHED) {
                         try {
