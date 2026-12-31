@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -50,6 +51,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -74,7 +77,25 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 data class NyaTermNavigationItem(
     val label: String,
     val icon: ImageVector,
+    val badgeDescription: String? = null,
 )
+
+@Composable
+private fun NavigationDot(description: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier.size(6.dp)
+            .background(nyaTermTextColor(NyaTermTextTone.ACCENT).copy(alpha = 0.76f), CircleShape)
+            .semantics { stateDescription = description },
+    )
+}
+
+@Composable
+internal fun NavigationIcon(item: NyaTermNavigationItem, modifier: Modifier = Modifier, icon: @Composable () -> Unit) {
+    Box(modifier) {
+        icon()
+        item.badgeDescription?.let { NavigationDot(it, Modifier.align(Alignment.TopEnd)) }
+    }
+}
 
 enum class NyaTermCardTone {
     DEFAULT,
@@ -202,10 +223,9 @@ private fun ShellContent(
                                     selected = selectedIndex == index,
                                     onClick = { activateTab(index) },
                                 ) {
-                                    MiuixIcon(
-                                        imageVector = item.icon,
-                                        contentDescription = item.label,
-                                    )
+                                    NavigationIcon(item) {
+                                        MiuixIcon(imageVector = item.icon, contentDescription = item.label)
+                                    }
                                     MiuixText(
                                         text = item.label,
                                         fontSize = 11.sp,
@@ -224,7 +244,15 @@ private fun ShellContent(
                         ) {
                             GlassNavigationBar(
                                 modifier = Modifier.widthIn(max = 400.dp),
-                                items = navigationItems.map { GlassNavigationItem(icon = it.icon, label = it.label) },
+                                items = navigationItems.map { item ->
+                                    GlassNavigationItem(
+                                        icon = item.icon,
+                                        label = item.label,
+                                        badge = item.badgeDescription?.let { description ->
+                                            @Composable { NavigationDot(description) }
+                                        },
+                                    )
+                                },
                                 selectedIndex = selectedIndex,
                                 onSelect = onSelectedIndexChange,
                                 backdrop = blurBackdrop,
@@ -292,10 +320,9 @@ private fun ShellContent(
                                 selected = selectedIndex == index,
                                 onClick = { onSelectedIndexChange(index) },
                                 icon = {
-                                    MaterialIcon(
-                                        imageVector = item.icon,
-                                        contentDescription = item.label,
-                                    )
+                                    NavigationIcon(item) {
+                                        MaterialIcon(imageVector = item.icon, contentDescription = item.label)
+                                    }
                                 },
                                 label = {
                                     MaterialText(

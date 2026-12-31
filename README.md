@@ -77,6 +77,10 @@ Requires **Android 12 or later**. The main app does not require root.
 
 For long-running connections and transfers, allow notifications and adjust the app's battery restrictions as needed.
 
+### App updates
+
+By default, NyaTerm checks GitHub Releases for a stable version when the app enters the foreground, at most once every 24 hours. A small dot on **Settings** marks a new version. Open **Settings → App updates** to clear the dot, read the release notes, check manually or turn off automatic checks. Tapping Download opens the official APK in your browser. If the APK is unavailable, open the release page instead.
+
 ### Browsing and editing remote files
 
 The Files header shows the protocol and connection address. If the server does not offer SFTP, NyaTerm tries SSH Exec. Editing and permission changes are disabled when file metadata is incomplete.

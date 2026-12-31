@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_title">應用程式更新</string>
+    <string name="update_available">有新版本 %1$s</string>
+    <string name="update_current">目前版本 %1$s</string>
+    <string name="update_latest">已是最新版本</string>
+    <string name="update_automatic">自動檢查更新</string>
+    <string name="update_frequency">開啟應用程式時檢查 GitHub，每天最多一次</string>
+    <string name="update_last">上次檢查：%1$s</string>
+    <string name="update_checking">正在檢查更新…</string>
+    <string name="update_check">檢查更新</string>
+    <string name="update_failed">暫時無法檢查更新，請稍後再試。</string>
+    <string name="update_source">更新來源 GitHub Releases</string>
+    <string name="update_page">查看發布頁面</string>
+    <string name="update_download">下載新版本（%1$s）</string>
+    <string name="update_browser_failed">無法開啟連結，請複製到瀏覽器開啟。</string>
+    <string name="update_copy">複製連結</string>
+    <string name="update_copied">已複製連結</string>
+    <string name="update_notes">更新內容</string>
+    <string name="update_expand">展開更新內容</string>
+    <string name="update_collapse">收合更新內容</string>
+</resources>

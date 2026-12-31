@@ -10,8 +10,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nyakang.nyaterm.BuildConfig
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.ui.components.NyaTermCard
 import com.nyakang.nyaterm.ui.components.NyaTermChoicePreference
@@ -35,6 +35,8 @@ fun NyaTermSettingsScreen(
     onOpenInput: () -> Unit,
     onOpenAgent: () -> Unit,
     onOpenDiagnostics: () -> Unit = {},
+    availableVersion: String? = null,
+    onOpenUpdate: () -> Unit = {},
 ) {
     SettingsPage(padding, stringResource(R.string.settings_title)) {
         NyaTermCard(Modifier.fillMaxWidth()) {
@@ -50,6 +52,14 @@ fun NyaTermSettingsScreen(
             SettingsDestination(stringResource(R.string.agent_title), Icons.Rounded.AutoAwesome, onClick = onOpenAgent)
             SettingsDestination(stringResource(R.string.diagnostics_title), Icons.Rounded.BugReport, onClick = onOpenDiagnostics)
         }
+        NyaTermCard(Modifier.fillMaxWidth()) {
+            SettingsDestination(
+                stringResource(R.string.update_title),
+                Icons.Rounded.SystemUpdate,
+                availableVersion?.let { stringResource(R.string.update_available, it) } ?: BuildConfig.VERSION_NAME,
+                onOpenUpdate,
+            )
+        }
     }
 }
 
@@ -61,8 +71,10 @@ private fun SettingsDestination(title: String, icon: ImageVector, value: String?
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         NyaTermIcon(icon, null, Modifier.size(24.dp))
-        NyaTermText(title, Modifier.weight(1f))
-        value?.let { NyaTermText(it, Modifier.widthIn(max = 100.dp), tone = NyaTermTextTone.SECONDARY, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
+            NyaTermText(title, Modifier.padding(end = 8.dp))
+            value?.let { NyaTermText(it, tone = NyaTermTextTone.SECONDARY) }
+        }
         NyaTermIcon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.size(20.dp), tone = NyaTermTextTone.SECONDARY)
     }
 }

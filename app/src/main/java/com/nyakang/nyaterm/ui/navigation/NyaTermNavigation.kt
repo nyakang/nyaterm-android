@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -40,6 +41,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -68,9 +73,11 @@ import com.nyakang.nyaterm.ui.security.NyaTermSecuritySettingsScreen
 import com.nyakang.nyaterm.ui.sessions.SessionReconnectDialog
 import com.nyakang.nyaterm.ui.sessions.SessionsScreen
 import com.nyakang.nyaterm.ui.sessions.connectionLabel
+import com.nyakang.nyaterm.ui.settings.AppUpdateScreen
 import com.nyakang.nyaterm.ui.settings.DiagnosticsScreen
 import com.nyakang.nyaterm.ui.settings.NyaTermSettingsScreen
 import com.nyakang.nyaterm.ui.settings.NyaTermThemeSettingsScreen
+import com.nyakang.nyaterm.ui.settings.UpdateViewModel
 import com.nyakang.nyaterm.ui.terminal.InputPreferencesScreen
 import com.nyakang.nyaterm.ui.terminal.TerminalPaneLayout
 import com.nyakang.nyaterm.ui.terminal.TerminalPreferencesScreen
@@ -137,6 +144,10 @@ private sealed interface NyaTermRoute : NavKey {
     @Serializable
     @SerialName("com.nyakang.nyaterm.ui.NyaTermRoute.Diagnostics")
     data object Diagnostics : NyaTermRoute
+
+    @Serializable
+    @SerialName("com.nyakang.nyaterm.ui.NyaTermRoute.AppUpdate")
+    data object AppUpdate : NyaTermRoute
 
     @Serializable
     @SerialName("com.nyakang.nyaterm.ui.NyaTermRoute.Editor")
@@ -219,6 +230,15 @@ internal fun NyaTermScaffold(
         else MaterialTheme.colorScheme.surface.luminance() < 0.5f
     SyncSystemBars(barDark)
     val agentViewModel: AgentViewModel = viewModel()
+    val updates: UpdateViewModel = viewModel()
+    val updateState by updates.state.collectAsStateWithLifecycle()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, updates) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            withFrameNanos { }
+            updates.check(manual = false)
+        }
+    }
     val context = LocalContext.current
     val resources = androidx.compose.ui.platform.LocalResources.current
     var reconnectSessionId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -384,14 +404,20 @@ internal fun NyaTermScaffold(
                     onOpenInput = { push(NyaTermRoute.InputPreferences) },
                     onOpenAgent = { push(NyaTermRoute.AgentSettings) },
                     onOpenDiagnostics = { push(NyaTermRoute.Diagnostics) },
+                    availableVersion = updateState.history.available?.version,
+                    onOpenUpdate = { push(NyaTermRoute.AppUpdate) },
                 )
         }
     }
 
+    val updateBadge = updateState.history.available?.takeIf { updateState.history.unread }?.let {
+        stringResource(R.string.update_available, it.version)
+    }
     val navigationItems =
         sections.map { section ->
             NyaTermNavigationItem(
                 label = stringResource(section.labelRes),
+                badgeDescription = if (section == MainSection.SETTINGS) updateBadge else null,
                 icon = if (LocalUiStyle.current == UiStyle.MIUIX) section.symbol else section.icon,
             )
         }
@@ -481,6 +507,24 @@ internal fun NyaTermScaffold(
                 InputPreferencesScreen(detailPadding, terminalSettingsState, ::pop)
             }
 
+            entry<NyaTermRoute.AppUpdate> {
+                val version = updateState.history.available?.version
+                val visible = navBackStack.lastOrNull() == NyaTermRoute.AppUpdate
+                LaunchedEffect(lifecycle, visible, version) {
+                    if (visible && version != null) {
+                        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                            updates.markViewed(version)
+                        }
+                    }
+                }
+                AppUpdateScreen(
+                    padding = detailPadding,
+                    state = updateState,
+                    onBack = ::pop,
+                    onCheck = { updates.check(manual = true) },
+                    onAutomaticChange = updates::setAutomatic,
+                )
+            }
             entry<NyaTermRoute.Diagnostics> {
                 DiagnosticsScreen(detailPadding, ::pop)
             }

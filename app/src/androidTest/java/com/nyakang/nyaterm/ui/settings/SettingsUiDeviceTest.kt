@@ -29,6 +29,9 @@ import com.nyakang.nyaterm.NyaTermApplication
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.commands.QuickCommand
 import com.nyakang.nyaterm.core.commands.QuickCommandLibrary
+import com.nyakang.nyaterm.core.update.AppRelease
+import com.nyakang.nyaterm.core.update.UpdateHistory
+import com.nyakang.nyaterm.core.update.UpdateUiState
 import com.nyakang.nyaterm.ui.NyaTermApp
 import com.nyakang.nyaterm.ui.commands.QuickCommandsScreen
 import com.nyakang.nyaterm.core.files.RemoteFileCapabilities
@@ -52,6 +55,7 @@ import com.nyakang.nyaterm.ui.theme.SyncSystemBars
 import com.nyakang.nyaterm.ui.theme.UiStyle
 import com.nyakang.nyaterm.ui.workspace.NyaTermWorkspaceViewModel
 import java.io.File
+import kotlinx.serialization.json.Json
 import org.junit.*
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -69,12 +73,79 @@ class SettingsUiDeviceTest {
         assumeTrue(app.packageName.endsWith(".transferaudit"))
         app.getSharedPreferences("nyaterm_appearance", Context.MODE_PRIVATE).edit().clear().putInt("theme_mode", 1).commit()
         app.getSharedPreferences("nyaterm_terminal", Context.MODE_PRIVATE).edit().clear().commit()
+        startWithUpdates(UpdateHistory(automatic = false))
+    }
+
+    private fun startWithUpdates(history: UpdateHistory) {
+        if (::activity.isInitialized) instrumentation.runOnMainSync { activity.finish() }
+        app.getSharedPreferences("nyaterm_update", Context.MODE_PRIVATE).edit()
+            .putString("history", Json.encodeToString(history)).commit()
         activity = instrumentation.startActivitySync(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity
         compose.waitForIdle()
     }
 
     @After fun cleanup() {
         if (::activity.isInitialized) instrumentation.runOnMainSync { activity.finish() }
+    }
+
+    @Test fun updateBadgeClearsOnlyOnDetailAndKeepsVersionInSettings() {
+        val notes = """
+            Manage SSH tunnels across hosts from one screen.
+
+            ### Added
+            - Start, stop, retry and edit saved SSH forwards.
+            - Tap Properties in the file actions dialog to copy the full remote path.
+        """.trimIndent()
+        val release = AppRelease("1.2.3", notes, 18000000)
+        val now = System.currentTimeMillis()
+        startWithUpdates(UpdateHistory(lastAttempt = now, lastSuccess = now, available = release))
+        val available = app.getString(R.string.update_available, release.version)
+        val dot = hasStateDescription(available)
+        compose.waitUntil(5000) { compose.onAllNodes(dot, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodes(dot, useUnmergedTree = true).onFirst().assertIsDisplayed()
+        click(R.string.nav_settings)
+        compose.onNodeWithText(available).performScrollTo().assertIsDisplayed()
+        compose.onAllNodes(dot, useUnmergedTree = true).onFirst().assertIsDisplayed()
+        capture("update-settings")
+        compose.onNodeWithText(available).performClick()
+        compose.onNodeWithText(app.getString(R.string.update_page)).assertIsDisplayed()
+        capture("update-detail")
+        compose.onNodeWithContentDescription(app.getString(R.string.update_expand)).performScrollTo().performClick()
+        compose.onNodeWithContentDescription(app.getString(R.string.update_collapse)).assertExists()
+        back()
+        compose.onAllNodes(dot, useUnmergedTree = true).assertCountEquals(0)
+        compose.onNodeWithText(available).assertExists()
+    }
+
+    @Test fun updateDownloadsUseTheMatchingApkOrReleasePageAndOfferCopyOnFailure() {
+        val release = AppRelease("1.2.3", apkBytes = 18000000)
+        var state by mutableStateOf(UpdateUiState(UpdateHistory(available = release)))
+        var opened: String? = null
+        instrumentation.runOnMainSync {
+            activity.setContent {
+                NyaTermTheme(AppearanceSettings(uiStyle = UiStyle.MATERIAL, themeMode = NyaTermThemeMode.DARK)) {
+                    AppUpdateScreen(PaddingValues(), state, {}, {}, {}, openLink = { _, link ->
+                        opened = link
+                        false
+                    })
+                }
+            }
+        }
+        val size = android.text.format.Formatter.formatShortFileSize(app, release.apkBytes!!)
+        compose.onNodeWithText(app.getString(R.string.update_download, size)).performClick()
+        compose.onNodeWithText(app.getString(R.string.update_copy)).assertExists()
+        compose.runOnIdle {
+            assertEquals(release.apkUrl, opened)
+            state = UpdateUiState(UpdateHistory(available = release.copy(apkBytes = null)))
+        }
+        compose.onNodeWithText(app.getString(R.string.update_page)).performClick()
+        compose.runOnIdle {
+            assertEquals(release.pageUrl, opened)
+            state = UpdateUiState(UpdateHistory(lastSuccess = 1000))
+        }
+        compose.onNodeWithText(app.getString(R.string.update_latest)).assertIsDisplayed()
+        compose.runOnIdle { state = UpdateUiState(failed = true) }
+        compose.onNodeWithText(app.getString(R.string.update_failed)).performScrollTo().assertIsDisplayed()
     }
 
     @Test fun narrowFileBarSupportsSortingAndPathEditingInBothStyles() {
@@ -371,6 +442,8 @@ class SettingsUiDeviceTest {
         var style by mutableStateOf(UiStyle.MIUIX)
         var width by mutableIntStateOf(390)
         var selected by mutableIntStateOf(0)
+        var floating by mutableStateOf(false)
+        val badge = hasStateDescription("Update available")
         var query by mutableStateOf("")
         instrumentation.runOnMainSync {
             activity.setContent {
@@ -380,7 +453,10 @@ class SettingsUiDeviceTest {
                         CompositionLocalProvider(LocalDensity provides Density(density)) {
                             NyaTermAppShell(
                                 title = "NyaTerm",
-                                navigationItems = List(6) { NyaTermNavigationItem("Tab $it", Icons.Outlined.Folder) },
+                                navigationItems = List(6) {
+                                    NyaTermNavigationItem("Tab $it", Icons.Outlined.Folder, if (it == 5) "Update available" else null)
+                                },
+                                floatingBottomBar = floating,
                                 selectedIndex = selected,
                                 onSelectedIndexChange = { selected = it },
                                 showTopBar = false,
@@ -408,7 +484,11 @@ class SettingsUiDeviceTest {
             compose.onNode(hasText("Tab 2") or hasContentDescription("Tab 2")).performClick()
             compose.onNodeWithText("Page 2").assertExists()
             capture("shell-$family-phone")
-            compose.runOnIdle { width = 700 }
+            compose.onAllNodes(badge, useUnmergedTree = true).onFirst().assertIsDisplayed()
+            compose.runOnIdle { floating = true }
+            compose.onAllNodes(badge, useUnmergedTree = true).onFirst().assertIsDisplayed()
+            compose.runOnIdle { floating = false; width = 700 }
+            compose.onAllNodes(badge, useUnmergedTree = true).onFirst().assertIsDisplayed()
             compose.onNodeWithContentDescription(app.getString(R.string.nav_expand)).assertDoesNotExist()
             compose.onNode(hasText("Tab 1") or hasContentDescription("Tab 1")).performClick()
             compose.waitForIdle()
@@ -417,6 +497,7 @@ class SettingsUiDeviceTest {
             compose.onNodeWithContentDescription(app.getString(R.string.nav_expand)).performClick()
             compose.onNodeWithText("Page 1").assertExists()
             compose.onNodeWithContentDescription(app.getString(R.string.nav_collapse)).assertExists()
+            compose.onAllNodes(badge, useUnmergedTree = true).onFirst().assertIsDisplayed()
             capture("shell-$family-wide")
         }
     }

@@ -3,6 +3,7 @@
     <cloud-backup disableIfNoEncryptionCapabilities="true">
         <exclude domain="sharedpref" path="nya_hosts.xml" />
         <exclude domain="sharedpref" path="nyaterm_diagnostics.xml" />
+        <exclude domain="sharedpref" path="nyaterm_update.xml" />
         <exclude domain="sharedpref" path="nya_auth_metadata.xml" />
         <exclude domain="sharedpref" path="nya_auth_secrets.xml" />
         <exclude domain="sharedpref" path="nya_auth_crypto.xml" />
@@ -18,6 +19,7 @@
     <device-transfer>
         <exclude domain="sharedpref" path="nya_hosts.xml" />
         <exclude domain="sharedpref" path="nyaterm_diagnostics.xml" />
+        <exclude domain="sharedpref" path="nyaterm_update.xml" />
         <exclude domain="sharedpref" path="nya_auth_metadata.xml" />
         <exclude domain="sharedpref" path="nya_auth_secrets.xml" />
         <exclude domain="sharedpref" path="nya_auth_crypto.xml" />

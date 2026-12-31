@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_title">App updates</string>
+    <string name="update_available">New version %1$s</string>
+    <string name="update_current">Current version %1$s</string>
+    <string name="update_latest">You’re up to date</string>
+    <string name="update_automatic">Check automatically</string>
+    <string name="update_frequency">Check GitHub once a day when the app opens</string>
+    <string name="update_last">Last checked %1$s</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_failed">Couldn’t check for updates. Try again later.</string>
+    <string name="update_source">Updates from GitHub Releases</string>
+    <string name="update_page">View release on GitHub</string>
+    <string name="update_download">Download APK (%1$s)</string>
+    <string name="update_browser_failed">Couldn’t open the link. Copy it to a browser.</string>
+    <string name="update_copy">Copy link</string>
+    <string name="update_copied">Link copied</string>
+    <string name="update_notes">What’s new</string>
+    <string name="update_expand">Show full release notes</string>
+    <string name="update_collapse">Collapse release notes</string>
+</resources>

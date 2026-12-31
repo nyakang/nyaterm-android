@@ -72,8 +72,9 @@ internal fun NyaTermRail(
                         horizontalArrangement = if (expanded) Arrangement.Start else Arrangement.Center,
                     ) {
                         val tone = if (selected == index) NyaTermTextTone.ACCENT else NyaTermTextTone.PRIMARY
-                        NyaTermIcon(item.icon, if (expanded) null else item.label,
-                            Modifier.padding(horizontal = 16.dp).size(24.dp), tone)
+                        NavigationIcon(item, Modifier.padding(horizontal = 16.dp)) {
+                            NyaTermIcon(item.icon, if (expanded) null else item.label, Modifier.size(24.dp), tone)
+                        }
                         if (expanded) NyaTermText(item.label, Modifier.padding(end = 12.dp), tone = tone, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -99,7 +100,7 @@ internal fun NyaTermRail(
                         railExpanded = expanded,
                         selected = selected == index,
                         onClick = { select(index) },
-                        icon = { Icon(item.icon, null) },
+                        icon = { NavigationIcon(item) { Icon(item.icon, null) } },
                         label = { Text(item.label) },
                     )
                 }
