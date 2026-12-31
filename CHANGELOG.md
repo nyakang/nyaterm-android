@@ -4,14 +4,18 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-31
+
+Manage SSH tunnels across hosts from one screen. On phones, open Tunnels from the Sessions header or the Hosts menu. On wider screens, use the navigation rail. Requires Android 12 / API 31 or later.
+
 ### Added
 
-- Manage saved and session-only SSH forwards in Tunnels. Start, stop, retry and edit rules across hosts and see failures for each session (#21).
+- Start, stop, retry and edit saved or session-only SSH forwards. View errors for each session. Stopping a tunnel leaves its automatic startup setting unchanged (#21).
 - Tap Properties in the file actions dialog to copy the full remote path (#17).
 
 ### Changed
 
-- Agent accepts public and local HTTP providers without a separate setting. HTTP exposes API keys and conversation data to the network. Use HTTPS to protect requests and responses (#20).
+- Agent now accepts public and local HTTP providers without a separate setting or prompt. Anyone on the network path can read API keys, prompts and terminal context or change command suggestions. Use HTTPS to protect requests and responses (#20).
 
 ### Fixed
 
