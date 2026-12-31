@@ -459,7 +459,7 @@ class WorkspaceDeviceTest {
                                 onAddKey = { _, _, _ -> false }, onSaveHostFromEditor = { _, _ -> },
                                 onReplaceHosts = { hosts.value = it }, onImportBackup = { _, _ -> error("not used") },
                                 onApplyBackup = { _, _ -> }, onExportBackup = { _, _ -> }, onReplaceCategories = {},
-                                onResolveHostIdentity = { host -> ResolvedSshIdentity(host.username, ResolvedSshAuth.None) }, onOpenSecurity = {},
+                                onResolveHostIdentity = { host -> ResolvedSshIdentity(host.username, ResolvedSshAuth.None) }, onOpenSecurity = {}, onOpenTunnels = {},
                             )
                         }
                     }

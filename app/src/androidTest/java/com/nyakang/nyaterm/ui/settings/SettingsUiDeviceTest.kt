@@ -29,6 +29,7 @@ import com.nyakang.nyaterm.NyaTermApplication
 import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.commands.QuickCommand
 import com.nyakang.nyaterm.core.commands.QuickCommandLibrary
+import com.nyakang.nyaterm.ui.NyaTermApp
 import com.nyakang.nyaterm.ui.commands.QuickCommandsScreen
 import com.nyakang.nyaterm.core.files.RemoteFileCapabilities
 import com.nyakang.nyaterm.core.files.RemoteFileEntry
@@ -97,7 +98,49 @@ class SettingsUiDeviceTest {
         }
     }
 
+    @Test fun tunnelsFromEmptySessionsAndHostMenuSurviveResizing() {
+        var width by mutableIntStateOf(390)
+        instrumentation.runOnMainSync {
+            activity.setContent {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val density = constraints.maxWidth.toFloat() / width
+                    CompositionLocalProvider(LocalDensity provides Density(density)) {
+                        NyaTermApp()
+                    }
+                }
+            }
+        }
+        val tunnels = app.getString(R.string.nav_tunnels)
+        val newTunnel = app.getString(R.string.tunnel_new)
+        val more = app.getString(R.string.hosts_more_actions)
+        compose.onNodeWithText(tunnels).assertDoesNotExist()
+        compose.onNodeWithContentDescription(more).performClick()
+        click(R.string.nav_tunnels)
+        compose.onNodeWithContentDescription(newTunnel).assertIsDisplayed()
+        back()
+        compose.onNodeWithContentDescription(more).assertIsDisplayed()
+
+        click(R.string.nav_sessions)
+        compose.onNodeWithText(app.getString(R.string.no_sessions)).assertIsDisplayed()
+        compose.onNode(hasStateDescription(app.getString(R.string.tunnel_running_count, 0))).assertHasClickAction()
+        capture("sessions-tunnels")
+        click(R.string.nav_tunnels)
+        compose.runOnIdle { width = 700 }
+        compose.onNodeWithContentDescription(tunnels).assertIsDisplayed()
+        compose.onNodeWithContentDescription(newTunnel).assertIsDisplayed()
+        compose.onNodeWithContentDescription(app.getString(R.string.back)).assertDoesNotExist()
+        capture("tunnels-rail")
+        compose.runOnIdle { width = 390 }
+        compose.onNodeWithContentDescription(newTunnel).assertIsDisplayed()
+        back()
+        compose.onNodeWithText(app.getString(R.string.no_sessions)).assertIsDisplayed()
+        click(R.string.nav_tunnels)
+        instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText(app.getString(R.string.no_sessions)).assertIsDisplayed()
+    }
+
     @Test fun settingsNavigationAndHeightPersistence() {
+        click(R.string.nav_sessions)
         click(R.string.nav_tunnels)
         compose.onNodeWithContentDescription(app.getString(R.string.tunnel_new)).assertExists()
         capture("tunnels-miuix")
@@ -180,6 +223,7 @@ class SettingsUiDeviceTest {
         capture("security-material")
         assertStatusAreaMatchesPage()
         back()
+        click(R.string.nav_sessions)
         click(R.string.nav_tunnels)
         compose.onNodeWithContentDescription(app.getString(R.string.tunnel_new)).assertExists()
         capture("tunnels-material")
@@ -352,7 +396,7 @@ class SettingsUiDeviceTest {
                 NyaTermTheme(AppearanceSettings(uiStyle = UiStyle.MIUIX, themeMode = NyaTermThemeMode.DARK)) {
                     MenuHost {
                         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).systemBarsPadding()) {
-                            HostsHeader("", {}, false, {}, {}, { action = "export" }, true, {})
+                            HostsHeader("", {}, false, {}, {}, { action = "export" }, true, {}, {})
                             repeat(24) { NyaTermText("Sample host $it     example.com     test connection", Modifier.padding(12.dp)) }
                         }
                         Box(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp), contentAlignment = Alignment.BottomEnd) {

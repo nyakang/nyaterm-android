@@ -93,6 +93,7 @@ internal fun HostsScreen(
     onReplaceCategories: (List<String>) -> Unit,
     onResolveHostIdentity: suspend (HostProfile) -> ResolvedSshIdentity,
     onOpenSecurity: () -> Unit,
+    onOpenTunnels: () -> Unit,
 ) {
     var quickConnect by remember { mutableStateOf(false) }
     var quickInput by remember { mutableStateOf("") }
@@ -329,6 +330,7 @@ internal fun HostsScreen(
                     importLauncher.launch(arrayOf("*/*"))
                 },
                 onExport = { showExport = true },
+                onOpenTunnels = onOpenTunnels,
                 hasHosts = hosts.isNotEmpty(),
                 onClearHosts = { showClearHostsDialog = true },
             )

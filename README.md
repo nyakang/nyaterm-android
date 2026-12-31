@@ -58,7 +58,7 @@
 ## Features
 
 - **SSH terminals** — multiple sessions, extra keys, quick commands, password/key/OTP authentication, jump hosts, port forwarding, and tmux attachment.
-- **Tunnels** — manage local and remote forwards across hosts. Save a rule for automatic startup or create it for one SSH session. Stopping a tunnel leaves its login preference unchanged.
+- **Tunnels** — open from the Sessions header or the Hosts menu on phones, or from the navigation rail on wide screens. Manage local and remote forwards across hosts. Save a rule for automatic startup or create it for one SSH session. Stopping a tunnel leaves its login preference unchanged.
 - **SFTP and remote editing** — browse and transfer files, edit UTF-8 text up to 2 MiB, with syntax highlighting, local drafts, and conflict detection.
 - **AI Agent** — use an OpenAI-compatible model to explain terminal output and execute commands with configurable approval policies.
 - **Backups** — import desktop `.nya` backups and import/export encrypted Android `.nyaa` backups. Desktop compatibility with `.nyaa` is not guaranteed.

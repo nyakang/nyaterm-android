@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
@@ -116,6 +117,7 @@ internal fun HostsHeader(
     onExport: () -> Unit,
     hasHosts: Boolean,
     onClearHosts: () -> Unit,
+    onOpenTunnels: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -138,6 +140,7 @@ internal fun HostsHeader(
                 onExport = onExport,
                 hasHosts = hasHosts,
                 onClearHosts = onClearHosts,
+                onOpenTunnels = onOpenTunnels,
             )
         }
 
@@ -333,6 +336,7 @@ private fun HostsOverflowMenu(
     onExport: () -> Unit,
     hasHosts: Boolean,
     onClearHosts: () -> Unit,
+    onOpenTunnels: () -> Unit,
 ) {
     AnchoredMenu(
         radius = GlassTopAppBarDefaults.ButtonSize / 2,
@@ -343,6 +347,15 @@ private fun HostsOverflowMenu(
             NyaTermIconButton(onClick = open, modifier = modifier, content = icon)
         },
     ) { dismiss ->
+        NyaTermListItem(
+            title = stringResource(R.string.nav_tunnels),
+            icon = Icons.Outlined.SwapHoriz,
+            onClick = {
+                dismiss()
+                onOpenTunnels()
+            },
+        )
+        NyaTermHorizontalDivider()
         NyaTermListItem(
             title = stringResource(R.string.backup_export),
             icon = Icons.Outlined.FileUpload,

@@ -1,13 +1,20 @@
 package com.nyakang.nyaterm.ui.tunnels
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -52,6 +59,68 @@ private fun TerminalSessionViewModel.runForward(block: suspend () -> Unit) {
 }
 
 @Composable
+private fun liveTunnelSessions(
+    sessions: List<TerminalSessionSnapshot>,
+    sessionLabels: Map<String, String>,
+    viewModel: TerminalSessionViewModel,
+): List<LiveSession> =
+    sessions.filter { it.status == TerminalSessionStatus.RUNNING }.mapNotNull { session ->
+        val controller = viewModel.controller(session.id) ?: return@mapNotNull null
+        key(session.id) {
+            val rules by controller.portForwards.collectAsStateWithLifecycle()
+            val label = sessionLabels[session.id] ?: session.title
+            LiveSession(session.id, session.sourceHostId, "$label · ${session.id.take(6)}", controller, rules)
+        }
+    }
+
+internal data class TunnelCounts(val running: Int, val failed: Int)
+
+internal fun tunnelCounts(statuses: List<ForwardStatus>) =
+    TunnelCounts(statuses.count { it.running }, statuses.count { it.error != null })
+
+private fun List<LiveSession>.counts() = tunnelCounts(flatMap { it.rules.values })
+
+@Composable
+internal fun TunnelsAction(
+    sessions: List<TerminalSessionSnapshot>,
+    sessionLabels: Map<String, String>,
+    viewModel: TerminalSessionViewModel,
+    onClick: () -> Unit,
+) {
+    val counts = liveTunnelSessions(sessions, sessionLabels, viewModel).counts()
+    val failed = counts.failed > 0
+    val description = stringResource(R.string.tunnel_running_count, counts.running) +
+        if (failed) " · " + stringResource(R.string.tunnel_failed_count, counts.failed) else ""
+    Row(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { stateDescription = description }
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        NyaTermIcon(
+            Icons.Outlined.SwapHoriz,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tone = NyaTermTextTone.ACCENT,
+        )
+        NyaTermText(stringResource(R.string.nav_tunnels), tone = NyaTermTextTone.ACCENT)
+        NyaTermText("· ${counts.running}", tone = NyaTermTextTone.ACCENT)
+        if (failed) {
+            NyaTermIcon(
+                Icons.Outlined.ErrorOutline,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tone = NyaTermTextTone.ERROR,
+            )
+            NyaTermText(counts.failed.toString(), tone = NyaTermTextTone.ERROR)
+        }
+    }
+}
+
+@Composable
 internal fun TunnelsScreen(
     padding: PaddingValues,
     hosts: List<HostProfile>,
@@ -60,15 +129,9 @@ internal fun TunnelsScreen(
     viewModel: TerminalSessionViewModel,
     onUpdate: suspend (SavedForward?, SavedForward?) -> Unit,
     onResolveIdentity: suspend (HostProfile) -> ResolvedSshIdentity,
+    onBack: (() -> Unit)? = null,
 ) {
-    val live = sessions.filter { it.status == TerminalSessionStatus.RUNNING }.mapNotNull { session ->
-        val controller = viewModel.controller(session.id) ?: return@mapNotNull null
-        key(session.id) {
-            val rules by controller.portForwards.collectAsStateWithLifecycle()
-            val label = sessionLabels[session.id] ?: session.title
-            LiveSession(session.id, session.sourceHostId, "$label · ${session.id.take(6)}", controller, rules)
-        }
-    }
+    val live = liveTunnelSessions(sessions, sessionLabels, viewModel)
     val saved = hosts.flatMap { host -> host.portForwards.map { Tunnel(host.id, null, it) } }
     val savedKeys = saved.mapTo(mutableSetOf()) { it.hostId to it.profile.runtime() }
     val temporary = live.flatMap { session ->
@@ -76,7 +139,7 @@ internal fun TunnelsScreen(
             .map { Tunnel(null, session.id, it.profile()) }
     }
     val rules = saved + temporary
-    val statuses = live.flatMap { it.rules.values }
+    val counts = live.counts()
     var editorOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Tunnel?>(null) }
     var deleting by remember { mutableStateOf<Tunnel?>(null) }
@@ -103,7 +166,7 @@ internal fun TunnelsScreen(
     NyaTermPageFrame(
         padding = padding,
         header = {
-            NyaTermPageHeader(stringResource(R.string.nav_tunnels)) {
+            NyaTermPageHeader(stringResource(R.string.nav_tunnels), onBack = onBack) {
                 NyaTermIconButton(
                     onClick = { editing = null; editorOpen = true },
                     enabled = hosts.isNotEmpty() || live.isNotEmpty(),
@@ -135,8 +198,8 @@ internal fun TunnelsScreen(
             } else {
                 item {
                     NyaTermText(
-                        stringResource(R.string.tunnel_running_count, statuses.count { it.running }) +
-                            "  ·  " + stringResource(R.string.tunnel_failed_count, statuses.count { it.error != null }),
+                        stringResource(R.string.tunnel_running_count, counts.running) +
+                            "  ·  " + stringResource(R.string.tunnel_failed_count, counts.failed),
                         role = NyaTermTextRole.SECTION,
                     )
                 }

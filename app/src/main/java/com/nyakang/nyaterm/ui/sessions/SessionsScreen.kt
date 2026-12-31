@@ -3,6 +3,7 @@ package com.nyakang.nyaterm.ui.sessions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,8 +12,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -39,6 +38,7 @@ internal fun SessionsScreen(
     onRemoveSession: (String) -> Unit,
     onReconnect: (String) -> Unit,
     reconnectableSessionIds: Set<String>,
+    actions: @Composable RowScope.() -> Unit = {},
 ) {
     if (sessions.isEmpty()) {
         EmptyPage(
@@ -47,6 +47,7 @@ internal fun SessionsScreen(
             title = stringResource(R.string.no_sessions),
             summary = stringResource(R.string.no_sessions_summary),
             icon = Icons.Outlined.Terminal,
+            actions = actions,
         )
         return
     }
@@ -54,7 +55,7 @@ internal fun SessionsScreen(
     NyaTermPageFrame(
         padding = padding,
         header = {
-            NyaTermPageHeader(title = stringResource(R.string.sessions_title))
+            NyaTermPageHeader(title = stringResource(R.string.sessions_title), actions = actions)
         },
     ) { contentPadding ->
         LazyColumn(
