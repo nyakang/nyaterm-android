@@ -309,9 +309,17 @@ fun NyaTermTheme(
 
     CompositionLocalProvider(LocalUiStyle provides settings.uiStyle) {
         if (settings.uiStyle == UiStyle.MIUIX) {
-            val miuixPaletteStyle = runCatching {
-                ThemePaletteStyle.valueOf(settings.paletteStyle.name)
-            }.getOrDefault(ThemePaletteStyle.TonalSpot)
+            val miuixPaletteStyle = when (settings.paletteStyle) {
+                PaletteStyle.TonalSpot -> ThemePaletteStyle.TonalSpot
+                PaletteStyle.Neutral -> ThemePaletteStyle.Neutral
+                PaletteStyle.Vibrant -> ThemePaletteStyle.Vibrant
+                PaletteStyle.Expressive -> ThemePaletteStyle.Expressive
+                PaletteStyle.Rainbow -> ThemePaletteStyle.Rainbow
+                PaletteStyle.FruitSalad -> ThemePaletteStyle.FruitSalad
+                PaletteStyle.Monochrome -> ThemePaletteStyle.Monochrome
+                PaletteStyle.Fidelity -> ThemePaletteStyle.Fidelity
+                PaletteStyle.Content -> ThemePaletteStyle.Content
+            }
             val effectiveSpec = settings.colorSpec.effectiveFor(settings.paletteStyle)
             val miuixColorSpec = if (effectiveSpec == ColorSpec.SpecVersion.SPEC_2025) {
                 ThemeColorSpec.Spec2025

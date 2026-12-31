@@ -33,7 +33,11 @@ data class PortForwardProfile(
         listenPort = listenPort,
         targetHost = targetHost,
         targetPort = targetPort,
-        family = BindFamily.valueOf(family.name),
+        family = when (family) {
+            PortForwardFamily.IPV4 -> BindFamily.IPv4
+            PortForwardFamily.IPV6 -> BindFamily.IPv6
+            PortForwardFamily.DUAL -> BindFamily.DUAL
+        },
         publicBind = publicBind,
     )
 }

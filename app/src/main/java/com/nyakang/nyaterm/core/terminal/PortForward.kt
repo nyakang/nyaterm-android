@@ -1,6 +1,8 @@
 package com.nyakang.nyaterm.core.terminal
 
 import com.jcraft.jsch.Session
+import com.nyakang.nyaterm.core.host.PortForwardProfile
+import com.nyakang.nyaterm.core.host.PortForwardFamily
 import com.nyakang.nyaterm.core.ssh.AddressSocketFactory
 
 internal enum class BindFamily { IPv4, IPv6, DUAL }
@@ -29,11 +31,25 @@ internal data class PortForward(
         }
     }
 
+    fun profile() = PortForwardProfile(
+        remote = remote,
+        listenPort = listenPort,
+        targetHost = targetHost,
+        targetPort = targetPort,
+        family = when (family) {
+            BindFamily.IPv4 -> PortForwardFamily.IPV4
+            BindFamily.IPv6 -> PortForwardFamily.IPV6
+            BindFamily.DUAL -> PortForwardFamily.DUAL
+        },
+        publicBind = publicBind,
+    )
+
     fun conflicts(other: PortForward) = remote == other.remote && listenPort == other.listenPort &&
         (family == other.family || BindFamily.DUAL in listOf(family, other.family))
 
     private fun display(host: String) = if (':' in host) "[$host]" else host
-    val label get() = "${if (remote) "R" else "L"} ${addresses.joinToString("+") { display(it) }}:$listenPort → ${display(targetHost)}:$targetPort"
+    val label get() = "${if (remote) "R" else "L"} $route"
+    val route get() = "${addresses.joinToString("+") { display(it) }}:$listenPort → ${display(targetHost)}:$targetPort"
 
     fun bind(session: Session) {
         val bound = mutableListOf<String>()

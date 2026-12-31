@@ -22,18 +22,25 @@ class StartupForwardTest {
     }
 
     @Test fun savedForwardProfilesRoundTripAndConvertToRuntime() {
-        val profile = PortForwardProfile(
-            enabled = true,
-            remote = true,
-            listenPort = 8080,
-            targetHost = "::1",
-            targetPort = 80,
-            family = PortForwardFamily.DUAL,
-            publicBind = false,
-        )
-        val encoded = Json.encodeToString(ListSerializer(PortForwardProfile.serializer()), listOf(profile))
-        val decoded = Json.decodeFromString(ListSerializer(PortForwardProfile.serializer()), encoded).single()
-        assertEquals(profile, decoded)
-        assertEquals(listOf("localhost"), decoded.runtime().addresses)
+        val serializer = ListSerializer(PortForwardProfile.serializer())
+        for ((family, expected) in listOf(
+            PortForwardFamily.IPV4 to BindFamily.IPv4,
+            PortForwardFamily.IPV6 to BindFamily.IPv6,
+            PortForwardFamily.DUAL to BindFamily.DUAL,
+        )) {
+            for (remote in listOf(true, false)) {
+                val profile = PortForwardProfile(
+                    remote = remote, listenPort = 8080, targetHost = "::1", targetPort = 80, family = family,
+                )
+                val encoded = Json.encodeToString(serializer, listOf(profile))
+                val decoded = Json.decodeFromString(serializer, encoded).single()
+                assertEquals(profile, decoded)
+                assertEquals(expected, decoded.runtime().family)
+                assertEquals(profile, decoded.runtime().profile())
+                if (remote && family == PortForwardFamily.DUAL) {
+                    assertEquals(listOf("localhost"), decoded.runtime().addresses)
+                }
+            }
+        }
     }
 }
