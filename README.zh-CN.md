@@ -34,46 +34,61 @@
 
 <table>
   <tr>
-    <th width="33%">Miuix · 主机管理</th>
-    <th width="33%">Material 3 · 深色模式</th>
-    <th width="33%">Agent · 模型与执行策略</th>
+    <th width="33%">SSH 主机</th>
+    <th width="33%">远程文件</th>
+    <th width="33%">Agent 与终端会话</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/hosts-miuix-light.png" alt="Miuix 浅色界面：主机搜索、分类和连接列表" width="300"></td>
-    <td><img src="docs/screenshots/hosts-material-dark.png" alt="Material 3 深色界面：主机列表与悬浮底栏" width="300"></td>
-    <td><img src="docs/screenshots/agent-settings.png" alt="Agent 设置：模型接入、上下文长度与命令确认策略" width="300"></td>
+    <td><img src="docs/screenshots/hosts-miuix-light.png" alt="Miuix 主机列表，支持搜索和按分类筛选" width="300"></td>
+    <td><img src="docs/screenshots/remote-files.png" alt="SFTP 目录列表及搜索、路径书签和排序入口" width="300"></td>
+    <td><img src="docs/screenshots/agent-welcome.png" alt="Agent 为当前 SSH 会话提供的操作建议" width="300"></td>
   </tr>
   <tr>
-    <th>快捷命令 · 分类与置顶</th>
-    <th>Agent · 首页</th>
-    <th>设置 · 外观与终端控制</th>
+    <th>扩展按键</th>
+    <th>Material 3 外观</th>
+    <th>Agent 设置</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/quick-commands.png" alt="快捷命令库：搜索、分类、置顶与备份导入" width="300"></td>
-    <td><img src="docs/screenshots/agent-welcome.png" alt="未连接终端时的 Agent 首页，包含新建对话、历史与模型设置入口" width="300"></td>
-    <td><img src="docs/screenshots/settings-miuix.png" alt="Miuix 设置首页：外观、终端、键盘、安全、快捷命令与 Agent" width="300"></td>
+    <td><img src="docs/screenshots/key-layout.png" alt="终端按键布局编辑器，显示两行扩展按键" width="300"></td>
+    <td><img src="docs/screenshots/appearance-material.png" alt="Material 3 主题预览、动态颜色和界面缩放设置" width="300"></td>
+    <td><img src="docs/screenshots/agent-settings.png" alt="模型服务、上下文长度与命令确认策略" width="300"></td>
   </tr>
 </table>
 
 ## 功能
 
-- **SSH 终端**：多会话、扩展按键、快捷命令，支持密码/密钥/OTP 认证、跳板主机、端口转发与 tmux 接入。
-- **隧道** 可从会话页右上角或主机页的更多菜单打开，宽屏下也可从侧栏进入。支持跨主机管理本地和远程转发，可保存为登录时自动启动的规则，也可仅在当前 SSH 会话中使用。手动停止不会改变下次登录的启动设置。
-- **SFTP 与远程编辑**：浏览和传输文件，编辑不超过 2 MiB 的 UTF-8 文本，支持语法高亮、本地草稿与冲突检测。
-- **AI Agent**：接入 OpenAI 兼容模型，解释终端输出、执行命令，可配置命令确认策略。
-- **备份迁移**：导入桌面版 `.nya` 备份，导入和导出 Android 加密 `.nyaa` 备份。`.nyaa` 不保证桌面版兼容。
-- **个性化**：Miuix / Material 3、深浅主题、动态颜色与自定义终端字体，提供英文、简体中文和繁体中文界面。
-
+- **SSH 终端** 支持多会话、密码、密钥与 OTP 认证、跳板主机和 tmux。可在「设置 → 键盘与输入 → 按键布局」中拖动扩展按键调整顺序。
+- **快捷命令** 在「设置 → 快捷命令」中点右上角的 **＋** 新建命令，按分类整理或置顶。使用时可先追加到终端检查，也可直接发送并执行。
+- **隧道** 从「会话」页右上角或「主机」页的更多菜单进入，宽屏下也可从侧栏进入。支持本地和远程端口转发，可设为登录时自动启动，也可仅在当前会话中使用。手动停止不会改变下次登录的启动设置。
+- **远程文件** 通过 SFTP 浏览目录、上传和下载文件。可收藏常用路径，按名称、修改时间或大小排序，长按文件或目录进入多选模式。
+- **远程编辑** 支持编辑不超过 2 MiB 的 UTF-8 文本，提供语法高亮、查找替换、本地草稿和冲突检测。
+- **AI Agent** 接入 OpenAI 兼容模型，解释终端输出、执行命令，可配置命令确认策略。
+- **备份迁移** 支持导入桌面版 `.nya` 备份，以及导入和导出 Android 加密 `.nyaa` 备份。桌面版不保证能读取 `.nyaa`。
+- **个性化** 可选 Miuix 或 Material 3，支持深浅主题、动态颜色、界面缩放和终端字体设置。提供英文、简体中文和繁体中文界面。
 
 ## 开始使用
 
 需要 **Android 12 及以上**，主应用无需 root。
 
 1. 从 [Releases](https://github.com/nyakang/nyaterm-android/releases) 下载主应用 APK，或按下方说明自行构建。
-2. 在 **「主机」** 页添加 SSH 主机或导入 `.nya` 备份，首次连接时核对主机密钥。
-3. 在 **「文件」** 页管理和编辑远程文件。如需 AI 协助，在 **「Agent → 设置」** 配置模型服务，然后选择已连接的会话。
+2. 在「主机」页添加 SSH 主机或导入 `.nya` 备份。首次连接时，请通过可信渠道核对主机密钥指纹。
+3. 在「会话」页找到运行中的会话，点击「文件」，或从终端右上角选择「⋮ → 浏览文件」。也可以直接在「文件」页选择已保存的主机。
+4. 如需 AI 协助，在「Agent → 设置」中配置模型服务。发送消息前，确认页面显示的是目标会话。
 
 长时间连接或传输文件时，请允许通知，并按需调整应用的电池限制。
+
+### 浏览和编辑远程文件
+
+文件页顶部显示当前协议和连接地址。如果服务器不提供 SFTP，NyaTerm 会尝试通过 SSH Exec 访问文件。若无法获取完整的文件元数据，编辑和修改权限功能将不可用。
+
+| 操作 | 入口 |
+| --- | --- |
+| 跳转或收藏目录 | 点路径栏输入路径，点右侧书签图标收藏或打开常用目录。 |
+| 排序 | 点路径栏最右侧的排序图标，选择名称升序、修改时间降序或大小降序。目录始终排在文件前面。 |
+| 筛选和多选 | 点顶部搜索图标按文件名筛选当前目录。长按一项开始多选，或点「⋮ → 选择可见项」选中全部筛选结果。按返回键退出多选。 |
+| 上传或新建 | 点顶部 **＋**，选择上传文件、新建文件或新建文件夹。 |
+| 编辑文本 | 点文件，选择「编辑文本」。编辑器工具栏提供撤销、重做、缩进、自动换行和查找替换。「另存为」和「重新加载」在工具栏的更多菜单中。 |
+| 查看传输或草稿 | 点文件页右上角的 **⋮**，选择「传输任务」或「编辑器草稿」。从会话进入时，还可以选择「打开关联终端」。 |
 
 ## 数据与权限
 

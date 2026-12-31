@@ -34,45 +34,61 @@
 
 <table>
   <tr>
-    <th width="33%">Miuix · Host management</th>
-    <th width="33%">Material 3 · Dark mode</th>
-    <th width="33%">Agent · Models and execution policy</th>
+    <th width="33%">SSH hosts</th>
+    <th width="33%">Remote files</th>
+    <th width="33%">Agent in a live session</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/hosts-miuix-light.png" alt="Miuix light interface with host search, categories, and saved connections" width="300"></td>
-    <td><img src="docs/screenshots/hosts-material-dark.png" alt="Material 3 dark interface with a host list and floating navigation bar" width="300"></td>
-    <td><img src="docs/screenshots/agent-settings.png" alt="Agent settings for model providers, context length, and command approval policy" width="300"></td>
+    <td><img src="docs/screenshots/hosts-miuix-light.png" alt="Search and filter saved hosts by category in Miuix" width="300"></td>
+    <td><img src="docs/screenshots/remote-files.png" alt="SFTP directory with search, bookmarks, and sorting controls" width="300"></td>
+    <td><img src="docs/screenshots/agent-welcome.png" alt="Agent suggestions for a connected SSH session" width="300"></td>
   </tr>
   <tr>
-    <th>Quick commands · Categories and pins</th>
-    <th>Agent · Start screen</th>
-    <th>Settings · Appearance and terminal controls</th>
+    <th>Extra keys</th>
+    <th>Material 3 appearance</th>
+    <th>Agent settings</th>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/quick-commands.png" alt="Quick-command library with search, categories, pinned commands, and backup import" width="300"></td>
-    <td><img src="docs/screenshots/agent-welcome.png" alt="Agent start screen before connecting a terminal, with new conversation, history, and model settings controls" width="300"></td>
-    <td><img src="docs/screenshots/settings-miuix.png" alt="Miuix settings for appearance, terminal, keyboard, security, quick commands, and Agent" width="300"></td>
+    <td><img src="docs/screenshots/key-layout.png" alt="Terminal key layout editor with two rows of extra keys" width="300"></td>
+    <td><img src="docs/screenshots/appearance-material.png" alt="Material 3 theme preview, dynamic color, and interface scale" width="300"></td>
+    <td><img src="docs/screenshots/agent-settings.png" alt="Model provider, context limits, and command approval policy" width="300"></td>
   </tr>
 </table>
 
 ## Features
 
-- **SSH terminals** — multiple sessions, extra keys, quick commands, password/key/OTP authentication, jump hosts, port forwarding, and tmux attachment.
-- **Tunnels** — open from the Sessions header or the Hosts menu on phones, or from the navigation rail on wide screens. Manage local and remote forwards across hosts. Save a rule for automatic startup or create it for one SSH session. Stopping a tunnel leaves its login preference unchanged.
-- **SFTP and remote editing** — browse and transfer files, edit UTF-8 text up to 2 MiB, with syntax highlighting, local drafts, and conflict detection.
-- **AI Agent** — use an OpenAI-compatible model to explain terminal output and execute commands with configurable approval policies.
-- **Backups** — import desktop `.nya` backups and import/export encrypted Android `.nyaa` backups. Desktop compatibility with `.nyaa` is not guaranteed.
-- **Appearance** — Miuix or Material 3, light/dark themes, dynamic colors, and customizable terminal fonts. English, Simplified Chinese, and Traditional Chinese interfaces.
+- **SSH terminals** support multiple sessions, password, key and OTP authentication, jump hosts, and tmux. Drag extra keys to reorder them under **Settings → Keyboard & input → Key layout**.
+- **Quick commands** let you save, categorize, and pin commands. Tap **+** in **Settings → Quick commands** to add one. In the terminal, append a command for review or send and execute it immediately.
+- **Tunnels** are available from the Sessions header or the Hosts menu on phones, and from the navigation rail on wide screens. Save local and remote forwards for automatic startup or create them for one SSH session. Stopping a tunnel leaves its login preference unchanged.
+- **Remote files** let you browse directories and transfer files over SFTP. Bookmark paths, sort by name, modification time, or size, and long-press a file or directory to select multiple entries.
+- **Remote editing** supports UTF-8 text files up to 2 MiB, with syntax highlighting, find and replace, local drafts, and conflict detection.
+- **AI Agent** uses an OpenAI-compatible model to explain terminal output and execute commands with configurable approval policies.
+- **Backups** support importing desktop `.nya` files and importing or exporting encrypted Android `.nyaa` files. Desktop compatibility with `.nyaa` is not guaranteed.
+- **Appearance** options include Miuix and Material 3, light and dark themes, dynamic colors, interface scaling, and terminal fonts. The interface is available in English, Simplified Chinese, and Traditional Chinese.
 
 ## Getting started
 
 Requires **Android 12 or later**. The main app does not require root.
 
 1. Download the main app APK from [Releases](https://github.com/nyakang/nyaterm-android/releases), or build it below.
-2. Add an SSH host or import a `.nya` backup on the **Hosts** page. Verify the host key on first connection.
-3. Use **Files** for SFTP and remote editing. For AI assistance, configure your provider in **Agent → Settings** and select a connected session.
+2. Add an SSH host or import a `.nya` backup on the **Hosts** page. On first connection, verify the host key fingerprint through a trusted channel.
+3. Tap **Files** on a running session card or choose **⋮ → Browse files** in the terminal. You can also select a saved host directly on the **Files** page.
+4. For AI assistance, configure your provider in **Agent → Settings**. Check the selected session before sending a message.
 
 For long-running connections and transfers, allow notifications and adjust the app's battery restrictions as needed.
+
+### Browsing and editing remote files
+
+The Files header shows the protocol and connection address. If the server does not offer SFTP, NyaTerm tries SSH Exec. Editing and permission changes are disabled when file metadata is incomplete.
+
+| Task | Where to find it |
+| --- | --- |
+| Jump to a directory or bookmark it | Tap the path bar to enter a path. Tap the bookmark icon to save or open a favorite directory. |
+| Sort entries | Tap the sort icon at the end of the path bar to sort by name (A–Z), newest first, or largest first. Directories always appear before files. |
+| Filter and select files | Tap Search to filter the current directory by filename. Long-press an entry to start selecting, or choose **⋮ → Select visible** to select all matches. Press Back to leave selection mode. |
+| Upload or create | Tap **+** in the header to upload files or create a file or folder. |
+| Edit text | Tap a file and choose **Edit text**. The editor toolbar offers undo, redo, indent, word wrap, and find and replace. Open its **⋮** menu for **Save as** and **Reload**. |
+| Check transfers or drafts | Open **⋮** in the Files header and choose **Transfers** or **Editor drafts**. If you came from a session, choose **Open linked terminal** to return to it. |
 
 ## Data and permissions
 
