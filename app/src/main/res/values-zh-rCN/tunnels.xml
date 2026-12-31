@@ -1,0 +1,4 @@
+<resources>
+    <string name="files_copy_path">复制路径</string>
+    <string name="files_path_copied">路径已复制</string>
+</resources>

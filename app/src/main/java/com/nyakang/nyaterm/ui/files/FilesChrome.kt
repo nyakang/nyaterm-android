@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Description
@@ -46,6 +47,7 @@ internal fun FilesEntryActionDialog(
     onDownload: (RemoteFileEntry) -> Unit,
     onEdit: (RemoteFileEntry) -> Unit,
     onPermissions: (RemoteFileEntry) -> Unit,
+    onCopyPath: (String) -> Unit,
 ) {
     var isRenaming by remember(entry) { mutableStateOf(false) }
     val renameFocusRequester = remember { FocusRequester() }
@@ -115,7 +117,9 @@ internal fun FilesEntryActionDialog(
                 NyaTermListItem(
                     title = stringResource(R.string.files_properties),
                     summary = stringResource(R.string.files_properties_summary, formatBytes(target.sizeBytes), permissionString(target.permissions)),
-                    icon = Icons.Outlined.Description,
+                    icon = Icons.Outlined.ContentCopy,
+                    trailingText = stringResource(R.string.files_copy_path),
+                    onClick = { onCopyPath(target.path.value) },
                 )
             }
         }

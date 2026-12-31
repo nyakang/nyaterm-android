@@ -1,5 +1,8 @@
 package com.nyakang.nyaterm.ui.files
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -234,6 +237,14 @@ internal fun RemoteFilesScreen(
 
     permissions?.let { PermissionDialog(filesWorkspace, it) { permissions = null } }
     FilesEntryActionDialog(
+        onCopyPath = { path ->
+            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                ?: return@FilesEntryActionDialog
+            clipboard.setPrimaryClip(ClipData.newPlainText(resources.getString(R.string.files_copy_path), path))
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                Toast.makeText(context, R.string.files_path_copied, Toast.LENGTH_SHORT).show()
+            }
+        },
         onPermissions = { entry ->
             if (validAction(entry)) permissions = entry
             actionEntry = null

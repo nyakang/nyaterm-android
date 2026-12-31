@@ -30,7 +30,11 @@ import com.nyakang.nyaterm.R
 import com.nyakang.nyaterm.core.commands.QuickCommand
 import com.nyakang.nyaterm.core.commands.QuickCommandLibrary
 import com.nyakang.nyaterm.ui.commands.QuickCommandsScreen
+import com.nyakang.nyaterm.core.files.RemoteFileCapabilities
+import com.nyakang.nyaterm.core.files.RemoteFileEntry
+import com.nyakang.nyaterm.core.files.RemotePath
 import com.nyakang.nyaterm.ui.components.*
+import com.nyakang.nyaterm.ui.files.FilesEntryActionDialog
 import com.nyakang.nyaterm.ui.hosts.HostsHeader
 import com.nyakang.nyaterm.ui.hosts.HostsQuickActionsFab
 import com.nyakang.nyaterm.ui.terminal.DEFAULT_TERMINAL_TEXT_SIZE
@@ -67,6 +71,30 @@ class SettingsUiDeviceTest {
 
     @After fun cleanup() {
         if (::activity.isInitialized) instrumentation.runOnMainSync { activity.finish() }
+    }
+
+    @Test fun propertiesCopyTheFullEntryPathInBothThemes() {
+        for (style in UiStyle.entries) {
+            val path = RemotePath("/var/log/远程 目录/link.log")
+            val entry = RemoteFileEntry(path.name, path, false, true, 1024, 0, 420)
+            var copied: String? = null
+            instrumentation.runOnMainSync {
+                activity.setContent {
+                    NyaTermTheme(AppearanceSettings(uiStyle = style)) {
+                        NyaTermAppShell("", emptyList(), 0, {}, showTopBar = false, showBottomBar = false) {
+                            FilesEntryActionDialog(
+                                entry, {}, "", {}, true, RemoteFileCapabilities(), { _, _ -> },
+                                {}, {}, {}, {}, onCopyPath = { copied = it },
+                            )
+                        }
+                    }
+                }
+            }
+            val properties = hasText(app.getString(R.string.files_properties)) and hasClickAction()
+            compose.waitUntil(5000) { compose.onAllNodes(properties).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(properties).performClick()
+            compose.runOnIdle { assertEquals(path.value, copied) }
+        }
     }
 
     @Test fun settingsNavigationAndHeightPersistence() {

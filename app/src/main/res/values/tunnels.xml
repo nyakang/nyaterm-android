@@ -1,0 +1,4 @@
+<resources>
+    <string name="files_copy_path">Copy path</string>
+    <string name="files_path_copied">Path copied</string>
+</resources>
