@@ -4,6 +4,24 @@ All notable changes to NyaTerm Android will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.10] - 2027-01-01
+
+Improve remote file browsing, compact layouts and in-app update discovery. Requires Android 12 / API 31 or later.
+
+### Added
+
+- Check the latest GitHub release from the app's Update settings page, read its release notes, and open the APK or release page for download.
+
+### Changed
+
+- Separate remote directory navigation, search and selection controls, and keep file actions clear of the keyboard and navigation bar.
+- Improve compact and adaptive layouts across files, editors, sessions, Agent, settings, hosts, tunnels and terminals, with clearer connection labels.
+- Refresh README screenshots and document remote file controls.
+
+### Testing
+
+- Add regression coverage for update parsing, update state, compact file browsing, path editing, command filtering and connection labels.
+
 ## [0.1.9] - 2026-12-31
 
 Manage SSH tunnels across hosts from one screen. On phones, open Tunnels from the Sessions header or the Hosts menu. On wider screens, use the navigation rail. Requires Android 12 / API 31 or later.
